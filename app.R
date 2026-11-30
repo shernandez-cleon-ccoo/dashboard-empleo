@@ -132,7 +132,7 @@ ui <- dashboardPage(
       menuItem("Afiliación extranjera", tabName = "extranjera",   icon = icon("earth-europe")),
       menuItem("Perfil del paro",       tabName = "perfil",       icon = icon("users")),
       menuItem("Sectores",              tabName = "sectores",     icon = icon("industry")),
-      menuItem("Contratos",             tabName = "contratos",    icon = icon("file-contract")),
+      menuItem("Contratación",          tabName = "contratos",    icon = icon("file-contract")),
       menuItem("Altas y bajas",         tabName = "flujos",       icon = icon("right-left")),
       menuItem("Prestaciones",          tabName = "prestaciones", icon = icon("hand-holding-heart")),
       menuItem("Comparativa",           tabName = "comparativa",  icon = icon("code-compare")),
