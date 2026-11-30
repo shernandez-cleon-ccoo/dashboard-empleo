@@ -476,8 +476,8 @@ server <- function(input, output, session) {
       else paste0(fmt_signo(abs, 0), " · ", fmt_signo(pct, 2, " %"))
     }
     valor <- paste0(fmt_num(r$valor, cat$dec), if (ratio && grepl("%", cat$etiqueta)) " %" else "")
-    sub <- paste0(if (pendiente) paste0("<span style='background:rgba(0,0,0,.18);padding:1px 6px;border-radius:3px;'><b>⏳ Pendiente ",
-                                        etiqueta_mes(per()), " · dato de ", etiqueta_mes(r$periodo), "</b></span><br>"),
+    sub <- paste0(if (pendiente) paste0("<span style='background:rgba(0,0,0,.18);padding:1px 6px;border-radius:3px;'><b>Datos de ",
+                                        mes_corto_ref(r$periodo, per()), "</b></span><br>"),
                   "<b>", etiqueta, "</b><br>Mes: ", linea_var(r$var_m_abs, r$var_m_pct),
                   "<br>Año: ", linea_var(r$var_a_abs, r$var_a_pct),
                   if (length(extra)) paste0("<br>", paste(extra, collapse = "<br>")))
@@ -719,7 +719,7 @@ server <- function(input, output, session) {
                          fillcolor = "rgba(243,156,18,0.18)", line = list(color = "rgba(243,156,18,0.9)", dash = "dot"))),
       annotations = list(list(x = format(max(pendientes)), y = 1, xref = "x", yref = "paper", yanchor = "bottom",
                               xanchor = "right", showarrow = FALSE,
-                              text = paste0("<b>⏳ ", etiqueta_mes(max(pendientes)), " sin publicar</b>"),
+                              text = paste0("<b>", tools::toTitleCase(mes_corto_ref(max(pendientes), per())), " sin publicar</b>"),
                               font = list(color = "#B9770E", size = 12))),
       margin = list(t = 60))
   }
