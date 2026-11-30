@@ -883,7 +883,7 @@ server <- function(input, output, session) {
                hovertemplate = "Paro: %{y:,.2f} %<extra></extra>") |>
       maquetar(paste0(titulo_var, etiqueta_mes(per())), eje_y = "%", formato_y = ",.1f") |>
       layout(xaxis = list(title = "", categoryorder = "array", categoryarray = sectores$sector), barmode = "group",
-             yaxis = list(range = range(c(0, s$v_afil, s$v_paro), na.rm = TRUE) * 1.35),
+             yaxis = list(range = range(c(0, s$v_afil, s$v_paro), na.rm = TRUE) * c(2, 1.3)),
              margin = list(t = 70, b = 50))
   })
   output$g_sect_cuota <- renderPlotly({
