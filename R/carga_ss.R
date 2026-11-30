@@ -26,7 +26,7 @@ sector_desde_seccion <- function(s) {
 #' Devuelve el .rds en caché o, si no existe (o se fuerza), descarga el
 #' Excel, lo procesa con `procesar(ruta_excel)`, guarda el .rds y borra el Excel.
 con_cache <- function(url, dir_cache, nombre, ext, forzar, procesar, verificar_ssl = TRUE) {
-  rds <- file.path(dir_cache, paste0(nombre, ".rds"))
+  rds <- file.path(dir_cache, paste0(nombre, "_", version_cache, ".rds"))
   if (file.exists(rds) && !forzar) return(readRDS(rds))
   excel <- file.path(dir_cache, paste0(nombre, ext))
   if (!descargar(url, excel, forzar = TRUE, verificar_ssl = verificar_ssl)) {
@@ -66,12 +66,48 @@ leer_hoja_ss <- function(path, hoja) {
 procesar_afiliacion <- function(path, hojas) {
   out <- list()
   reg <- leer_hoja_ss(path, hojas$regimen)
+  sist_especiales <- NULL
   if (!is.null(reg)) {
     out$afil <- reg |>
       dplyr::group_by(periodo, cod_prov) |>
       dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
       dplyr::mutate(indicador = "afiliacion")
+
+    # Régimen: General (con S.E. Agrario y Hogar), Autónomos (SETA y no SETA), Mar y Carbón
+    col_reg <- grep("^des_reg", names(reg), value = TRUE)[1]
+    if (!is.na(col_reg)) {
+      r <- reg |>
+        dplyr::mutate(des = toupper(.data[[col_reg]]),
+                      grupo = dplyr::case_when(grepl("AUTONOMOS", des) ~ "afil_autonomos",
+                                               grepl("MAR|CARBON", des)  ~ "afil_mar_carbon",
+                                               TRUE                      ~ "afil_general"))
+      out$reg <- r |>
+        dplyr::group_by(periodo, cod_prov, indicador = grupo) |>
+        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
+      # Los sistemas especiales no están en la hoja de actividad: se suman luego
+      sist_especiales <- r |>
+        dplyr::mutate(sector = dplyr::case_when(grepl("AGRARIO", des) ~ "agricultura",
+                                                grepl("HOGAR", des)   ~ "servicios")) |>
+        dplyr::filter(!is.na(sector)) |>
+        dplyr::group_by(periodo, cod_prov, sector) |>
+        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
+    }
+    # Sexo
+    col_sexo <- grep("sexo", names(reg), value = TRUE)[1]
+    if (!is.na(col_sexo)) {
+      out$sexo <- reg |>
+        dplyr::mutate(s = toupper(substr(trimws(.data[[col_sexo]]), 1, 1)),
+                      indicador = dplyr::case_when(s == "M" ~ "afil_mujeres",
+                                                   s %in% c("V", "H") ~ "afil_hombres")) |>
+        dplyr::filter(!is.na(indicador)) |>
+        dplyr::group_by(periodo, cod_prov, indicador) |>
+        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
+    }
   }
+
+  # Sector: la hoja de actividad trae Régimen General (sin sistemas
+  # especiales) y Autónomos; se le suman S.E. Agrario (agricultura) y
+  # S.E. Hogar (servicios). Solo quedan fuera Mar y Carbón.
   act <- leer_hoja_ss(path, hojas$actividad)
   if (!is.null(act)) {
     col_sec <- grep("seccion", names(act), value = TRUE)[1]
@@ -81,9 +117,11 @@ procesar_afiliacion <- function(path, hojas) {
       out$act <- act |>
         dplyr::mutate(sector = sector_desde_seccion(.data[[col_sec]])) |>
         dplyr::filter(!is.na(sector)) |>
+        dplyr::select(periodo, cod_prov, sector, valor = saldos) |>
+        dplyr::bind_rows(sist_especiales) |>
         dplyr::group_by(periodo, cod_prov, sector) |>
-        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
-        dplyr::mutate(indicador = paste0("afil_rg_", sector)) |>
+        dplyr::summarise(valor = sum(valor, na.rm = TRUE), .groups = "drop") |>
+        dplyr::mutate(indicador = paste0("afil_sector_", sector)) |>
         dplyr::select(-sector)
     }
   }

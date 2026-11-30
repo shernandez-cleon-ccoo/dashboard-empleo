@@ -4,42 +4,56 @@
 # ══════════════════════════════════════════════════════════════════════
 
 # sentido = +1 si subir es buena noticia (verde), -1 si es mala (rojo), 0 neutro
+# sentido = +1 si subir es buena noticia (verde), -1 si es mala (rojo), 0 neutro
+# nivel_min = "prov" si hay dato por provincia, "ccaa" si solo por comunidad
 catalogo_indicadores <- tibble::tribble(
-  ~id,                    ~etiqueta,                                         ~grupo,          ~fuente, ~tipo,   ~sentido, ~dec,
-  "afiliacion",           "Afiliación media",                                "Afiliación",    "TGSS",  "nivel",  1, 0,
-  "afil_extranjera",      "Afiliación extranjera",                           "Afiliación",    "TGSS",  "nivel",  1, 0,
-  "peso_extranjeros_afil","Peso de la afiliación extranjera (%)",            "Afiliación",    "TGSS",  "ratio",  0, 2,
-  "afil_rg_agricultura",  "Afiliación R. General · Agricultura",             "Afiliación",    "TGSS",  "nivel",  1, 0,
-  "afil_rg_industria",    "Afiliación R. General · Industria",               "Afiliación",    "TGSS",  "nivel",  1, 0,
-  "afil_rg_construccion", "Afiliación R. General · Construcción",            "Afiliación",    "TGSS",  "nivel",  1, 0,
-  "afil_rg_servicios",    "Afiliación R. General · Servicios",               "Afiliación",    "TGSS",  "nivel",  1, 0,
-  "paro",                 "Paro registrado",                                 "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_mujeres",         "Paro registrado · Mujeres",                       "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_hombres",         "Paro registrado · Hombres",                       "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_menores25",       "Paro registrado · Menores de 25 años",            "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_25ymas",          "Paro registrado · 25 años y más",                 "Paro",          "SEPE",  "nivel", -1, 0,
-  "peso_mujeres_paro",    "Peso de las mujeres en el paro (%)",              "Paro",          "SEPE",  "ratio",  0, 2,
-  "peso_menores25_paro",  "Peso de menores de 25 años en el paro (%)",       "Paro",          "SEPE",  "ratio",  0, 2,
-  "paro_agricultura",     "Paro registrado · Agricultura",                   "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_industria",       "Paro registrado · Industria",                     "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_construccion",    "Paro registrado · Construcción",                  "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_servicios",       "Paro registrado · Servicios",                     "Paro",          "SEPE",  "nivel", -1, 0,
-  "paro_sin_empleo",      "Paro registrado · Sin empleo anterior",           "Paro",          "SEPE",  "nivel", -1, 0,
-  "tasa_paro_aprox",      "Tasa de paro registrado aprox. (%)",              "Conjuntos",     "TGSS+SEPE", "ratio", -1, 2,
-  "afil_por_parado",      "Personas afiliadas por persona en paro",          "Conjuntos",     "TGSS+SEPE", "ratio",  1, 2,
-  "contratos",            "Contratos registrados",                           "Contratación",  "SEPE",  "nivel",  0, 0,
-  "contratos_indefinidos","Contratos indefinidos",                           "Contratación",  "SEPE",  "nivel",  1, 0,
-  "contratos_temporales", "Contratos temporales",                            "Contratación",  "SEPE",  "nivel",  0, 0,
-  "temporalidad",         "Temporalidad de la contratación (%)",             "Contratación",  "SEPE",  "ratio", -1, 2,
-  "altas",                "Altas en afiliación",                             "Flujos",        "TGSS",  "nivel",  0, 0,
-  "bajas",                "Bajas en afiliación",                             "Flujos",        "TGSS",  "nivel",  0, 0,
-  "saldo_altas_bajas",    "Saldo altas − bajas",                             "Flujos",        "TGSS",  "saldo",  1, 0,
-  "prestaciones",         "Personas beneficiarias de prestaciones",          "Prestaciones",  "SEPE",  "nivel",  0, 0,
-  "prest_contributiva",   "Prestación contributiva",                         "Prestaciones",  "SEPE",  "nivel",  0, 0,
-  "prest_subsidio",       "Subsidio",                                        "Prestaciones",  "SEPE",  "nivel",  0, 0,
-  "prest_rai",            "Renta Activa de Inserción",                       "Prestaciones",  "SEPE",  "nivel",  0, 0,
-  "prest_agraria",        "Subsidio agrario",                                "Prestaciones",  "SEPE",  "nivel",  0, 0,
-  "beneficiarias_sobre_paro", "Personas beneficiarias sobre paro registrado (%)", "Prestaciones", "SEPE", "ratio", 1, 2
+  ~id,                         ~etiqueta,                                        ~grupo,         ~tipo,   ~sentido, ~dec, ~nivel_min,
+  "afiliacion",                "Afiliación media",                               "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_mujeres",              "Afiliación · Mujeres",                           "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_hombres",              "Afiliación · Hombres",                           "Afiliación",   "nivel",  1, 0, "prov",
+  "peso_mujeres_afil",         "Peso de las mujeres en la afiliación (%)",       "Afiliación",   "ratio",  0, 2, "prov",
+  "afil_general",              "Afiliación · Régimen General",                   "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_autonomos",            "Afiliación · Autónomos/as",                      "Afiliación",   "nivel",  1, 0, "prov",
+  "peso_autonomos_afil",       "Peso de autónomos/as en la afiliación (%)",      "Afiliación",   "ratio",  0, 2, "prov",
+  "afil_extranjera",           "Afiliación extranjera",                          "Afiliación",   "nivel",  1, 0, "prov",
+  "peso_extranjeros_afil",     "Peso de la afiliación extranjera (%)",           "Afiliación",   "ratio",  0, 2, "prov",
+  "afil_sector_agricultura",   "Afiliación · Agricultura",                       "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_sector_industria",     "Afiliación · Industria",                         "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_sector_construccion",  "Afiliación · Construcción",                      "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_sector_servicios",     "Afiliación · Servicios",                         "Afiliación",   "nivel",  1, 0, "prov",
+  "paro",                      "Paro registrado",                                "Paro",         "nivel", -1, 0, "prov",
+  "paro_mujeres",              "Paro registrado · Mujeres",                      "Paro",         "nivel", -1, 0, "prov",
+  "paro_hombres",              "Paro registrado · Hombres",                      "Paro",         "nivel", -1, 0, "prov",
+  "peso_mujeres_paro",         "Peso de las mujeres en el paro (%)",             "Paro",         "ratio",  0, 2, "prov",
+  "paro_menores25",            "Paro registrado · Menores de 25 años",           "Paro",         "nivel", -1, 0, "prov",
+  "paro_25ymas",               "Paro registrado · 25 años y más",                "Paro",         "nivel", -1, 0, "prov",
+  "peso_menores25_paro",       "Peso de menores de 25 años en el paro (%)",      "Paro",         "ratio",  0, 2, "prov",
+  "paro_espanoles",            "Paro registrado · Españoles/as",                 "Paro",         "nivel", -1, 0, "prov",
+  "paro_extranjeros",          "Paro registrado · Extranjeros/as",               "Paro",         "nivel", -1, 0, "prov",
+  "peso_extranjeros_paro",     "Peso de extranjeros/as en el paro (%)",          "Paro",         "ratio",  0, 2, "prov",
+  "paro_ext_comunitario",      "Paro extranjero · País comunitario",             "Paro",         "nivel", -1, 0, "ccaa",
+  "paro_ext_extracomunitario", "Paro extranjero · País extracomunitario",        "Paro",         "nivel", -1, 0, "ccaa",
+  "paro_agricultura",          "Paro registrado · Agricultura",                  "Paro",         "nivel", -1, 0, "prov",
+  "paro_industria",            "Paro registrado · Industria",                    "Paro",         "nivel", -1, 0, "prov",
+  "paro_construccion",         "Paro registrado · Construcción",                 "Paro",         "nivel", -1, 0, "prov",
+  "paro_servicios",            "Paro registrado · Servicios",                    "Paro",         "nivel", -1, 0, "prov",
+  "paro_sin_empleo",           "Paro registrado · Sin empleo anterior",          "Paro",         "nivel", -1, 0, "prov",
+  "tasa_paro_aprox",           "Tasa de paro registrado aprox. (%)",             "Conjuntos",    "ratio", -1, 2, "prov",
+  "afil_por_parado",           "Personas afiliadas por persona en paro",         "Conjuntos",    "ratio",  1, 2, "prov",
+  "contratos",                 "Contratos registrados",                          "Contratación", "nivel",  0, 0, "prov",
+  "contratos_indefinidos",     "Contratos indefinidos",                          "Contratación", "nivel",  1, 0, "prov",
+  "contratos_temporales",      "Contratos temporales",                           "Contratación", "nivel",  0, 0, "prov",
+  "peso_indefinidos",          "Contratos indefinidos sobre el total (%)",       "Contratación", "ratio",  1, 2, "prov",
+  "temporalidad",              "Temporalidad de la contratación (%)",            "Contratación", "ratio", -1, 2, "prov",
+  "altas",                     "Altas en afiliación",                            "Flujos",       "nivel",  0, 0, "prov",
+  "bajas",                     "Bajas en afiliación",                            "Flujos",       "nivel",  0, 0, "prov",
+  "saldo_altas_bajas",         "Saldo altas − bajas",                            "Flujos",       "saldo",  1, 0, "prov",
+  "prestaciones",              "Personas beneficiarias de prestaciones",         "Prestaciones", "nivel",  0, 0, "prov",
+  "prest_contributiva",        "Prestación contributiva",                        "Prestaciones", "nivel",  0, 0, "prov",
+  "prest_subsidio",            "Subsidio",                                       "Prestaciones", "nivel",  0, 0, "prov",
+  "prest_rai",                 "Renta Activa de Inserción",                      "Prestaciones", "nivel",  0, 0, "prov",
+  "prest_agraria",             "Subsidio agrario",                               "Prestaciones", "nivel",  0, 0, "prov",
+  "beneficiarias_sobre_paro",  "Personas beneficiarias sobre paro registrado (%)", "Prestaciones", "ratio", 1, 2, "prov"
 )
 
 regimenes_flujos <- c(general = "Régimen General", agrario = "S.E. Agrario", hogar = "S.E. Hogar",
@@ -80,6 +94,11 @@ calcular_derivados <- function(panel_terr) {
       tasa_paro_aprox  = 100 * div(paro, paro + col("afiliacion")),
       afil_por_parado  = div(col("afiliacion"), paro),
       peso_extranjeros_afil = 100 * div(col("afil_extranjera"), col("afiliacion")),
+      peso_mujeres_afil   = 100 * div(col("afil_mujeres"), col("afil_mujeres") + col("afil_hombres")),
+      peso_autonomos_afil = 100 * div(col("afil_autonomos"), col("afiliacion")),
+      paro_espanoles        = paro - col("paro_extranjeros"),
+      peso_extranjeros_paro = 100 * div(col("paro_extranjeros"), paro),
+      peso_indefinidos      = 100 * div(col("contratos_indefinidos"), col("contratos_indefinidos") + col("contratos_temporales")),
       contratos    = col("contratos_indefinidos") + col("contratos_temporales"),
       temporalidad = 100 * div(col("contratos_temporales"), contratos),
       altas = altas_tot,
@@ -113,12 +132,33 @@ calcular_variaciones <- function(panel) {
 }
 
 construir_panel <- function(lista_fuentes) {
-  panel_prov <- dplyr::bind_rows(lista_fuentes) |>
+  todo <- dplyr::bind_rows(lista_fuentes)
+  if (!"id" %in% names(todo)) todo$id <- NA_character_
+
+  panel_prov <- todo |>
     dplyr::filter(!is.na(periodo), !is.na(cod_prov)) |>
+    dplyr::select(periodo, cod_prov, indicador, valor) |>
     quitar_duplicados(periodo, cod_prov, indicador)
+
+  # Datos que solo existen por comunidad: se suman a España si están las 19
+  panel_ccaa <- todo |>
+    dplyr::filter(!is.na(periodo), is.na(cod_prov), !is.na(id)) |>
+    dplyr::select(id, periodo, indicador, valor) |>
+    quitar_duplicados(id, periodo, indicador)
+  if (nrow(panel_ccaa)) {
+    panel_ccaa <- dplyr::bind_rows(
+      panel_ccaa,
+      panel_ccaa |>
+        dplyr::group_by(periodo, indicador) |>
+        dplyr::summarise(n = sum(!is.na(valor)), valor = sum(valor, na.rm = TRUE), .groups = "drop") |>
+        dplyr::filter(n == 19) |>
+        dplyr::transmute(id = "ES", periodo, indicador, valor)
+    )
+  }
 
   panel <- panel_prov |>
     agregar_territorios() |>
+    dplyr::bind_rows(panel_ccaa) |>
     calcular_derivados() |>
     calcular_variaciones() |>
     dplyr::left_join(dplyr::select(catalogo_indicadores, id_ind = id, tipo), by = c("indicador" = "id_ind")) |>

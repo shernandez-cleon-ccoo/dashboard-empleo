@@ -3,7 +3,7 @@
 ficheros <- c(
   "app.R", "config_fuentes.R",
   list.files("R", full.names = TRUE),
-  "data/panel.rds", "data/ultimo_mes.txt",
+  "data/panel.rds", "data/ultimo_mes.txt", "data/geo.rds",
   list.files("data_raw", pattern = "\\.rds$", recursive = TRUE, full.names = TRUE),
   list.files("www", full.names = TRUE)
 )

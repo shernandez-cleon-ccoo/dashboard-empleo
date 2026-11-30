@@ -60,5 +60,11 @@ hojas_sepe <- list(
   paro_sectores  = list(hoja = "PAG 36", skip = 8),
   contratos_indef = list(hoja = "PAG 57", skip = 8),
   contratos_temp  = list(hoja = "PAG 58", skip = 8),
-  prestaciones    = list(hoja = "PAG 73", skip = 7)
+  prestaciones    = list(hoja = "PAG 73", skip = 7),
+  paro_extranjeros_prov = list(hoja = "PAG 41", skip = 8),   # extranjeros/as por provincia
+  paro_extranjeros_ccaa = list(hoja = "PAG 31", skip = 36)   # comunitario / extracomunitario por CCAA
 )
+
+# Si cambia lo que se extrae de cada fichero, sube la versión: obliga a
+# reprocesar toda la caché de data_raw/ en la siguiente actualización.
+version_cache <- "v2"

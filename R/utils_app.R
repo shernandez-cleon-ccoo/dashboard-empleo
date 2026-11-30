@@ -106,3 +106,100 @@ barras <- function(p, d, nombre, color, dec = 0, eje = "y", sufijo = "") {
                     marker = list(color = color),
                     hovertemplate = paste0(nombre, ": %{y:,.", dec, "f}", sufijo, "<extra></extra>"))
 }
+
+# ── Paneles pequeños: una serie por panel, cada uno con su propio eje ──
+#' series: lista con nombre -> data.frame(periodo, y). Sirve cuando las
+#' series tienen escalas muy distintas (sectores, edad, tipos de prestación).
+paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", formato = ",.0f") {
+  series <- series[vapply(series, function(d) !is.null(d) && nrow(d) > 0, logical(1))]
+  if (!length(series)) return(grafico_vacio())
+  graficos <- lapply(seq_along(series), function(k) {
+    nombre <- names(series)[k]
+    plotly::plot_ly() |>
+      linea(series[[k]], nombre, colores[(k - 1) %% length(colores) + 1], dec = dec, sufijo = sufijo) |>
+      plotly::layout(
+        yaxis = list(tickformat = formato, title = ""),
+        annotations = list(list(text = paste0("<b>", nombre, "</b>"), x = 0, xref = "paper", xanchor = "left",
+                                y = 1.12, yref = "paper", showarrow = FALSE, font = list(size = 12.5))))
+  })
+  nfil <- ceiling(length(graficos) / ncol)
+  fechas <- do.call(c, lapply(series, `[[`, "periodo"))
+  plotly::subplot(graficos, nrows = nfil, shareX = FALSE, titleY = FALSE, margin = c(0.05, 0.05, 0.1, 0.06)) |>
+    plotly::layout(showlegend = FALSE, separators = ",.", hovermode = "x unified",
+                   margin = list(t = 40, l = 60, r = 20, b = 40),
+                   font = list(family = "Arial, Helvetica, sans-serif")) |>
+    (\(p) { # mismas marcas de mes en todos los ejes x
+      ex <- eje_meses(fechas)
+      for (i in seq_along(graficos)) p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickvals", "ticktext", "tickangle", "hoverformat")] <- ex[c("tickvals", "ticktext", "tickangle", "hoverformat")]
+      p
+    })() |>
+    plotly::config(displayModeBar = FALSE)
+}
+
+# ── Mapas (contornos precalculados en data/geo.rds) ──────────────────
+#' valores: data.frame(id, v). nivel: "ccaa" o "prov".
+#' divergente = TRUE para variaciones (centrado en 0); FALSE para tasas.
+mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE, dec = 1, sufijo = " %",
+                             resaltar = NULL, valor_es = NULL, titulo = NULL) {
+  if (is.null(geo)) return(grafico_vacio("Faltan los contornos de los mapas (data/geo.rds)"))
+  g <- geo[[nivel]]
+  valores <- valores[!is.na(valores$v), ]
+  if (!nrow(valores)) return(grafico_vacio())
+
+  if (divergente) {
+    lim <- max(abs(valores$v)); dominio <- c(-lim, lim)
+    extremos <- if (sentido > 0) c(col_malo, col_bueno) else if (sentido < 0) c(col_bueno, col_malo) else c("#5E3C99", "#E66101")
+    colores <- c(extremos[1], "#F7F7F7", extremos[2])
+  } else {
+    dominio <- range(valores$v); if (diff(dominio) == 0) dominio <- dominio + c(-1, 1)
+    colores <- c("#EEF3FA", "#9DB9DA", "#1F5A96")
+  }
+  pal <- scales::col_numeric(colores, domain = dominio)
+  rellenos <- setNames(pal(valores$v), valores$id)
+  textos <- setNames(paste0("<b>", nombre_terr(valores$id), "</b><br>", fmt_num(valores$v, dec), sufijo), valores$id)
+
+  p <- plotly::plot_ly()
+  for (i in unique(g$poligonos$id)) {
+    d <- g$poligonos[g$poligonos$id == i, ]
+    p <- plotly::add_trace(p, x = d$x, y = d$y, type = "scatter", mode = "lines", fill = "toself",
+                           fillcolor = if (is.na(rellenos[i])) "#E0E0E0" else rellenos[[i]],
+                           line = list(color = "white", width = 0.7),
+                           text = if (is.na(textos[i])) nombre_terr(i) else textos[[i]],
+                           hoveron = "fills", hoverinfo = "text", showlegend = FALSE)
+  }
+  if (!is.null(resaltar) && resaltar %in% g$poligonos$id) {
+    d <- g$poligonos[g$poligonos$id == resaltar, ]
+    p <- plotly::add_trace(p, x = d$x, y = d$y, type = "scatter", mode = "lines",
+                           line = list(color = "#212121", width = 2.2), hoverinfo = "skip", showlegend = FALSE)
+  }
+  caja <- geo$caja_canarias
+  p <- plotly::add_trace(p, x = caja$x, y = caja$y, type = "scatter", mode = "lines",
+                         line = list(color = "#9E9E9E", width = 1), hoverinfo = "skip", showlegend = FALSE)
+  et <- merge(g$etiquetas, valores, by = "id")
+  p <- plotly::add_trace(p, data = et, x = ~x, y = ~y, type = "scatter", mode = "text",
+                         text = fmt_num(et$v, dec), hoverinfo = "skip", showlegend = FALSE,
+                         textfont = list(size = if (nivel == "ccaa") 11 else 8.5, color = "#212121"))
+  # Traza invisible solo para dibujar la escala de color
+  p <- plotly::add_trace(p, x = et$x[1], y = et$y[1], type = "scatter", mode = "markers", hoverinfo = "skip",
+                         showlegend = FALSE,
+                         marker = list(opacity = 0, color = dominio[1], cmin = dominio[1], cmax = dominio[2],
+                                       colorscale = list(list(0, colores[1]), list(0.5, colores[2]), list(1, colores[3])),
+                                       showscale = TRUE,
+                                       colorbar = list(title = "", ticksuffix = sufijo, len = 0.6, thickness = 12,
+                                                       tickformat = paste0(",.", dec, "f"))))
+  anot <- list()
+  if (!is.null(valor_es) && !is.na(valor_es)) {
+    anot <- list(list(x = 0.99, y = 0.04, xref = "paper", yref = "paper", xanchor = "right", showarrow = FALSE,
+                      text = paste0("<b>España</b><br>", fmt_num(valor_es, dec), sufijo),
+                      bgcolor = "rgba(255,255,255,0.9)", bordercolor = "#424242", borderwidth = 1,
+                      font = list(size = 13)))
+  }
+  plotly::layout(p,
+                 title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = 15)),
+                 xaxis = list(visible = FALSE, fixedrange = TRUE),
+                 yaxis = list(visible = FALSE, scaleanchor = "x", scaleratio = 1.25, fixedrange = TRUE),
+                 annotations = anot, separators = ",.", hovermode = "closest",
+                 margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = 0),
+                 plot_bgcolor = "white", paper_bgcolor = "white") |>
+    plotly::config(displayModeBar = FALSE)
+}

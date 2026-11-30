@@ -109,6 +109,26 @@ cod_prov_desde <- function(x) {
   num
 }
 
+# Nombres de comunidad tal como los escriben SEPE y TGSS → id "CAxx"
+alias_ccaa <- list(
+  "01" = c("ANDALUCIA"), "02" = c("ARAGON"),
+  "03" = c("PRINCIPADO DE ASTURIAS", "ASTURIAS", "ASTURIAS, PRINCIPADO DE", "P. DE ASTURIAS"),
+  "04" = c("ILLES BALEARS", "BALEARS, ILLES", "BALEARES"), "05" = c("CANARIAS"), "06" = c("CANTABRIA"),
+  "07" = c("CASTILLA Y LEON"), "08" = c("CASTILLA-LA MANCHA", "CASTILLA - LA MANCHA", "CASTILLA LA MANCHA"),
+  "09" = c("CATALUÑA", "CATALUNYA"),
+  "10" = c("COM. VALENCIANA", "COMUNITAT VALENCIANA", "COMUNIDAD VALENCIANA", "COM.VALENCIANA"),
+  "11" = c("EXTREMADURA"), "12" = c("GALICIA"),
+  "13" = c("COM. DE MADRID", "COMUNIDAD DE MADRID", "MADRID", "COM.DE MADRID", "MADRID, COMUNIDAD DE"),
+  "14" = c("REGION DE MURCIA", "MURCIA", "REG. DE MURCIA", "MURCIA, REGION DE"),
+  "15" = c("COM. FORAL DE NAVARRA", "NAVARRA", "COMUNIDAD FORAL DE NAVARRA", "COM. F. DE NAVARRA"),
+  "16" = c("PAIS VASCO", "EUSKADI"), "17" = c("LA RIOJA", "RIOJA, LA", "RIOJA LA"),
+  "18" = c("CEUTA"), "19" = c("MELILLA")
+)
+diccionario_ccaa <- purrr::imap_dfr(alias_ccaa, ~ tibble::tibble(clave = norm_txt(.x), id = paste0("CA", .y)))
+
+#' Id de comunidad ("CA07") a partir del nombre; NA si no es una comunidad
+id_ccaa_desde <- function(x) diccionario_ccaa$id[match(norm_txt(x), diccionario_ccaa$clave)]
+
 # ── Territorios analizables: España, CCAA y provincias ──────────────
 territorios <- dplyr::bind_rows(
   tibble::tibble(id = "ES", nombre = "España", nivel = "España", padre = NA_character_, orden = 0),

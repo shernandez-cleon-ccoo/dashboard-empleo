@@ -13,8 +13,9 @@ dashboard_empleo/
 │   ├── carga_sepe.R      ← lectura de los Av_sispe_AAMM.xls
 │   ├── panel.R           ← agregación, indicadores derivados y variaciones
 │   ├── actualizacion.R   ← actualización automática (en segundo plano)
+├── scripts/generar_mapas.R ← regenera data/geo.rds con mapSpain (solo si cambian los contornos)
 │   └── utils_app.R       ← formato en castellano y gráficos
-├── data/                 ← panel.rds: los datos que enseña la app
+├── data/                 ← panel.rds (datos) y geo.rds (contornos de los mapas)
 ├── data_raw/             ← caché: un .rds pequeño por fichero ya procesado
 └── www/                  ← pon aquí logo_ccoo.jpg si quieres el logo
 ```
