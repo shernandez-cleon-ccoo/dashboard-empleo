@@ -10,39 +10,6 @@
     "has_parameters": false
   },
   "packages": {
-    "DT": {
-      "Source": "CRAN",
-      "Repository": "https://packagemanager.posit.co/cran/latest",
-      "description": {
-        "Type": "Package",
-        "Package": "DT",
-        "Title": "A Wrapper of the JavaScript Library 'DataTables'",
-        "Version": "0.34.0",
-        "Authors@R": "c(\n    person(\"Yihui\", \"Xie\", role = \"aut\"),\n    person(\"Joe\", \"Cheng\", , \"joe@posit.co\", role = \"aut\"),\n    person(\"Xianying\", \"Tan\", role = \"aut\"),\n    person(\"Garrick\", \"Aden-Buie\", , \"garrick@posit.co\", role = c(\"aut\", \"cre\"),\n           comment = c(ORCID = \"0000-0002-7111-0077\")),\n    person(\"JJ\", \"Allaire\", role = \"ctb\"),\n    person(\"Maximilian\", \"Girlich\", role = \"ctb\"),\n    person(\"Greg\", \"Freedman Ellis\", role = \"ctb\"),\n    person(\"Johannes\", \"Rauh\", role = \"ctb\"),\n    person(\"SpryMedia Limited\", role = c(\"ctb\", \"cph\"),\n           comment = \"DataTables in htmlwidgets/lib\"),\n    person(\"Brian\", \"Reavis\", role = c(\"ctb\", \"cph\"),\n           comment = \"selectize.js in htmlwidgets/lib\"),\n    person(\"Leon\", \"Gersen\", role = c(\"ctb\", \"cph\"),\n           comment = \"noUiSlider in htmlwidgets/lib\"),\n    person(\"Bartek\", \"Szopka\", role = c(\"ctb\", \"cph\"),\n           comment = \"jquery.highlight.js in htmlwidgets/lib\"),\n    person(\"Alex\", \"Pickering\", role = \"ctb\"),\n    person(\"William\", \"Holmes\", role = \"ctb\"),\n    person(\"Mikko\", \"Marttila\", role = \"ctb\"),\n    person(\"Andres\", \"Quintero\", role = \"ctb\"),\n    person(\"Stéphane\", \"Laurent\", role = \"ctb\"),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\"))\n  )",
-        "Description": "Data objects in R can be rendered as HTML tables using the\n    JavaScript library 'DataTables' (typically via R Markdown or Shiny).\n    The 'DataTables' library has been included in this R package. The\n    package name 'DT' is an abbreviation of 'DataTables'.",
-        "License": "MIT + file LICENSE",
-        "URL": "https://github.com/rstudio/DT",
-        "BugReports": "https://github.com/rstudio/DT/issues",
-        "Imports": "crosstalk, htmltools (>= 0.3.6), htmlwidgets (>= 1.3),\njquerylib, jsonlite (>= 0.9.16), magrittr, promises",
-        "Suggests": "bslib, future, httpuv, knitr (>= 1.8), rmarkdown, shiny (>=\n1.6), testit, tibble",
-        "VignetteBuilder": "knitr",
-        "Encoding": "UTF-8",
-        "RoxygenNote": "7.3.2",
-        "NeedsCompilation": "no",
-        "Packaged": "2025-09-02 13:12:27 UTC; garrick",
-        "Author": "Yihui Xie [aut],\n  Joe Cheng [aut],\n  Xianying Tan [aut],\n  Garrick Aden-Buie [aut, cre] (ORCID:\n    <https://orcid.org/0000-0002-7111-0077>),\n  JJ Allaire [ctb],\n  Maximilian Girlich [ctb],\n  Greg Freedman Ellis [ctb],\n  Johannes Rauh [ctb],\n  SpryMedia Limited [ctb, cph] (DataTables in htmlwidgets/lib),\n  Brian Reavis [ctb, cph] (selectize.js in htmlwidgets/lib),\n  Leon Gersen [ctb, cph] (noUiSlider in htmlwidgets/lib),\n  Bartek Szopka [ctb, cph] (jquery.highlight.js in htmlwidgets/lib),\n  Alex Pickering [ctb],\n  William Holmes [ctb],\n  Mikko Marttila [ctb],\n  Andres Quintero [ctb],\n  Stéphane Laurent [ctb],\n  Posit Software, PBC [cph, fnd]",
-        "Maintainer": "Garrick Aden-Buie <garrick@posit.co>",
-        "Repository": "https://packagemanager.posit.co/cran/latest",
-        "Date/Publication": "2025-09-02 22:00:06 UTC",
-        "Built": "R 4.6.0; ; 2026-08-12 20:30:29 UTC; unix",
-        "RemoteType": "any",
-        "RemotePkgRef": "any::DT",
-        "RemoteRef": "any::DT",
-        "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/resolute/latest",
-        "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-26.04",
-        "RemoteSha": "0.34.0"
-      }
-    },
     "R6": {
       "Source": "RSPM",
       "Repository": "https://packagemanager.posit.co/cran/latest",
@@ -2360,38 +2327,6 @@
         "RemoteSha": "0.7.3"
       }
     },
-    "shinyscreenshot": {
-      "Source": "CRAN",
-      "Repository": "https://packagemanager.posit.co/cran/latest",
-      "description": {
-        "Package": "shinyscreenshot",
-        "Title": "Capture Screenshots of Entire Pages or Parts of Pages in 'Shiny'",
-        "Version": "0.2.1",
-        "Authors@R": "c(\n    person(\"Dean\", \"Attali\",\n        email = \"daattali@gmail.com\",\n        role = c(\"aut\", \"cre\"),\n        comment = c(ORCID=\"0000-0002-5645-3493\")),\n    person(\"Niklas\", \"von Hertzen\", email = \"niklasvh@gmail.com\",\n        role = c(\"aut\"), comment = \"html2canvas library\"),\n    person(\"Eli\", \"Grey\", email = \"~@eligrey.com\",\n        role = c(\"aut\"), comment = \"FileSaver library\")\n    )",
-        "Description": "Capture screenshots in 'Shiny' applications. Screenshots can either be\n    of the entire viewable page, or a specific section of the page. The captured\n    image is automatically downloaded as a PNG image, or it can also be saved on\n    the server. Powered by the 'html2canvas' JavaScript library.",
-        "URL": "https://github.com/daattali/shinyscreenshot,\nhttps://daattali.com/shiny/shinyscreenshot-demo/",
-        "BugReports": "https://github.com/daattali/shinyscreenshot/issues",
-        "Depends": "R (>= 3.1.0)",
-        "Imports": "base64enc, htmltools (>= 0.3.5), jsonlite, shiny (>= 1.0.0),\nuuid",
-        "Suggests": "timevis",
-        "License": "MIT + file LICENSE",
-        "Encoding": "UTF-8",
-        "RoxygenNote": "7.2.3",
-        "NeedsCompilation": "no",
-        "Packaged": "2023-08-20 01:24:47 UTC; Dean-X1C",
-        "Author": "Dean Attali [aut, cre] (<https://orcid.org/0000-0002-5645-3493>),\n  Niklas von Hertzen [aut] (html2canvas library),\n  Eli Grey [aut] (FileSaver library)",
-        "Maintainer": "Dean Attali <daattali@gmail.com>",
-        "Repository": "https://packagemanager.posit.co/cran/latest",
-        "Date/Publication": "2023-08-21 08:20:06 UTC",
-        "Built": "R 4.6.0; ; 2026-04-25 02:04:27 UTC; unix",
-        "RemoteType": "any",
-        "RemotePkgRef": "any::shinyscreenshot",
-        "RemoteRef": "any::shinyscreenshot",
-        "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/resolute/latest",
-        "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-26.04",
-        "RemoteSha": "0.2.1"
-      }
-    },
     "snakecase": {
       "Source": "RSPM",
       "Repository": "https://packagemanager.posit.co/cran/latest",
@@ -2775,35 +2710,6 @@
         "RemoteSha": "1.2.6"
       }
     },
-    "uuid": {
-      "Source": "RSPM",
-      "Repository": "https://packagemanager.posit.co/cran/latest",
-      "description": {
-        "Package": "uuid",
-        "Version": "1.2-2",
-        "Title": "Tools for Generating and Handling of UUIDs",
-        "Author": "Simon Urbanek [aut, cre, cph] (https://urbanek.org, ORCID:\n    <https://orcid.org/0000-0003-2297-1732>),\n  Theodore Ts'o [aut, cph] (libuuid)",
-        "Maintainer": "Simon Urbanek <Simon.Urbanek@r-project.org>",
-        "Authors@R": "c(person(\"Simon\", \"Urbanek\", role=c(\"aut\",\"cre\",\"cph\"), email=\"Simon.Urbanek@r-project.org\", comment=c(\"https://urbanek.org\", ORCID=\"0000-0003-2297-1732\")), person(\"Theodore\",\"Ts'o\", email=\"tytso@thunk.org\", role=c(\"aut\",\"cph\"), comment=\"libuuid\"))",
-        "Depends": "R (>= 2.9.0)",
-        "Description": "Tools for generating and handling of UUIDs (Universally Unique Identifiers).",
-        "License": "MIT + file LICENSE",
-        "URL": "https://www.rforge.net/uuid",
-        "BugReports": "https://github.com/s-u/uuid/issues",
-        "NeedsCompilation": "yes",
-        "Packaged": "2026-01-23 00:09:28 UTC; rforge",
-        "Repository": "https://packagemanager.posit.co/cran/latest",
-        "Date/Publication": "2026-01-23 06:40:09 UTC",
-        "Encoding": "UTF-8",
-        "Built": "R 4.6.0; x86_64-pc-linux-gnu; 2026-08-12 20:24:49 UTC; unix",
-        "RemoteType": "standard",
-        "RemotePkgRef": "uuid",
-        "RemoteRef": "uuid",
-        "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/resolute/latest",
-        "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-26.04",
-        "RemoteSha": "1.2-2"
-      }
-    },
     "vctrs": {
       "Source": "RSPM",
       "Repository": "https://packagemanager.posit.co/cran/latest",
@@ -2951,42 +2857,6 @@
         "RemoteSha": "3.0.3"
       }
     },
-    "writexl": {
-      "Source": "CRAN",
-      "Repository": "https://packagemanager.posit.co/cran/latest",
-      "description": {
-        "Package": "writexl",
-        "Type": "Package",
-        "Title": "Export Data Frames to Excel 'xlsx' Format",
-        "Version": "2.0.1",
-        "Authors@R": "c(\n    person(\"Jeroen\", \"Ooms\", role = \"aut\", comment = c(ORCID = \"0000-0002-4035-0289\")),\n    person(\"Bill\", \"Denney\", ,\"wdenney@humanpredictions.com\", role = c(\"aut\", \"cre\"),\n      comment = c(ORCID=\"0000-0002-5759-428X\")),\n    person(\"John McNamara\", role = \"cph\",\n      comment = \"Author of libxlsxwriter (see AUTHORS and COPYRIGHT files for details)\"))",
-        "Description": "Zero-dependency data frame to xlsx exporter based on 'libxlsxwriter'\n    <https://libxlsxwriter.github.io>. Fast and no Java or Excel required.",
-        "License": "BSD_2_clause + file LICENSE",
-        "Copyright": "Jeroen Ooms. For copyright notices of bundled third-party\ncode (libxlsxwriter and dependencies), see COPYRIGHT.",
-        "Encoding": "UTF-8",
-        "URL": "https://ropensci.r-universe.dev/writexl\nhttps://docs.ropensci.org/writexl/",
-        "BugReports": "https://github.com/ropensci/writexl/issues",
-        "Suggests": "grDevices, graphics, spelling, readxl, nycflights13, testthat\n(>= 3.2.0), xml2, bit64, knitr, rmarkdown",
-        "VignetteBuilder": "knitr",
-        "Language": "en-US",
-        "SystemRequirements": "zlib",
-        "Config/testthat/edition": "3",
-        "Config/roxygen2/version": "8.1.0",
-        "NeedsCompilation": "yes",
-        "Packaged": "2026-08-20 23:16:54 UTC; bill",
-        "Author": "Jeroen Ooms [aut] (ORCID: <https://orcid.org/0000-0002-4035-0289>),\n  Bill Denney [aut, cre] (ORCID: <https://orcid.org/0000-0002-5759-428X>),\n  John McNamara [cph] (Author of libxlsxwriter (see AUTHORS and COPYRIGHT\n    files for details))",
-        "Maintainer": "Bill Denney <wdenney@humanpredictions.com>",
-        "Repository": "https://packagemanager.posit.co/cran/latest",
-        "Date/Publication": "2026-08-21 13:10:02 UTC",
-        "Built": "R 4.6.0; x86_64-pc-linux-gnu; 2026-08-22 05:04:23 UTC; unix",
-        "RemoteType": "any",
-        "RemotePkgRef": "any::writexl",
-        "RemoteRef": "any::writexl",
-        "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/resolute/latest",
-        "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-26.04",
-        "RemoteSha": "2.0.1"
-      }
-    },
     "xfun": {
       "Source": "RSPM",
       "Repository": "https://packagemanager.posit.co/cran/latest",
@@ -3090,7 +2960,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "90d1f81e415fd562a57a1f788cd800ef"
+      "checksum": "366cf60fff3dc25d95ab90f03cf2a664"
     },
     "config_fuentes.R": {
       "checksum": "7ae55e67bf59033cd7d1613b1d7d2e1b"
@@ -3680,6 +3550,9 @@
     "data/historico_afiliacion.csv": {
       "checksum": "43210d2d8a3304f60c472f0103f476d6"
     },
+    "data/logo.rds": {
+      "checksum": "aea7b4e2ef9665917d848e5114f8c5f9"
+    },
     "data/panel.rds": {
       "checksum": "3da584ecc27a21132c6cf8002aa10a87"
     },
@@ -3697,6 +3570,9 @@
     },
     "R/carga_ss.R": {
       "checksum": "541eb29caa55faab8a3f0ef957fc72d3"
+    },
+    "R/informe_pdf.R": {
+      "checksum": "d53080889d133d7e7a83180f12dd6f85"
     },
     "R/panel.R": {
       "checksum": "5ed9d231eef1c021b0257a13624ff4f2"
