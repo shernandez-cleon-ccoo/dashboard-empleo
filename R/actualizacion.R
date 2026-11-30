@@ -65,6 +65,9 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds") {
   tmp <- paste0(ruta_panel, ".tmp")
   saveRDS(c(resultado, list(actualizado = Sys.time())), tmp)
   file.rename(tmp, ruta_panel)   # la app nunca lee un fichero a medio escribir
+  # Fuera las cachés de versiones anteriores (si no, el repositorio y el despliegue crecen sin necesidad)
+  viejas <- list.files("data_raw", "\\.rds$", recursive = TRUE, full.names = TRUE)
+  unlink(viejas[!endsWith(viejas, paste0("_", version_cache, ".rds"))])
   # Último mes de cada serie principal. Lo usa GitHub Actions para saber,
   # sin abrir R, si hace falta actualizar (cada serie sale en una fecha).
   d <- resultado$disponibilidad

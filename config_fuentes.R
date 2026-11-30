@@ -76,4 +76,4 @@ hojas_sepe <- list(
 
 # Si cambia lo que se extrae de cada fichero, sube la versión: obliga a
 # reprocesar toda la caché de data_raw/ en la siguiente actualización.
-version_cache <- "v4"
+version_cache <- "v5"

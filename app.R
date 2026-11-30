@@ -90,8 +90,8 @@ geo <- if (file.exists("data/geo.rds")) readRDS("data/geo.rds") else NULL
 # volúmenes solo en variación, porque provincias grandes y pequeñas no se comparan)
 ind_mapa <- c("afiliacion", "afil_extranjera", "peso_extranjeros_afil", "peso_mujeres_afil", "peso_autonomos_afil",
               "paro", "paro_mujeres", "paro_menores25", "paro_extranjeros", "peso_mujeres_paro",
-              "peso_menores25_paro", "peso_extranjeros_paro", "tasa_paro_aprox", "contratos",
-              "temporalidad", "peso_indefinidos", "prestaciones", "beneficiarias_sobre_paro")
+              "peso_menores25_paro", "peso_extranjeros_paro", "contratos",
+              "temporalidad", "peso_indefinidos", "prestaciones")
 
 # ══════════════════════════════════════════════════════════════════════
 #  UI
@@ -106,7 +106,9 @@ seccion <- function(txt) fluidRow(column(12, h4(class = "seccion", txt)))
 ui <- dashboardPage(
   skin = "red",
   do.call(dashboardHeader, c(
-    list(title = "Empleo y paro", titleWidth = 260),
+    list(title = tags$a(href = "https://www.ccoo.es/castillayleon", target = "_blank", title = "CCOO Castilla y León",
+                        tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo")),
+         titleWidth = 260),
     if (hay_captura) list(tags$li(class = "dropdown",
                                   actionButton("btn_captura", "Descargar captura", icon = icon("camera"),
                                                class = "btn-danger", style = "margin:8px 10px 0 0;")))
@@ -126,7 +128,7 @@ ui <- dashboardPage(
       menuItem("Resumen",               tabName = "resumen",      icon = icon("gauge")),
       menuItem("Evolución",             tabName = "evolucion",    icon = icon("chart-line")),
       menuItem("Mapas",                 tabName = "mapas",        icon = icon("map")),
-      menuItem("Afiliación",            tabName = "afiliacion",   icon = icon("id-card")),
+      menuItem("Afiliación total",      tabName = "afiliacion",   icon = icon("id-card")),
       menuItem("Afiliación extranjera", tabName = "extranjera",   icon = icon("earth-europe")),
       menuItem("Perfil del paro",       tabName = "perfil",       icon = icon("users")),
       menuItem("Sectores",              tabName = "sectores",     icon = icon("industry")),
@@ -144,6 +146,23 @@ ui <- dashboardPage(
   dashboardBody(
     tags$head(tags$style(HTML("
       .content-wrapper { background:#fff; }
+      /* Cabecera fija con el logo de CCOO, siempre visible */
+      .main-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1030; }
+      .main-header .logo { background:#fff !important; height: 76px; line-height: 76px; padding: 0;
+                           border-right: 1px solid #eee; text-align: center; }
+      .main-header .logo:hover { background:#fff !important; }
+      .main-header .logo img.logo-ccoo { height: 68px; vertical-align: middle; }
+      .main-header .navbar { min-height: 76px; }
+      .main-header .navbar .sidebar-toggle { padding: 27px 15px; }
+      .main-header .navbar .sidebar-toggle::after { content: 'Empleo y paro'; font-family: 'Source Sans Pro', Arial, sans-serif;
+                                                    font-size: 20px; font-weight: 600; margin-left: 14px; }
+      .main-header .navbar-custom-menu { margin-top: 13px; }
+      .main-sidebar { position: fixed; padding-top: 76px; height: 100vh; overflow-y: auto; }
+      .content-wrapper, .right-side { padding-top: 76px; }
+      @media (max-width: 767px) {
+        .main-sidebar { padding-top: 152px; }
+        .content-wrapper { padding-top: 152px; }
+      }
       .small-box h3 { font-size: clamp(22px, 1.6vw + 10px, 34px); }
       .small-box p  { font-size: 13px; line-height: 1.35; }
       .lectura p    { font-size: 15.5px; line-height: 1.6; margin-bottom: 10px; }
@@ -161,7 +180,7 @@ ui <- dashboardPage(
         tabItem("resumen",
           uiOutput("aviso_resumen"),
           fluidRow(valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_paro", 3),
-                   valueBoxOutput("kpi_tasa", 3), valueBoxOutput("kpi_contratos", 3)),
+                   valueBoxOutput("kpi_paro_muj", 3), valueBoxOutput("kpi_contratos", 3)),
           fluidRow(valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_paro_ext", 3),
                    valueBoxOutput("kpi_saldo", 3), valueBoxOutput("kpi_prest", 3)),
           fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
@@ -293,8 +312,7 @@ ui <- dashboardPage(
         # ── PRESTACIONES ─────────────────────────────────────────────
         tabItem("prestaciones",
           fluidRow(column(4, radioButtons("prest_modo", "Mostrar las cifras como:", inline = FALSE,
-                                          choices = c("Personas beneficiarias", "% sobre el paro registrado",
-                                                      "% sobre el total de prestaciones")))),
+                                          choices = c("Personas beneficiarias", "% sobre el total de prestaciones")))),
           fluidRow(valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
                    valueBoxOutput("kpi_prest_subs", 2), valueBoxOutput("kpi_prest_rai", 2),
                    valueBoxOutput("kpi_prest_agr", 2)),
@@ -302,7 +320,6 @@ ui <- dashboardPage(
                    caja(ancho = 6, plotlyOutput("g_prest_cobertura", height = "320px"))),
           seccion("Personas beneficiarias por tipo"),
           fluidRow(caja(plotlyOutput("g_prest_paneles", height = "420px"))),
-          nota("«Personas beneficiarias sobre el paro» no es la tasa de cobertura oficial del SEPE, que usa otro denominador.")
         ),
 
         # ── COMPARATIVA ──────────────────────────────────────────────
@@ -324,7 +341,7 @@ ui <- dashboardPage(
           fluidRow(
             column(4, selectizeInput("dat_terr", "Territorios:", choices = opciones_territorio(), multiple = TRUE)),
             column(5, selectizeInput("dat_ind", "Indicadores:", choices = opciones_indicadores(), multiple = TRUE,
-                                     selected = c("afiliacion", "paro", "tasa_paro_aprox", "contratos", "temporalidad"))),
+                                     selected = c("afiliacion", "paro", "contratos", "temporalidad"))),
             column(3, br(), downloadButton("dat_xlsx", "Descargar Excel"), downloadButton("dat_csv", "CSV"))
           ),
           fluidRow(caja(DTOutput("t_datos"))),
@@ -419,6 +436,21 @@ server <- function(input, output, session) {
     if (hay_comp()) p <- p |> linea(s1(comp(), ind, col), nombre_terr(comp()), col_comp, dec = dec, dash = "dot", sufijo = sufijo)
     maquetar(p, titulo, fechas = d$periodo, formato_y = if (dec == 0) ",.0f" else ",.1f")
   }
+  # Volúmenes: el territorio en el eje izquierdo y la comparación (puntos) en el
+  # derecho, cada uno con su escala, para que ninguna serie parezca plana
+  nivel_tc <- function(ind, titulo, color = col_afil) {
+    d <- s1(terr(), ind); if (!nrow(d)) return(grafico_vacio())
+    p <- plot_ly() |> linea(d, nombre_terr(terr()), color)
+    con_comp <- hay_comp()
+    if (con_comp) p <- p |> linea(s1(comp(), ind), nombre_terr(comp()), col_comp, dash = "dot", eje = "y2")
+    p <- maquetar(p, titulo, fechas = d$periodo,
+                  eje_y = if (con_comp) nombre_terr(terr()) else "")
+    if (con_comp) p <- p |> layout(
+      yaxis2 = list(overlaying = "y", side = "right", title = nombre_terr(comp()), tickformat = ",.0f",
+                    showgrid = FALSE, zeroline = FALSE),
+      margin = list(t = 50, l = 70, r = 70, b = 40))
+    p
+  }
   # Barras de variación del territorio + línea de puntos de la comparación
   barras_var <- function(ind, tipo = c("a", "m"), titulo) {
     tipo <- match.arg(tipo)
@@ -430,7 +462,7 @@ server <- function(input, output, session) {
       add_trace(data = dt, x = ~periodo, y = ~y, type = "bar", name = nombre_terr(terr()),
                 marker = list(color = color_variacion(dt$y, info_ind(ind)$sentido)),
                 hovertemplate = paste0(nombre_terr(terr()), ": %{y:,.2f}", suf, "<extra></extra>"))
-    if (hay_comp() && grepl("pct", col)) {
+    if (hay_comp() && suf != "") {
       p <- p |> linea(s1(comp(), ind, col), nombre_terr(comp()), col_comp, dec = 2, dash = "dot", sufijo = suf)
     }
     maquetar(p, titulo, fechas = dt$periodo, eje_y = trimws(suf), formato_y = if (grepl("pct|pp", suf)) ",.1f" else ",.0f")
@@ -493,7 +525,8 @@ server <- function(input, output, session) {
 
   output$kpi_afil      <- renderValueBox(kpi("afiliacion", "users", "Afiliación media"))
   output$kpi_paro      <- renderValueBox(kpi("paro", "user-minus", "Paro registrado"))
-  output$kpi_tasa      <- renderValueBox(kpi("tasa_paro_aprox", "percent", "Tasa de paro registrado aprox."))
+  output$kpi_paro_muj  <- renderValueBox(kpi("paro_mujeres", "venus", "Paro registrado · Mujeres",
+                                             extra = extra_pct("peso_mujeres_paro", "Peso en el paro: ")))
   output$kpi_contratos <- renderValueBox(kpi("contratos", "file-signature", extra = extra_pct("temporalidad", "Temporales: ")))
   output$kpi_afil_ext  <- renderValueBox(kpi("afil_extranjera", "globe",
                                              extra = extra_pct("peso_extranjeros_afil", "Peso en la afiliación: ")))
@@ -501,7 +534,7 @@ server <- function(input, output, session) {
                                              extra = extra_pct("peso_extranjeros_paro", "Peso en el paro: ")))
   output$kpi_saldo     <- renderValueBox(kpi("saldo_altas_bajas", "right-left"))
   output$kpi_prest     <- renderValueBox(kpi("prestaciones", "hand-holding-heart",
-                                             extra = extra_pct("beneficiarias_sobre_paro", "Sobre el paro: ")))
+                                             extra = extra_pct("peso_contributiva", "Contributivas: ")))
 
   # ── Lectura automática ───────────────────────────────────────────
   output$lectura <- renderUI({
@@ -539,13 +572,6 @@ server <- function(input, output, session) {
         verbo(ae$var_a_abs, "más", "menos"), " que hace un año, un ", fmt_num(abs(ae$var_a_pct), 2), " %",
         if (!is.null(pe_a)) paste0(". Supone el ", fmt_num(pe_a$valor, 1), " % de la afiliación total"), ".")
     }
-    tp <- dato(t, "tasa_paro_aprox", m)
-    if (!is.null(tp) && !is.na(tp$var_a_abs)) {
-      frases$tasa <- paste0(
-        "La tasa de paro registrado aproximada, que relaciona el paro con la suma de paro y afiliación, es del ",
-        fmt_num(tp$valor, 2), " %, ", fmt_num(abs(tp$var_a_abs), 2), " puntos ",
-        verbo(tp$var_a_abs, "más", "menos"), " que hace un año.")
-    }
     ct <- dato(t, "contratos", m); tm <- dato(t, "temporalidad", m)
     if (!is.null(ct) && !is.null(tm)) {
       frases$contratos <- paste0("Se registran ", fmt_num(ct$valor), " contratos, de los que el ",
@@ -572,14 +598,10 @@ server <- function(input, output, session) {
 
   # ── RESUMEN: gráficos ────────────────────────────────────────────
   output$g_res_afil <- renderPlotly({
-    d <- s1(terr(), "afiliacion"); if (!nrow(d)) return(grafico_vacio())
-    plot_ly() |> linea(d, "Afiliación media", col_afil) |>
-      maquetar(paste("Afiliación media ·", nombre_terr(terr())), fechas = d$periodo)
+    nivel_tc("afiliacion", "Afiliación media", col_afil)
   })
   output$g_res_paro <- renderPlotly({
-    d <- s1(terr(), "paro"); if (!nrow(d)) return(grafico_vacio())
-    plot_ly() |> linea(d, "Paro registrado", col_paro) |>
-      maquetar(paste("Paro registrado ·", nombre_terr(terr())), fechas = d$periodo)
+    nivel_tc("paro", "Paro registrado", col_paro)
   })
   output$g_res_va_afil <- renderPlotly(barras_var("afiliacion", "a", "Afiliación · variación interanual (%)"))
   output$g_res_va_paro <- renderPlotly(barras_var("paro", "a", "Paro registrado · variación interanual (%)"))
@@ -588,9 +610,7 @@ server <- function(input, output, session) {
   output$g_evo_nivel <- renderPlotly({
     ind <- input$evo_ind
     if (es_ratio(ind)) return(lineas_tc(ind, etiqueta_ind(ind)))
-    d <- s1(terr(), ind); if (!nrow(d)) return(grafico_vacio())
-    plot_ly() |> linea(d, etiqueta_ind(ind), col_afil) |>
-      maquetar(paste(etiqueta_ind(ind), "·", nombre_terr(terr())), fechas = d$periodo)
+    nivel_tc(ind, etiqueta_ind(ind))
   })
   output$g_evo_vm <- renderPlotly(barras_var(input$evo_ind, "m", "Variación mensual"))
   output$g_evo_va <- renderPlotly(barras_var(input$evo_ind, "a", "Variación interanual"))
@@ -724,9 +744,7 @@ server <- function(input, output, session) {
       margin = list(t = 60))
   }
   output$g_ext_serie <- renderPlotly({
-    d <- s1(terr(), "afil_extranjera"); if (!nrow(d)) return(grafico_vacio())
-    plot_ly() |> linea(d, "Afiliación extranjera", "#16A085") |>
-      maquetar(paste("Afiliación extranjera ·", nombre_terr(terr())), fechas = d$periodo) |> marca_pendiente()
+    nivel_tc("afil_extranjera", "Afiliación extranjera", "#16A085") |> marca_pendiente()
   })
   output$g_ext_va <- renderPlotly(barras_var("afil_extranjera", "a", "Afiliación extranjera · variación interanual (%)") |> marca_pendiente())
   output$g_ext_peso <- renderPlotly(lineas_tc("peso_extranjeros_afil", "Peso de la afiliación extranjera (%)") |> marca_pendiente())
@@ -763,9 +781,14 @@ server <- function(input, output, session) {
       group_by(seccion) |> summarise(extranjera = sum(extranjera, na.rm = TRUE), total = sum(total, na.rm = TRUE), .groups = "drop")
     d <- agrega(per_ext())
     if (!nrow(d) || all(d$extranjera == 0)) return(grafico_vacio("Sin datos por sección para este mes (desde 2022)"))
-    d <- d |> left_join(secciones_armonizadas, by = "seccion") |>
-      left_join(agrega(per_ext() %m-% months(12)) |> select(seccion, ext_ant = extranjera), by = "seccion") |>
-      mutate(peso = 100 * extranjera / total, var_a = 100 * (extranjera / ext_ant - 1)) |>
+    # Base de la variación: hace un año si la CNAE es la misma; si no, el primer
+    # mes de la CNAE vigente (enero de 2026). Nunca se mezclan clasificaciones.
+    base <- per_ext() %m-% months(12)
+    if (cnae_de(base) != cnae_de(per_ext())) base <- max(base, cambio_cnae)
+    d <- d |> left_join(filter(etiquetas_secciones, cnae == cnae_de(per_ext())) |> select(-cnae), by = "seccion") |>
+      left_join(agrega(base) |> select(seccion, ext_ant = extranjera), by = "seccion") |>
+      mutate(peso = 100 * extranjera / total,
+             var_a = if (base < per_ext()) 100 * (extranjera / ext_ant - 1) else NA_real_) |>
       filter(extranjera > 0)
     vista <- input$sec_vista
     sub <- paste0(nombre_terr(terr()), " · ", etiqueta_mes(per_ext()))
@@ -787,12 +810,16 @@ server <- function(input, output, session) {
     colores <- if (col == "var_a") color_variacion(d[[col]], 1) else rep(if (col == "peso") "#16A085" else col_paro, nrow(d))
     titulo <- switch(col, extranjera = "Personas extranjeras afiliadas por sección",
                      peso = "Peso de las personas extranjeras en cada sección (%)",
-                     var_a = "Variación interanual de la afiliación extranjera por sección (%)")
-    # Comparar 2026 con 2025 mezcla CNAE-2009 y CNAE-2025: algunas actividades cambiaron de sección
-    aviso_cnae <- if (col == "var_a" && format(per_ext(), "%Y") == "2026") list(list(
-      text = "⚠ Compara CNAE-2025 con CNAE-2009: algunas actividades cambiaron de sección. Tómese con cautela.",
+                     var_a = if (base == per_ext() %m-% months(12)) "Variación interanual de la afiliación extranjera por sección (%)"
+                             else paste0("Variación desde ", mes_largo(base), " de la afiliación extranjera por sección (%)"))
+    if (col == "var_a" && !nrow(d)) return(grafico_vacio(paste0(
+      "Sin variación por sección en ", mes_largo(per_ext()), ": es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
+    aviso_cnae <- list(list(
+      text = paste0("Secciones según la ", cnae_de(per_ext()),
+                    if (col == "var_a" && base != per_ext() %m-% months(12))
+                      ". No se compara con 2025, que usa la CNAE-2009: la variación se mide desde el primer mes con la CNAE-2025."),
       x = 0, xref = "paper", xanchor = "left", y = -0.08, yref = "paper", showarrow = FALSE,
-      font = list(size = 12, color = "#B9770E"))) else list()
+      font = list(size = 12, color = "#666")))
     plot_ly(d, x = d[[col]], y = ~factor(etiqueta_seccion, levels = etiqueta_seccion), type = "bar", orientation = "h",
             marker = list(color = colores), text = paste0(fmt_num(d[[col]], dec), suf), textposition = "outside",
             cliponaxis = FALSE,
@@ -837,10 +864,16 @@ server <- function(input, output, session) {
     paro   = c("paro_agricultura", "paro_industria", "paro_construccion", "paro_servicios", "paro_sin_empleo")
   )
   output$g_sect_var <- renderPlotly({
-    d <- panel |> filter(id == terr(), periodo == per())
-    v <- function(inds) d$var_a_pct[match(inds, d$indicador)]
+    base <- per() %m-% months(12)
+    if (cnae_de(base) != cnae_de(per())) base <- max(base, cambio_cnae)
+    if (base == per()) return(grafico_vacio(paste0("Sin variación por sector en ", mes_largo(per()),
+                                                   ": es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
+    d0 <- panel |> filter(id == terr(), periodo == base); d <- panel |> filter(id == terr(), periodo == per())
+    v <- function(inds) 100 * (d$valor[match(inds, d$indicador)] / d0$valor[match(inds, d0$indicador)] - 1)
     s <- sectores |> mutate(v_afil = v(afil), v_paro = v(paro))
     if (all(is.na(c(s$v_afil, s$v_paro)))) return(grafico_vacio())
+    titulo_var <- if (base == per() %m-% months(12)) "Variación interanual por sector · " else
+      paste0("Variación desde ", mes_largo(base), " por sector (CNAE-2025) · ")
     plot_ly(s, x = ~sector) |>
       add_bars(y = ~v_afil, name = "Afiliación", marker = list(color = col_afil),
                text = fmt_signo(s$v_afil, 1, " %"), textposition = "outside", cliponaxis = FALSE,
@@ -848,8 +881,9 @@ server <- function(input, output, session) {
       add_bars(y = ~v_paro, name = "Paro registrado", marker = list(color = col_paro),
                text = fmt_signo(s$v_paro, 1, " %"), textposition = "outside", cliponaxis = FALSE,
                hovertemplate = "Paro: %{y:,.2f} %<extra></extra>") |>
-      maquetar(paste0("Variación interanual por sector · ", etiqueta_mes(per())), eje_y = "%", formato_y = ",.1f") |>
+      maquetar(paste0(titulo_var, etiqueta_mes(per())), eje_y = "%", formato_y = ",.1f") |>
       layout(xaxis = list(title = "", categoryorder = "array", categoryarray = sectores$sector), barmode = "group",
+             yaxis = list(range = range(c(0, s$v_afil, s$v_paro), na.rm = TRUE) * 1.35),
              margin = list(t = 70, b = 50))
   })
   output$g_sect_cuota <- renderPlotly({
@@ -871,9 +905,9 @@ server <- function(input, output, session) {
              hovermode = "closest", margin = list(l = 130, r = 50))
   })
   output$g_sect_paro <- renderPlotly(paneles_ind(sectores$paro, sectores$sector,
-                                                 unname(col_sector[sectores$sector]), ncol = 3))
+                                                 unname(col_sector[sectores$sector]), ncol = 3) |> marca_cnae())
   output$g_sect_afil <- renderPlotly(paneles_ind(na.omit(sectores$afil), sectores$sector[1:4],
-                                                 unname(col_sector[sectores$sector[1:4]]), ncol = 2))
+                                                 unname(col_sector[sectores$sector[1:4]]), ncol = 2) |> marca_cnae())
 
   # ── CONTRATOS ────────────────────────────────────────────────────
   output$kpi_contr_total <- renderValueBox(kpi("contratos", "file-signature", "Contratos registrados"))
@@ -920,7 +954,7 @@ server <- function(input, output, session) {
     modo <- input$prest_modo
     if (modo == "Personas beneficiarias") return(kpi(ind, icono, etiqueta))
     r <- dato(terr(), ind, per())
-    den <- dato(terr(), if (modo == "% sobre el paro registrado") "paro" else "prestaciones", per())
+    den <- dato(terr(), "prestaciones", per())
     if (is.null(r) || is.null(den)) return(valueBox("s/d", etiqueta, icon = icon(icono), color = "light-blue"))
     valueBox(paste0(fmt_num(100 * r$valor / den$valor, 1), " %"),
              HTML(paste0("<b>", etiqueta, "</b><br>", modo)), icon = icon(icono), color = "light-blue")
@@ -944,7 +978,7 @@ server <- function(input, output, session) {
     maquetar(p, "Reparto por tipo de prestación (% del total)", fechas = d$periodo, eje_y = "%") |>
       layout(barmode = "stack", yaxis = list(range = c(0, 100)))
   })
-  output$g_prest_cobertura <- renderPlotly(lineas_tc("beneficiarias_sobre_paro", "Personas beneficiarias sobre el paro registrado (%)"))
+  output$g_prest_cobertura <- renderPlotly(nivel_tc("prestaciones", "Total de personas beneficiarias", "#1F5A96"))
   output$g_prest_paneles <- renderPlotly(paneles_ind(names(tipos_prest), unname(tipos_prest), col_prest, ncol = 2))
 
   # ── COMPARATIVA ──────────────────────────────────────────────────
@@ -1017,14 +1051,13 @@ server <- function(input, output, session) {
       mutate(txt = paste0(etiqueta_ind(indicador), ": de ", mes_largo(desde), " a ", mes_largo(hasta)))
     tagList(
       tags$ul(
-        tags$li(tags$b("Tasa de paro registrado aproximada: "),
-                "paro registrado / (paro registrado + afiliación media) × 100. Es una aproximación: la afiliación ",
-                "cuenta personas según su cuenta de cotización y el paro, por residencia. No es la tasa de paro de la EPA."),
-        tags$li(tags$b("Personas beneficiarias sobre paro: "),
-                "no es la tasa de cobertura oficial del SEPE, que usa otro denominador."),
         tags$li(tags$b("Afiliación por sector: "),
                 "Régimen General (con los sistemas especiales agrario y de hogar) y Autónomos. Quedan fuera Mar y Carbón. ",
-                "Las secciones CNAE se agrupan en cuatro grandes sectores, lo que une la CNAE-2009 (hasta 2025) con la CNAE-2025."),
+                "Las secciones de actividad se agrupan en cuatro grandes sectores."),
+        tags$li(tags$b("Cambio de CNAE: "),
+                "hasta diciembre de 2025 la actividad se clasifica con la CNAE-2009 y desde enero de 2026 con la CNAE-2025. ",
+                "Nunca se comparan periodos con clasificaciones distintas: en sectores y secciones no hay variación interanual en 2026 ",
+                "y, en su lugar, se mide la variación desde enero de 2026. El SEPE adaptó sus tablas a la CNAE-2025 desde marzo de 2026."),
         tags$li(tags$b("Paro de personas extranjeras: "),
                 "por provincia (total) y por comunidad autónoma (país comunitario o extracomunitario)."),
         tags$li(tags$b("Agregación: "),

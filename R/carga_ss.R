@@ -68,7 +68,7 @@ leer_hoja_ss <- function(path, hoja) {
 sistemas_especiales <- function(df, col_reg) {
   df |>
     dplyr::mutate(des = toupper(.data[[col_reg]]),
-                  seccion = dplyr::case_when(grepl("AGRARIO", des) ~ "A", grepl("HOGAR", des) ~ "U")) |>
+                  seccion = dplyr::case_when(grepl("AGRARIO", des) ~ "A", grepl("HOGAR", des) & periodo >= cambio_cnae ~ "U", grepl("HOGAR", des) ~ "T")) |>
     dplyr::filter(!is.na(seccion)) |>
     dplyr::group_by(periodo, cod_prov, seccion) |>
     dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
@@ -81,7 +81,7 @@ filas_seccion <- function(act, col_reg, extra = NULL, indicador) {
   col_sec <- grep("seccion", names(act), value = TRUE)[1]
   if (is.na(col_sec) || is.na(col_reg)) return(NULL)
   act |>
-    dplyr::mutate(seccion = armonizar_seccion(.data[[col_sec]], periodo),
+    dplyr::mutate(seccion = normalizar_seccion(.data[[col_sec]], periodo),
                   regimen = regimen_seccion(.data[[col_reg]])) |>
     dplyr::filter(!is.na(seccion), !is.na(regimen)) |>
     dplyr::select(periodo, cod_prov, seccion, regimen, valor = saldos) |>

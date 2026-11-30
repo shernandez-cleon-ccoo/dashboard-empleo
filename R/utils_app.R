@@ -212,3 +212,20 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                  plot_bgcolor = "white", paper_bgcolor = "white") |>
     plotly::config(displayModeBar = FALSE)
 }
+
+#' Línea vertical en enero de 2026 (cambio CNAE-2009 → CNAE-2025) en cada eje x del gráfico
+marca_cnae <- function(p) {
+  p <- plotly::plotly_build(p)
+  ejes <- grep("^xaxis", names(p$x$layout), value = TRUE)
+  rango <- range(do.call(c, lapply(p$x$data, function(t) as.Date(t$x))), na.rm = TRUE)
+  if (!length(ejes) || !all(is.finite(rango)) || cambio_cnae <= rango[1] || cambio_cnae > rango[2]) return(p)
+  x <- format(cambio_cnae - 15)                     # entre diciembre y enero
+  xs <- sub("axis", "", ejes)
+  p$x$layout$shapes <- c(p$x$layout$shapes, lapply(xs, function(xr) list(
+    type = "line", xref = xr, yref = paste(sub("x", "y", xr), "domain"), x0 = x, x1 = x, y0 = 0, y1 = 1,
+    line = list(color = "#888", dash = "dash", width = 1))))
+  p$x$layout$annotations <- c(p$x$layout$annotations, list(list(
+    text = "Línea discontinua: cambio a la CNAE-2025 (enero de 2026)", x = 1, xref = "paper", xanchor = "right",
+    y = -0.12, yref = "paper", showarrow = FALSE, font = list(size = 11, color = "#666"))))
+  p
+}

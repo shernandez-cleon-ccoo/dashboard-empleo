@@ -42,8 +42,6 @@ catalogo_indicadores <- tibble::tribble(
   "paro_construccion",         "Paro registrado · Construcción",                 "Paro",         "nivel", -1, 0, "prov",
   "paro_servicios",            "Paro registrado · Servicios",                    "Paro",         "nivel", -1, 0, "prov",
   "paro_sin_empleo",           "Paro registrado · Sin empleo anterior",          "Paro",         "nivel", -1, 0, "prov",
-  "tasa_paro_aprox",           "Tasa de paro registrado aprox. (%)",             "Conjuntos",    "ratio", -1, 2, "prov",
-  "afil_por_parado",           "Personas afiliadas por persona en paro",         "Conjuntos",    "ratio",  1, 2, "prov",
   "contratos",                 "Contratos registrados",                          "Contratación", "nivel",  0, 0, "prov",
   "contratos_indefinidos",     "Contratos indefinidos",                          "Contratación", "nivel",  1, 0, "prov",
   "contratos_temporales",      "Contratos temporales",                           "Contratación", "nivel",  0, 0, "prov",
@@ -57,7 +55,7 @@ catalogo_indicadores <- tibble::tribble(
   "prest_subsidio",            "Subsidio",                                       "Prestaciones", "nivel",  0, 0, "prov",
   "prest_rai",                 "Renta Activa de Inserción",                      "Prestaciones", "nivel",  0, 0, "prov",
   "prest_agraria",             "Subsidio agrario",                               "Prestaciones", "nivel",  0, 0, "prov",
-  "beneficiarias_sobre_paro",  "Personas beneficiarias sobre paro registrado (%)", "Prestaciones", "ratio", 1, 2, "prov"
+  "peso_contributiva",         "Peso de la prestación contributiva (%)",         "Prestaciones", "ratio", 0, 1, "prov"
 )
 
 regimenes_flujos <- c(general = "Régimen General", agrario = "S.E. Agrario", hogar = "S.E. Hogar",
@@ -95,8 +93,6 @@ calcular_derivados <- function(panel_terr) {
       paro_25ymas    = col("paro_h_25ymas") + col("paro_m_25ymas"),
       peso_mujeres_paro   = 100 * div(paro_mujeres, paro),
       peso_menores25_paro = 100 * div(paro_menores25, paro),
-      tasa_paro_aprox  = 100 * div(paro, paro + col("afiliacion")),
-      afil_por_parado  = div(col("afiliacion"), paro),
       peso_extranjeros_afil = 100 * div(col("afil_extranjera"), col("afiliacion")),
       peso_mujeres_afil   = 100 * div(col("afil_mujeres"), col("afil_mujeres") + col("afil_hombres")),
       peso_autonomos_afil = 100 * div(col("afil_autonomos"), col("afiliacion")),
@@ -110,7 +106,7 @@ calcular_derivados <- function(panel_terr) {
       bajas = bajas_tot,
       saldo_altas_bajas = altas - bajas,
       prestaciones = suma(col("prest_contributiva"), col("prest_subsidio"), col("prest_rai"), col("prest_agraria")),
-      beneficiarias_sobre_paro = 100 * div(prestaciones, paro)
+      peso_contributiva = 100 * div(col("prest_contributiva"), prestaciones)
     )
 
   ancho |>
@@ -133,6 +129,15 @@ calcular_variaciones <- function(panel) {
       mm12      = as.numeric(stats::filter(valor, rep(1 / 12, 12), sides = 1))
     ) |>
     dplyr::ungroup() |>
+    # Sectores: no se comparan periodos con CNAE distinta (CNAE-2009 hasta 2025, CNAE-2025 desde 2026)
+    dplyr::mutate(
+      cruza_m  = indicador %in% ind_cnae & periodo == cambio_cnae,
+      cruza_a  = indicador %in% ind_cnae & periodo >= cambio_cnae & periodo < seq(cambio_cnae, by = "12 months", length.out = 2)[2],
+      cruza_mm = indicador %in% ind_cnae & periodo >= cambio_cnae & periodo < seq(cambio_cnae, by = "11 months", length.out = 2)[2],
+      dplyr::across(c(var_m_abs, var_m_pct), ~ dplyr::if_else(cruza_m, NA_real_, .x)),
+      dplyr::across(c(var_a_abs, var_a_pct), ~ dplyr::if_else(cruza_a, NA_real_, .x)),
+      mm12 = dplyr::if_else(cruza_mm, NA_real_, mm12)) |>
+    dplyr::select(-cruza_m, -cruza_a, -cruza_mm) |>
     dplyr::filter(!is.na(valor))
 }
 

@@ -1,49 +1,73 @@
 # ══════════════════════════════════════════════════════════════════════
-#  SECCIONES DE ACTIVIDAD ARMONIZADAS (CNAE-2009 ↔ CNAE-2025)
-#  Hasta 2025 la TGSS publica en CNAE-2009 (secciones A-U) y desde 2026 en
-#  CNAE-2025 (A-V). Las letras de los servicios cambian de significado
-#  (la J de 2009 se divide en J y K; K de 2009 pasa a ser L, etc.). Para
-#  que cada sección sea comparable en el tiempo se usan 21 grupos comunes.
+#  SECCIONES DE ACTIVIDAD (CNAE-2009 hasta 2025, CNAE-2025 desde 2026)
+#  Cada periodo se guarda en su propia clasificación. Nunca se comparan dos
+#  periodos con clasificaciones distintas: esas variaciones quedan vacías.
 # ══════════════════════════════════════════════════════════════════════
 
-secciones_armonizadas <- tibble::tribble(
-  ~seccion, ~etiqueta_seccion,
-  "A",  "Agricultura, ganadería y pesca",
-  "B",  "Industrias extractivas",
-  "C",  "Industria manufacturera",
-  "D",  "Energía eléctrica y gas",
-  "E",  "Agua, saneamiento y residuos",
-  "F",  "Construcción",
-  "G",  "Comercio",
-  "H",  "Transporte y almacenamiento",
-  "I",  "Hostelería",
-  "JK", "Información y comunicaciones",
-  "L",  "Finanzas y seguros",
-  "M",  "Actividades inmobiliarias",
-  "N",  "Actividades profesionales y técnicas",
-  "O",  "Actividades administrativas y auxiliares",
-  "P",  "Administración Pública y defensa",
-  "Q",  "Educación",
-  "R",  "Sanidad y servicios sociales",
-  "S",  "Actividades artísticas y recreativas",
-  "T",  "Otros servicios",
-  "U",  "Hogares (personal doméstico)",
-  "V",  "Organismos extraterritoriales"
+cambio_cnae <- as.Date("2026-01-01")
+cnae_de <- function(periodo) ifelse(periodo >= cambio_cnae, "CNAE-2025", "CNAE-2009")
+
+etiquetas_secciones <- dplyr::bind_rows(
+  tibble::tribble(
+    ~seccion, ~etiqueta_seccion,
+    "A", "Agricultura, ganadería, silvicultura y pesca",
+    "B", "Industrias extractivas",
+    "C", "Industria manufacturera",
+    "D", "Energía eléctrica, gas, vapor y aire acondicionado",
+    "E", "Agua, saneamiento, residuos y descontaminación",
+    "F", "Construcción",
+    "G", "Comercio; reparación de vehículos",
+    "H", "Transporte y almacenamiento",
+    "I", "Hostelería",
+    "J", "Información y comunicaciones",
+    "K", "Actividades financieras y de seguros",
+    "L", "Actividades inmobiliarias",
+    "M", "Actividades profesionales, científicas y técnicas",
+    "N", "Actividades administrativas y servicios auxiliares",
+    "O", "Administración Pública y defensa",
+    "P", "Educación",
+    "Q", "Sanidad y servicios sociales",
+    "R", "Actividades artísticas, recreativas y de entretenimiento",
+    "S", "Otros servicios",
+    "T", "Hogares como empleadores de personal doméstico",
+    "U", "Organismos extraterritoriales") |> dplyr::mutate(cnae = "CNAE-2009"),
+  tibble::tribble(
+    ~seccion, ~etiqueta_seccion,
+    "A", "Agricultura, ganadería, silvicultura y pesca",
+    "B", "Industrias extractivas",
+    "C", "Industria manufacturera",
+    "D", "Energía eléctrica, gas, vapor y aire acondicionado",
+    "E", "Agua, saneamiento, residuos y descontaminación",
+    "F", "Construcción",
+    "G", "Comercio",
+    "H", "Transporte y almacenamiento",
+    "I", "Hostelería",
+    "J", "Edición, radiodifusión y producción de contenidos",
+    "K", "Telecomunicaciones, programación e informática",
+    "L", "Actividades financieras y de seguros",
+    "M", "Actividades inmobiliarias",
+    "N", "Actividades profesionales, científicas y técnicas",
+    "O", "Actividades administrativas y servicios auxiliares",
+    "P", "Administración Pública y defensa",
+    "Q", "Educación",
+    "R", "Sanidad y servicios sociales",
+    "S", "Actividades artísticas, deportivas y recreativas",
+    "T", "Otros servicios",
+    "U", "Hogares como empleadores de personal doméstico",
+    "V", "Organismos extraterritoriales") |> dplyr::mutate(cnae = "CNAE-2025")
 )
 
-# CNAE-2009 → grupo común
-de_cnae2009 <- c(A = "A", B = "B", C = "C", D = "D", E = "E", F = "F", G = "G", H = "H", I = "I",
-                 J = "JK", K = "L", L = "M", M = "N", N = "O", O = "P", P = "Q", Q = "R", R = "S",
-                 S = "T", T = "U", U = "V")
-
-#' Devuelve el grupo común de sección. Los periodos desde 2026 están en CNAE-2025.
-armonizar_seccion <- function(letra, periodo) {
+#' Letra de sección tal como la publica la TGSS en ese periodo ("0" = sin clasificar → NA)
+normalizar_seccion <- function(letra, periodo) {
   letra <- toupper(trimws(as.character(letra)))
-  cnae2025 <- periodo >= as.Date("2026-01-01")
-  out <- ifelse(cnae2025, ifelse(letra %in% c("J", "K"), "JK", letra), unname(de_cnae2009[letra]))
-  out[!out %in% secciones_armonizadas$seccion] <- NA_character_   # "0" = sin clasificar
-  out
+  validas <- ifelse(periodo >= cambio_cnae, "^[A-V]$", "^[A-U]$")
+  ifelse(mapply(grepl, validas, letra), letra, NA_character_)
 }
+
+# Indicadores que dependen de la clasificación de actividad (sectores de
+# afiliación y de paro). Sus variaciones no cruzan el cambio de CNAE.
+ind_cnae <- c("afil_sector_agricultura", "afil_sector_industria", "afil_sector_construccion", "afil_sector_servicios",
+              "paro_agricultura", "paro_industria", "paro_construccion", "paro_servicios")
 
 regimen_seccion <- function(des) {
   des <- toupper(des)

@@ -12,7 +12,7 @@ dashboard_empleo/
 │   ├── carga_ss.R        ← lectura de afiliación, extranjeros, y altas y bajas
 │   ├── carga_sepe.R      ← lectura de los Av_sispe_AAMM.xls
 │   ├── carga_historico.R ← histórico de afiliación total y extranjera desde 2012
-│   ├── secciones.R       ← secciones CNAE-2009 / CNAE-2025 armonizadas
+│   ├── secciones.R       ← secciones CNAE-2009 y CNAE-2025 (nunca se comparan entre sí)
 │   ├── panel.R           ← agregación, indicadores derivados y variaciones
 │   ├── actualizacion.R   ← actualización automática (en segundo plano)
 ├── scripts/generar_mapas.R ← regenera data/geo.rds con mapSpain (solo si cambian los contornos)
@@ -83,11 +83,9 @@ GitHub desactiva los programados de un repositorio público tras 60 días sin ac
 
 | Indicador | Cálculo |
 |---|---|
-| Tasa de paro registrado aprox. | paro / (paro + afiliación) × 100. Aproximación: no es la tasa EPA |
-| Personas afiliadas por persona en paro | afiliación / paro |
 | Temporalidad de la contratación | contratos temporales / contratos totales × 100 |
 | Peso de la afiliación extranjera | afiliación extranjera / afiliación × 100 |
-| Personas beneficiarias sobre paro | prestaciones / paro × 100. No es la tasa de cobertura oficial |
+| Peso de la prestación contributiva | contributiva / total de personas beneficiarias × 100 |
 | Saldo altas − bajas | suma de los regímenes |
 
 Todo se calcula por provincia y se suma a comunidad autónoma y España. En tasas, las variaciones van en puntos.
