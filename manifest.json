@@ -3090,232 +3090,235 @@
   },
   "files": {
     "app.R": {
-      "checksum": "053eea9e64c48451bdbd1377e669b857"
+      "checksum": "5398191a9b50781d0d62636544e70380"
     },
     "config_fuentes.R": {
-      "checksum": "ca5ce3aae46cb161ae6ad40a270f9310"
+      "checksum": "679f4c7b62e363a72822f6e8e8800b4f"
     },
-    "data_raw/sepe/Av_sispe_2201.rds": {
-      "checksum": "ddfbe12f9ff030c4f8a3645b8c19f699"
+    "data_raw/sepe/Av_sispe_2201_v2.rds": {
+      "checksum": "c1927a444f4adaac118ae522c8e9919d"
     },
-    "data_raw/sepe/Av_sispe_2202.rds": {
-      "checksum": "f41914339f6b22cbebcb92cbd710c5df"
+    "data_raw/sepe/Av_sispe_2202_v2.rds": {
+      "checksum": "bb638bc423293b701caa0753e0145d5d"
     },
-    "data_raw/sepe/Av_sispe_2203.rds": {
-      "checksum": "efb8c6b3acb8af9eb05ec90482d95fe1"
+    "data_raw/sepe/Av_sispe_2203_v2.rds": {
+      "checksum": "dda84762116c5319cdefefacb0369472"
     },
-    "data_raw/sepe/Av_sispe_2204.rds": {
-      "checksum": "5f7913341b69d56817ac290b606b1c22"
+    "data_raw/sepe/Av_sispe_2204_v2.rds": {
+      "checksum": "ffe5a84d6e530958fd499f19fe8aa52f"
     },
-    "data_raw/sepe/Av_sispe_2205.rds": {
-      "checksum": "9eeae57e0e0c0700f234581c2ee4a865"
+    "data_raw/sepe/Av_sispe_2205_v2.rds": {
+      "checksum": "90ce9ed827c2a507a629842f9c3a5f6a"
     },
-    "data_raw/sepe/Av_sispe_2206.rds": {
-      "checksum": "c9b84df208f03c78ffdaf5a5bce37749"
+    "data_raw/sepe/Av_sispe_2206_v2.rds": {
+      "checksum": "e0e24815341a0a317570efb45e887b21"
     },
-    "data_raw/sepe/Av_sispe_2207.rds": {
-      "checksum": "1b1a7b6498127dfa150691d75fd199d9"
+    "data_raw/sepe/Av_sispe_2207_v2.rds": {
+      "checksum": "9b38dfa729a3fbf6684f56793a9583a3"
     },
-    "data_raw/sepe/Av_sispe_2208.rds": {
-      "checksum": "62698a1aae53af1c7d0d983a9b527ba5"
+    "data_raw/sepe/Av_sispe_2208_v2.rds": {
+      "checksum": "b624ba1d3a4cc5a74f226b2ca3354fdd"
     },
-    "data_raw/sepe/Av_sispe_2209.rds": {
-      "checksum": "18ded03aba7b2dfa33e1462a5c666359"
+    "data_raw/sepe/Av_sispe_2209_v2.rds": {
+      "checksum": "24456ff0f896bfe9bef189b2ddc6f44f"
     },
-    "data_raw/sepe/Av_sispe_2210.rds": {
-      "checksum": "dab90cbd6c2cd9ad777453e4b60c5c23"
+    "data_raw/sepe/Av_sispe_2210_v2.rds": {
+      "checksum": "f144dbde91ae656359f26423fd0d754d"
     },
-    "data_raw/sepe/Av_sispe_2211.rds": {
-      "checksum": "42f0cbbe1a57d7deae21dfadbe02c976"
+    "data_raw/sepe/Av_sispe_2211_v2.rds": {
+      "checksum": "2382bfc411d18b279990acee10c7fe17"
     },
-    "data_raw/sepe/Av_sispe_2212.rds": {
-      "checksum": "1b9d20b62a9fa0567a2f96a0b00f9601"
+    "data_raw/sepe/Av_sispe_2212_v2.rds": {
+      "checksum": "67db9c91d52c0464cb3207115ccaa047"
     },
-    "data_raw/sepe/Av_sispe_2301.rds": {
-      "checksum": "4ff26ae20cd9d3596b48897da16b4729"
+    "data_raw/sepe/Av_sispe_2301_v2.rds": {
+      "checksum": "555913c7d81566695da366244c515105"
     },
-    "data_raw/sepe/Av_sispe_2302.rds": {
-      "checksum": "5922f6831867909f3e6c8926938adc7e"
+    "data_raw/sepe/Av_sispe_2302_v2.rds": {
+      "checksum": "ec1bcf081a59dff6989a906051e010d4"
     },
-    "data_raw/sepe/Av_sispe_2303.rds": {
-      "checksum": "544bc6bbfc2ab75af63bc5a11aa53ca2"
+    "data_raw/sepe/Av_sispe_2303_v2.rds": {
+      "checksum": "84506033decd44824486be812d04d78b"
     },
-    "data_raw/sepe/Av_sispe_2304.rds": {
-      "checksum": "3158f7bb19cc2d3063ed4cc3e61a2681"
+    "data_raw/sepe/Av_sispe_2304_v2.rds": {
+      "checksum": "0e4553ce45165d16609ef51daa5e961b"
     },
-    "data_raw/sepe/Av_sispe_2305.rds": {
-      "checksum": "bb2b8d58efa4620765ad28ef19109aa0"
+    "data_raw/sepe/Av_sispe_2305_v2.rds": {
+      "checksum": "032c7075639ac50a7da5bb058bac5b87"
     },
-    "data_raw/sepe/Av_sispe_2306.rds": {
-      "checksum": "b44f63de2dc50b52081eb4db5ec60205"
+    "data_raw/sepe/Av_sispe_2306_v2.rds": {
+      "checksum": "c3ee72d193f4d324858eec65b627bf1c"
     },
-    "data_raw/sepe/Av_sispe_2307.rds": {
-      "checksum": "79ed1057c65f45cb3e35f3add34ddea0"
+    "data_raw/sepe/Av_sispe_2307_v2.rds": {
+      "checksum": "1f670f0c9fb035eababb03221ab2d75c"
     },
-    "data_raw/sepe/Av_sispe_2308.rds": {
-      "checksum": "370d8073e2da39b896625db7ae34fa98"
+    "data_raw/sepe/Av_sispe_2308_v2.rds": {
+      "checksum": "383355deaee4e6b87b892add552608a7"
     },
-    "data_raw/sepe/Av_sispe_2309.rds": {
-      "checksum": "5cfc17d580c7a97cd6dc79012f2d90d0"
+    "data_raw/sepe/Av_sispe_2309_v2.rds": {
+      "checksum": "db6c8bc9ed78b8a6aa579bfefead55b4"
     },
-    "data_raw/sepe/Av_sispe_2310.rds": {
-      "checksum": "05079396c824dbf14db6dbb493bdd960"
+    "data_raw/sepe/Av_sispe_2310_v2.rds": {
+      "checksum": "b9da27a74b637922343ec0a194e53d5c"
     },
-    "data_raw/sepe/Av_sispe_2311.rds": {
-      "checksum": "8501f02dc78c52d86196547ca1b95e4e"
+    "data_raw/sepe/Av_sispe_2311_v2.rds": {
+      "checksum": "ec7f38b8e15dc9a1aa7f0fd7ab47a643"
     },
-    "data_raw/sepe/Av_sispe_2312.rds": {
-      "checksum": "bdacd0dee854093381c0ea03cddfbaf1"
+    "data_raw/sepe/Av_sispe_2312_v2.rds": {
+      "checksum": "74e4bd70fdce24ab19ff06acb953226a"
     },
-    "data_raw/sepe/Av_sispe_2401.rds": {
-      "checksum": "66dc302c3d03e99753679923530d850c"
+    "data_raw/sepe/Av_sispe_2401_v2.rds": {
+      "checksum": "a1978b332b86f7a462c2b16436daff88"
     },
-    "data_raw/sepe/Av_sispe_2402.rds": {
-      "checksum": "da49f0903bd30307153db934c15f876e"
+    "data_raw/sepe/Av_sispe_2402_v2.rds": {
+      "checksum": "b21e8a803844ce90170afb443faaf103"
     },
-    "data_raw/sepe/Av_sispe_2403.rds": {
-      "checksum": "7878f0203f6f300f0051e1fe8e3db5c4"
+    "data_raw/sepe/Av_sispe_2403_v2.rds": {
+      "checksum": "b1a435f3097b427e29dbd2b1bd6abbb2"
     },
-    "data_raw/sepe/Av_sispe_2404.rds": {
-      "checksum": "5c3a1322fb3c41ce61c89f5ac774e9ca"
+    "data_raw/sepe/Av_sispe_2404_v2.rds": {
+      "checksum": "7183870c93b2d0b65d9106c627a2e465"
     },
-    "data_raw/sepe/Av_sispe_2405.rds": {
-      "checksum": "02483e7ff6a0c4783ea4d662ae5e6057"
+    "data_raw/sepe/Av_sispe_2405_v2.rds": {
+      "checksum": "fdbc4ba5e399f8801dc209f39c9d6521"
     },
-    "data_raw/sepe/Av_sispe_2406.rds": {
-      "checksum": "8fa735e5ff7cfbf488149d21a74b3b19"
+    "data_raw/sepe/Av_sispe_2406_v2.rds": {
+      "checksum": "57e7e57c0c108de8a344c37df330b055"
     },
-    "data_raw/sepe/Av_sispe_2407.rds": {
-      "checksum": "5756132778b3863314e04e1c1b0354d4"
+    "data_raw/sepe/Av_sispe_2407_v2.rds": {
+      "checksum": "4c2b8ccddc8833722e19dd3f91c5a37e"
     },
-    "data_raw/sepe/Av_sispe_2408.rds": {
-      "checksum": "7c3ca6e814c57f4ffdbb27c9ac3cd99c"
+    "data_raw/sepe/Av_sispe_2408_v2.rds": {
+      "checksum": "b7a61b49f8bb089f9074125f73c31e1c"
     },
-    "data_raw/sepe/Av_sispe_2409.rds": {
-      "checksum": "e49f09bef731a3306427018dd0dcbd79"
+    "data_raw/sepe/Av_sispe_2409_v2.rds": {
+      "checksum": "67eafeaf131a6af7f74299156b2ca55a"
     },
-    "data_raw/sepe/Av_sispe_2410.rds": {
-      "checksum": "d9a7480d039a8fb41a6b245d74e004ff"
+    "data_raw/sepe/Av_sispe_2410_v2.rds": {
+      "checksum": "56fe8165dac978b52db80c894b03f522"
     },
-    "data_raw/sepe/Av_sispe_2411.rds": {
-      "checksum": "0781a6aadb094ee2c1b6e50cf90cef0b"
+    "data_raw/sepe/Av_sispe_2411_v2.rds": {
+      "checksum": "521b732a8c2ef06b8e346ad9134e8429"
     },
-    "data_raw/sepe/Av_sispe_2412.rds": {
-      "checksum": "9d76f6a3a617ef769d9181210af91a5c"
+    "data_raw/sepe/Av_sispe_2412_v2.rds": {
+      "checksum": "a41575e75bf8eb506a86fb97588bb55f"
     },
-    "data_raw/sepe/Av_sispe_2501.rds": {
-      "checksum": "333243e1070e994e07a36280ddbfbc59"
+    "data_raw/sepe/Av_sispe_2501_v2.rds": {
+      "checksum": "d50b37327432cb80dd5ecad9e36e2e62"
     },
-    "data_raw/sepe/Av_sispe_2502.rds": {
-      "checksum": "4dd18fc8a499e8f713f788ad745e70f1"
+    "data_raw/sepe/Av_sispe_2502_v2.rds": {
+      "checksum": "7c2e3984478a7bd77ce4273fb134b96c"
     },
-    "data_raw/sepe/Av_sispe_2503.rds": {
-      "checksum": "a6f79a71baaa1ca43f734d462bad516b"
+    "data_raw/sepe/Av_sispe_2503_v2.rds": {
+      "checksum": "64a06247192cb47da21f802fcb0988e4"
     },
-    "data_raw/sepe/Av_sispe_2504.rds": {
-      "checksum": "37f278bc93b4e6e21058a4fd0fbcae51"
+    "data_raw/sepe/Av_sispe_2504_v2.rds": {
+      "checksum": "ba624d696871ec72ea3b24aeeb5883c1"
     },
-    "data_raw/sepe/Av_sispe_2505.rds": {
-      "checksum": "c4e7b925d94d363631771dc5a77653b0"
+    "data_raw/sepe/Av_sispe_2505_v2.rds": {
+      "checksum": "65f81ba6cfdf93925d09dc4917f19947"
     },
-    "data_raw/sepe/Av_sispe_2506.rds": {
-      "checksum": "2c375af888e920fe1180252260069d9c"
+    "data_raw/sepe/Av_sispe_2506_v2.rds": {
+      "checksum": "1ed5e122395d2cc289f219e17a673319"
     },
-    "data_raw/sepe/Av_sispe_2507.rds": {
-      "checksum": "b7d44e610344f614f3694b9f1033e4ae"
+    "data_raw/sepe/Av_sispe_2507_v2.rds": {
+      "checksum": "434ba6694b4f42873c77b6e3ee146857"
     },
-    "data_raw/sepe/Av_sispe_2508.rds": {
-      "checksum": "71bfcab2dc964e38596fdf42f335967c"
+    "data_raw/sepe/Av_sispe_2508_v2.rds": {
+      "checksum": "f70a1acf9f0e27da94ca618c9658b04f"
     },
-    "data_raw/sepe/Av_sispe_2509.rds": {
-      "checksum": "77ab9a04d0aacd444adcbb507d3a10aa"
+    "data_raw/sepe/Av_sispe_2509_v2.rds": {
+      "checksum": "5b9aa3a8e469e22b317edb1340317ee9"
     },
-    "data_raw/sepe/Av_sispe_2510.rds": {
-      "checksum": "e7b03d3fcfff3d779dd653e7a2ef71db"
+    "data_raw/sepe/Av_sispe_2510_v2.rds": {
+      "checksum": "30df9d46e2e5bdcb52bf4f68f34a810b"
     },
-    "data_raw/sepe/Av_sispe_2511.rds": {
-      "checksum": "0cae0fc818d334cc3ddc524755c3457e"
+    "data_raw/sepe/Av_sispe_2511_v2.rds": {
+      "checksum": "ef6ef7ee536ba57b0524eadee9d77ef0"
     },
-    "data_raw/sepe/Av_sispe_2512.rds": {
-      "checksum": "a0ff624e1e7fba4e76169d01066784ab"
+    "data_raw/sepe/Av_sispe_2512_v2.rds": {
+      "checksum": "807712c5dad3dc6dcf123c9661c86733"
     },
-    "data_raw/sepe/Av_sispe_2601.rds": {
-      "checksum": "88423c409d471af1d9d63067c8c6b90d"
+    "data_raw/sepe/Av_sispe_2601_v2.rds": {
+      "checksum": "db213ab119ea08d01d99443323461bb4"
     },
-    "data_raw/sepe/Av_sispe_2602.rds": {
-      "checksum": "edbd64776729cde9ea814c27c59c72f7"
+    "data_raw/sepe/Av_sispe_2602_v2.rds": {
+      "checksum": "8a152437030994f0a79268f88904a12d"
     },
-    "data_raw/sepe/Av_sispe_2603.rds": {
-      "checksum": "57c7acea98d972a2db3d6fc060d757b7"
+    "data_raw/sepe/Av_sispe_2603_v2.rds": {
+      "checksum": "321ad8da4384dd978edd51540853f411"
     },
-    "data_raw/sepe/Av_sispe_2604.rds": {
-      "checksum": "c397379def3ae5be36c9f5dfcae6fb6a"
+    "data_raw/sepe/Av_sispe_2604_v2.rds": {
+      "checksum": "e171f913023d7ce04ea5d6230c2ce4f6"
     },
-    "data_raw/sepe/Av_sispe_2605.rds": {
-      "checksum": "6bf54900d023542a2c1329c4c1c06434"
+    "data_raw/sepe/Av_sispe_2605_v2.rds": {
+      "checksum": "cbca094ce6190aa014258c180b79e4ef"
     },
-    "data_raw/sepe/Av_sispe_2606.rds": {
-      "checksum": "559d3db73bcf2d70e22b4911ce27794f"
+    "data_raw/sepe/Av_sispe_2606_v2.rds": {
+      "checksum": "09b9952081139371e387164a97ae049c"
     },
-    "data_raw/sepe/Av_sispe_2607.rds": {
-      "checksum": "ec3ebd2578f7098bd2c80115885353d5"
+    "data_raw/sepe/Av_sispe_2607_v2.rds": {
+      "checksum": "90d29c6c2f8ceced4d811cc37294d47d"
     },
-    "data_raw/sepe/Av_sispe_2608.rds": {
-      "checksum": "45fa3783e17f36f031d2cd887bba6985"
+    "data_raw/sepe/Av_sispe_2608_v2.rds": {
+      "checksum": "a67aef294b55d5f961fb6352a0e5c61d"
     },
-    "data_raw/sepe/Av_sispe_2609.rds": {
-      "checksum": "d69322a8e1842d37425e0169e31bfac6"
+    "data_raw/sepe/Av_sispe_2609_v2.rds": {
+      "checksum": "fc42b3c076c5de74bbbc5e2157670e27"
     },
-    "data_raw/sepe/Av_sispe_2610.rds": {
-      "checksum": "8033136c31c8981565e7b261ee8ad137"
+    "data_raw/sepe/Av_sispe_2610_v2.rds": {
+      "checksum": "cfe6c3d33019373785e805a2769fa009"
     },
-    "data_raw/ss_afiliacion_2022.rds": {
-      "checksum": "e24192a47912e62d33fc4854b2bb4b21"
+    "data_raw/ss_afiliacion_2022_v2.rds": {
+      "checksum": "9e08fb9a9de4ffea5ce89c2ef94a151e"
     },
-    "data_raw/ss_afiliacion_2023.rds": {
-      "checksum": "8f5a5d174cfc931d9e4b957d0414f00e"
+    "data_raw/ss_afiliacion_2023_v2.rds": {
+      "checksum": "61c69da0af68469632e8e847b0ea8006"
     },
-    "data_raw/ss_afiliacion_2024.rds": {
-      "checksum": "82afea9968189efb88847a86be2f999a"
+    "data_raw/ss_afiliacion_2024_v2.rds": {
+      "checksum": "2ec94f2eeb487c4ceaed2929b6d47275"
     },
-    "data_raw/ss_afiliacion_2025.rds": {
-      "checksum": "812c798de82b03d0bdc34de25a1abf60"
+    "data_raw/ss_afiliacion_2025_v2.rds": {
+      "checksum": "23c84e9e734109439ab9e45e6c9c223f"
     },
-    "data_raw/ss_afiliacion_2026.rds": {
-      "checksum": "ea5fc616d4bcc7e36dc6011f24d37c70"
+    "data_raw/ss_afiliacion_2026_v2.rds": {
+      "checksum": "d28c122d84b96c0041312b8f924a583e"
     },
-    "data_raw/ss_altas_bajas_2022.rds": {
+    "data_raw/ss_altas_bajas_2022_v2.rds": {
       "checksum": "fa04c13f9057c6d3d8b4cd115a8be78f"
     },
-    "data_raw/ss_altas_bajas_2023.rds": {
+    "data_raw/ss_altas_bajas_2023_v2.rds": {
       "checksum": "49592dfacfed691c76b47115471fce76"
     },
-    "data_raw/ss_altas_bajas_2024.rds": {
+    "data_raw/ss_altas_bajas_2024_v2.rds": {
       "checksum": "2b3e364592a91fef258fe06991cb6b2f"
     },
-    "data_raw/ss_altas_bajas_2025.rds": {
+    "data_raw/ss_altas_bajas_2025_v2.rds": {
       "checksum": "414ad872a7cf0a34d4232c1ff325d607"
     },
-    "data_raw/ss_altas_bajas_2026.rds": {
+    "data_raw/ss_altas_bajas_2026_v2.rds": {
       "checksum": "d1e3c02279b7eb0519f183b271df4ed5"
     },
-    "data_raw/ss_extranjeros_2022.rds": {
+    "data_raw/ss_extranjeros_2022_v2.rds": {
       "checksum": "a98175f6f238ca9bfb4a287d26431f0f"
     },
-    "data_raw/ss_extranjeros_2023.rds": {
+    "data_raw/ss_extranjeros_2023_v2.rds": {
       "checksum": "173a135bf24f1b12500ccad4203a4e42"
     },
-    "data_raw/ss_extranjeros_2024.rds": {
+    "data_raw/ss_extranjeros_2024_v2.rds": {
       "checksum": "bca2f1a77c068710714a3010ec96e89e"
     },
-    "data_raw/ss_extranjeros_2025.rds": {
+    "data_raw/ss_extranjeros_2025_v2.rds": {
       "checksum": "de3f6b0e0bedcd74ba7558f2c320c597"
     },
-    "data_raw/ss_extranjeros_2026.rds": {
+    "data_raw/ss_extranjeros_2026_v2.rds": {
       "checksum": "68cdf358a27d90e118d0e09ab68b9760"
     },
+    "data/geo.rds": {
+      "checksum": "2e30373d60f8de62b700de3e486585e6"
+    },
     "data/panel.rds": {
-      "checksum": "53675e378a45321b990d2a34a72e0c7d"
+      "checksum": "8bd9f04cec027ae2a3fd23a20df838fc"
     },
     "data/ultimo_mes.txt": {
       "checksum": "631740babdabccb7fa0caf7d4cbbe4fe"
@@ -3324,19 +3327,19 @@
       "checksum": "de04420e6b08e91d4a3346c86a4cf5b0"
     },
     "R/carga_sepe.R": {
-      "checksum": "51529b895addc384c7b6ca66e27e4586"
+      "checksum": "93e936c3fa71f33c807592a6b87c1665"
     },
     "R/carga_ss.R": {
-      "checksum": "baa435aa7c6ec4d182459096bd3857f4"
+      "checksum": "d730123f1bb300443cfc31fc0c44a068"
     },
     "R/panel.R": {
-      "checksum": "06403f27909be173dd4fd007302b30fb"
+      "checksum": "30eba0e1d9967984caead1749de38c41"
     },
     "R/territorios.R": {
-      "checksum": "6ed8b928ef62f26652f6c1e991790d5a"
+      "checksum": "4b6ec7a3b666beb0db8d929d4c6a8c42"
     },
     "R/utils_app.R": {
-      "checksum": "99328bd4a56dcab6fcd43fb8f9e36be8"
+      "checksum": "c04e4b4a12ee36c2f6c7d7b6fe9a7876"
     }
   },
   "users": null
