@@ -120,7 +120,7 @@ ui <- dashboardPage(
       selectizeInput("territorio", "Territorio:", choices = opciones_territorio(), selected = "CA07"),
       selectizeInput("comparacion", "Comparar con:", choices = opciones_territorio(), selected = "ES"),
       selectInput("ventana", "Periodo a mostrar:",
-                  choices = c("13 meses" = 13, "25 meses" = 25, "37 meses" = 37, "Toda la serie" = 999),
+                  choices = c("13 meses" = 13, "25 meses" = 25, "5 años" = 61, "10 años" = 121, "Toda la serie" = 999),
                   selected = 25),
       checkboxInput("mismo_mes", "Solo el mismo mes de cada año", FALSE),
       menuItem("Resumen",               tabName = "resumen",      icon = icon("gauge")),

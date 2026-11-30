@@ -100,7 +100,7 @@ grafico_vacio <- function(msg = "Sin datos para esta selección") {
 
 #' Añade una línea con tooltip en castellano
 linea <- function(p, d, nombre, color, dec = 0, dash = "solid", eje = "y", sufijo = "") {
-  plotly::add_trace(p, data = d, x = ~periodo, y = ~y, type = "scatter", mode = "lines+markers",
+  plotly::add_trace(p, data = d, x = ~periodo, y = ~y, type = "scatter", mode = if (nrow(d) > 60) "lines" else "lines+markers",
                     name = nombre, yaxis = eje,
                     line = list(color = color, width = 2.4, dash = dash),
                     marker = list(color = color, size = 5),
