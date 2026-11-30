@@ -182,8 +182,8 @@ ui <- dashboardPage(
             column(4, radioButtons("map_nivel", "Nivel:", inline = TRUE,
                                    choices = c("Comunidades autónomas" = "ccaa", "Provincias" = "prov")))
           ),
-          fluidRow(caja(ancho = 7, plotlyOutput("g_mapa", height = "560px")),
-                   caja(ancho = 5, plotlyOutput("g_ranking", height = "560px"))),
+          fluidRow(caja(ancho = 7, plotlyOutput("g_mapa", height = "600px")),
+                   caja(ancho = 5, uiOutput("ranking_ui"))),
           nota("Verde: evolución favorable; rojo: desfavorable. En los volúmenes (afiliación, paro, contratos…) ",
                "el mapa solo muestra variaciones, porque el tamaño de cada territorio no es comparable. ",
                "El recuadro marca las Islas Canarias, desplazadas.")
@@ -403,10 +403,11 @@ server <- function(input, output, session) {
       dd <- d |> filter(id == i)
       p <- p |> add_bars(data = dd, x = ~grupo, y = ~var_a_pct, name = nombre_terr(i),
                          marker = list(color = if (i == terr()) col_afil else "#BDBDBD"),
-                         text = fmt_signo(dd$var_a_pct, 1, " %"), textposition = "outside",
+                         text = fmt_signo(dd$var_a_pct, 1, " %"), textposition = "outside", cliponaxis = FALSE,
                          hovertemplate = paste0(nombre_terr(i), ": %{y:,.2f} %<extra></extra>"))
     }
-    maquetar(p, titulo, eje_y = "%", formato_y = ",.1f") |> layout(barmode = "group", hovermode = "x unified")
+    maquetar(p, titulo, eje_y = "%", formato_y = ",.1f") |>
+      layout(barmode = "group", hovermode = "x unified", margin = list(t = 70, b = 50))
   }
 
   # ── KPI ──────────────────────────────────────────────────────────
@@ -567,6 +568,8 @@ server <- function(input, output, session) {
                      resaltar = resaltar, valor_es = m$es, titulo = m$titulo)
   })
 
+  output$ranking_ui <- renderUI(plotlyOutput("g_ranking", height = if (input$map_nivel == "prov") "980px" else "600px"))
+
   output$g_ranking <- renderPlotly({
     m <- datos_mapa()
     d <- bind_rows(m$d, tibble(id = "ES", v = m$es)) |> filter(!is.na(v)) |>
@@ -647,13 +650,14 @@ server <- function(input, output, session) {
     if (all(is.na(c(s$v_afil, s$v_paro)))) return(grafico_vacio())
     plot_ly(s, x = ~sector) |>
       add_bars(y = ~v_afil, name = "Afiliación", marker = list(color = col_afil),
-               text = fmt_signo(s$v_afil, 1, " %"), textposition = "outside",
+               text = fmt_signo(s$v_afil, 1, " %"), textposition = "outside", cliponaxis = FALSE,
                hovertemplate = "Afiliación: %{y:,.2f} %<extra></extra>") |>
       add_bars(y = ~v_paro, name = "Paro registrado", marker = list(color = col_paro),
-               text = fmt_signo(s$v_paro, 1, " %"), textposition = "outside",
+               text = fmt_signo(s$v_paro, 1, " %"), textposition = "outside", cliponaxis = FALSE,
                hovertemplate = "Paro: %{y:,.2f} %<extra></extra>") |>
       maquetar(paste0("Variación interanual por sector · ", etiqueta_mes(per())), eje_y = "%", formato_y = ",.1f") |>
-      layout(xaxis = list(title = "", categoryorder = "array", categoryarray = sectores$sector), barmode = "group")
+      layout(xaxis = list(title = "", categoryorder = "array", categoryarray = sectores$sector), barmode = "group",
+             margin = list(t = 70, b = 50))
   })
   output$g_sect_cuota <- renderPlotly({
     d <- panel |> filter(id %in% ids_tc(), periodo == per(), indicador %in% c(sectores$paro, "paro"))

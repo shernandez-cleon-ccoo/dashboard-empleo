@@ -59,10 +59,10 @@ color_variacion <- function(x, sentido) {
 }
 
 # ── Plotly: maquetación común ───────────────────────────────────────
-eje_meses <- function(fechas) {
+eje_meses <- function(fechas, max_marcas = 15) {
   f <- sort(unique(fechas))
   if (!length(f)) return(list(title = ""))
-  paso <- max(1, ceiling(length(f) / 15))
+  paso <- max(1, ceiling(length(f) / max_marcas))
   sel <- f[seq(length(f), 1, by = -paso)]
   list(title = "", tickvals = sel, ticktext = etiqueta_mes(sel), hoverformat = "%m/%Y",
        tickangle = if (length(sel) > 10) -45 else 0)
@@ -111,7 +111,8 @@ barras <- function(p, d, nombre, color, dec = 0, eje = "y", sufijo = "") {
 #' series: lista con nombre -> data.frame(periodo, y). Sirve cuando las
 #' series tienen escalas muy distintas (sectores, edad, tipos de prestación).
 paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", formato = ",.0f") {
-  series <- series[vapply(series, function(d) !is.null(d) && nrow(d) > 0, logical(1))]
+  # Fuera las series vacías o siempre a cero (p. ej. subsidio agrario fuera de Andalucía y Extremadura)
+  series <- series[vapply(series, function(d) !is.null(d) && nrow(d) > 0 && any(d$y != 0, na.rm = TRUE), logical(1))]
   if (!length(series)) return(grafico_vacio())
   graficos <- lapply(seq_along(series), function(k) {
     nombre <- names(series)[k]
@@ -124,12 +125,14 @@ paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", fo
   })
   nfil <- ceiling(length(graficos) / ncol)
   fechas <- do.call(c, lapply(series, `[[`, "periodo"))
-  plotly::subplot(graficos, nrows = nfil, shareX = FALSE, titleY = FALSE, margin = c(0.05, 0.05, 0.1, 0.06)) |>
+  plotly::subplot(graficos, nrows = nfil, shareX = FALSE, titleY = FALSE,
+                  margin = c(0.05, 0.05, if (nfil > 1) 0.16 else 0.1, if (nfil > 1) 0.08 else 0.06)) |>
     plotly::layout(showlegend = FALSE, separators = ",.", hovermode = "x unified",
                    margin = list(t = 40, l = 60, r = 20, b = 40),
                    font = list(family = "Arial, Helvetica, sans-serif")) |>
     (\(p) { # mismas marcas de mes en todos los ejes x
-      ex <- eje_meses(fechas)
+      ex <- eje_meses(fechas, max_marcas = if (ncol >= 3) 5 else 7)
+      ex$tickangle <- 0
       for (i in seq_along(graficos)) p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickvals", "ticktext", "tickangle", "hoverformat")] <- ex[c("tickvals", "ticktext", "tickangle", "hoverformat")]
       p
     })() |>
