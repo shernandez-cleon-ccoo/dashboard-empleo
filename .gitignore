@@ -1,0 +1,11 @@
+# Excel descargados (solo se guardan los .rds ya procesados)
+data_raw/**/*.xls
+data_raw/**/*.xlsx
+data_raw/*.xls
+data_raw/*.xlsx
+logs/
+data/ultimo_intento.txt
+data/*.tmp
+.Rproj.user/
+.Rhistory
+.RData

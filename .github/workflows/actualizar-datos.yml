@@ -1,0 +1,94 @@
+# ══════════════════════════════════════════════════════════════════════
+#  Actualiza los datos de TGSS y SEPE y los guarda en el repositorio.
+#  Connect Cloud vuelve a publicar la app con cada cambio.
+#
+#  Los programados de GitHub pueden retrasarse (sobre todo a las horas en
+#  punto) o saltarse alguna ejecución, así que:
+#   · los días 2 a 7 de cada mes (cuando se publican paro y afiliación) se
+#     prueba varias veces, a minutos "raros";
+#   · el resto de días, una vez como red de seguridad;
+#   · cada ejecución comprueba primero, en segundos y sin instalar R, si
+#     hace falta hacer algo.
+#  Horas en UTC: 07:23 UTC = 08:23 en invierno / 09:23 en verano (Madrid).
+# ══════════════════════════════════════════════════════════════════════
+name: Actualizar datos
+
+on:
+  schedule:
+    - cron: "23 7,8,9,10,11,13,16 2-7 * *"
+    - cron: "47 6 * * *"
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: "Actualizar aunque los datos parezcan al día"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ¿Hay datos nuevos?
+        id: comprobar
+        env:
+          FORZAR: ${{ inputs.forzar || 'false' }}
+        run: bash scripts/hay_datos_nuevos.sh
+
+      - uses: r-lib/actions/setup-r@v2
+        if: steps.comprobar.outputs.actualizar == 'true'
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        if: steps.comprobar.outputs.actualizar == 'true'
+        with:
+          cache-version: 1
+          packages: |
+            any::shiny
+            any::shinydashboard
+            any::plotly
+            any::dplyr
+            any::tidyr
+            any::purrr
+            any::tibble
+            any::readxl
+            any::httr
+            any::lubridate
+            any::stringi
+            any::janitor
+            any::DT
+            any::writexl
+            any::callr
+            any::rsconnect
+            any::renv
+
+      - name: Descargar y procesar
+        if: steps.comprobar.outputs.actualizar == 'true'
+        run: Rscript actualizar_datos.R
+
+      - name: Regenerar manifest.json para Connect Cloud
+        if: steps.comprobar.outputs.actualizar == 'true'
+        run: Rscript scripts/escribir_manifest.R
+
+      - name: Guardar en el repositorio
+        if: steps.comprobar.outputs.actualizar == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/panel.rds data/ultimo_mes.txt data_raw manifest.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios en los datos."
+          else
+            git commit -m "Datos actualizados hasta $(cat data/ultimo_mes.txt)"
+            git push
+          fi

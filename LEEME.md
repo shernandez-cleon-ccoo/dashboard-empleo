@@ -1,0 +1,83 @@
+# Dashboard conjunto · Afiliación (TGSS) y paro registrado (SEPE)
+
+## Estructura
+
+```
+dashboard_empleo/
+├── app.R                 ← la app Shiny (solo lee data/panel.rds)
+├── actualizar_datos.R    ← fuerza una actualización a mano
+├── config_fuentes.R      ← enlaces y pestañas: lo único que hay que tocar si cambian
+├── R/
+│   ├── territorios.R     ← tabla INE de provincias, alias de nombres y utilidades
+│   ├── carga_ss.R        ← lectura de afiliación, extranjeros, y altas y bajas
+│   ├── carga_sepe.R      ← lectura de los Av_sispe_AAMM.xls
+│   ├── panel.R           ← agregación, indicadores derivados y variaciones
+│   ├── actualizacion.R   ← actualización automática (en segundo plano)
+│   └── utils_app.R       ← formato en castellano y gráficos
+├── data/                 ← panel.rds: los datos que enseña la app
+├── data_raw/             ← caché: un .rds pequeño por fichero ya procesado
+└── www/                  ← pon aquí logo_ccoo.jpg si quieres el logo
+```
+
+## Primer uso
+
+```r
+install.packages(c("shiny", "shinydashboard", "plotly", "dplyr", "tidyr", "purrr",
+                   "readxl", "httr", "lubridate", "stringi", "DT", "writexl", "janitor",
+                   "callr", "rsconnect"))
+
+setwd("ruta/a/dashboard_empleo")
+shiny::runApp()   # si no hay datos, los descarga solo (la primera vez tarda unos minutos)
+```
+
+La primera ejecución lee ficheros reales que no he podido probar desde aquí. Revisa la consola:
+
+- Si aparece `⚠ AAAA-MM: provincias incompletas en …`, la hoja del SEPE de ese mes tiene otra estructura (pasa a veces con ficheros antiguos). Ajusta `skip` en `config_fuentes.R`.
+- Al final se imprime desde y hasta qué mes hay cada serie. Comprueba que afiliación y paro llegan al último mes publicado.
+
+## Actualización automática (al ejecutar la app)
+
+1. La app arranca al momento con lo que haya en `data/panel.rds`.
+2. Si falta el último mes que ya debería estar publicado (p. ej. octubre cuando estamos en noviembre), lanza en segundo plano un proceso R aparte que:
+   - comprueba primero si el SEPE ya ha publicado ese mes (si no, no descarga nada más);
+   - si está publicado, baja los ficheros de la TGSS del año en curso y los meses nuevos del SEPE;
+   - regenera `data/panel.rds`.
+3. Mientras tanto aparece un aviso azul. Cuando termina, la app recarga los datos sola y salta al mes nuevo.
+
+Si no hay `data/panel.rds` en absoluto, la primera vez lo descarga todo antes de arrancar (unos minutos).
+
+Para desactivarla: variable de entorno `AUTOACTUALIZAR=no`.
+
+Lo único manual: el enlace de altas y bajas del año en curso cambia de nombre cada mes en la web de la TGSS (`config_fuentes.R`). Al cambiar de año, añade los enlaces del año nuevo en las tres listas y en `hojas_ss`.
+
+## Actualización en GitHub (GitHub Actions)
+
+El flujo `.github/workflows/actualizar-datos.yml` mantiene los datos al día sin tu ordenador:
+
+- Los días 2 a 7 de cada mes se ejecuta siete veces (entre las 8:23 y las 17:23 en invierno). El resto de días, una vez como red de seguridad. Los programados de GitHub a veces se retrasan o se saltan alguna ejecución; por eso hay varias, y nunca en punto.
+- Cada ejecución mira primero, en segundos y sin instalar R (`scripts/hay_datos_nuevos.sh`), si falta el último mes y si el SEPE ya lo ha publicado. Si no, termina.
+- Si hay datos nuevos: ejecuta `actualizar_datos.R`, regenera `manifest.json` y guarda en el repositorio `data/panel.rds`, `data/ultimo_mes.txt` y la caché `data_raw/`.
+- Se puede lanzar a mano: pestaña **Actions → Actualizar datos → Run workflow** (con la opción «forzar» si quieres rehacerlo aunque parezca al día).
+
+Si GitHub se retrasa, la app cubre el hueco: al arrancar busca ella misma el mes nuevo en segundo plano.
+
+GitHub desactiva los programados de un repositorio público tras 60 días sin actividad. Como el flujo guarda datos cada mes, no debería pasar; si ocurre, se reactiva desde la pestaña Actions.
+
+## Publicar en Posit Connect Cloud
+
+1. Espera a que termine la primera ejecución del flujo (crea `data/panel.rds` y `manifest.json`).
+2. En connect.posit.cloud: *Publish* → *Shiny* → repositorio `dashboard-empleo`, rama `main`, fichero principal `app.R`.
+3. Activa la opción de volver a publicar automáticamente al hacer push (*Automatically publish on push*). Así cada actualización de datos llega sola a la app.
+
+## Indicadores
+
+| Indicador | Cálculo |
+|---|---|
+| Tasa de paro registrado aprox. | paro / (paro + afiliación) × 100. Aproximación: no es la tasa EPA |
+| Personas afiliadas por persona en paro | afiliación / paro |
+| Temporalidad de la contratación | contratos temporales / contratos totales × 100 |
+| Peso de la afiliación extranjera | afiliación extranjera / afiliación × 100 |
+| Personas beneficiarias sobre paro | prestaciones / paro × 100. No es la tasa de cobertura oficial |
+| Saldo altas − bajas | suma de los regímenes |
+
+Todo se calcula por provincia y se suma a comunidad autónoma y España. En tasas, las variaciones van en puntos.
