@@ -48,9 +48,9 @@ hojas_ss <- list(
 ruta_historico <- "data/historico_afiliacion.csv"
 
 # ── SEPE: ficheros de avance mensuales ───────────────────────────────
-# Mes desde el que se descarga el paro registrado (para casar con la
-# serie de afiliación, que empieza en 2022).
-sepe_desde <- as.Date("2022-01-01")
+# Mes desde el que se descarga el paro registrado (el histórico de
+# afiliación también empieza en 2012).
+sepe_desde <- as.Date("2012-01-01")
 
 url_sepe <- function(fecha) {
   anio <- format(fecha, "%Y")
@@ -59,17 +59,21 @@ url_sepe <- function(fecha) {
          substr(anio, 3, 4), format(fecha, "%m"), ".xls")
 }
 
-# Pestañas del fichero de avance y filas a saltar (las mismas de tu app)
+# Tablas del fichero de avance. La numeración de las páginas cambia entre
+# años (p. ej. los contratos por provincia son la PAG 55-56 hasta 2019 y la
+# 57-58 después), así que cada tabla se localiza por su título. «hoja» es solo
+# la pestaña por defecto si el título no aparece. Las columnas se indican
+# como desplazamiento respecto a la columna con los nombres de territorio.
 hojas_sepe <- list(
-  paro_sexo_edad = list(hoja = "PAG 35", skip = 8),
-  paro_sectores  = list(hoja = "PAG 36", skip = 8),
-  contratos_indef = list(hoja = "PAG 57", skip = 8),
-  contratos_temp  = list(hoja = "PAG 58", skip = 8),
-  prestaciones    = list(hoja = "PAG 73", skip = 7),
-  paro_extranjeros_prov = list(hoja = "PAG 41", skip = 8),   # extranjeros/as por provincia
-  paro_extranjeros_ccaa = list(hoja = "PAG 31", skip = 36)   # comunitario / extracomunitario por CCAA
+  paro_sexo_edad  = list(hoja = "PAG 35", titulo = "PARO REGISTRADO SEGUN SEXO Y EDAD POR CC"),
+  paro_sectores   = list(hoja = "PAG 36", titulo = "PARO REGISTRADO SEGUN SECTOR DE ACTIVIDAD ECONOMICA POR CC"),
+  contratos_indef = list(hoja = "PAG 57", titulo = "CONTRATOS INDEFINIDOS POR CC"),
+  contratos_temp  = list(hoja = "PAG 58", titulo = "CONTRATOS TEMPORALES POR CC"),
+  prestaciones    = list(hoja = "PAG 73", titulo = "BENEFICIARIOS DE PRESTACIONES POR DESEMPLEO POR PROVINCIAS"),
+  paro_extranjeros_prov = list(hoja = "PAG 41", titulo = "(EXTRANJEROS) SEGUN SECTOR DE ACTIVIDAD ECONOMICA POR CC"),
+  paro_extranjeros_ccaa = list(hoja = "PAG 31", titulo = "PARO REGISTRADO (EXTRANJEROS) POR COMUNIDADES")
 )
 
 # Si cambia lo que se extrae de cada fichero, sube la versión: obliga a
 # reprocesar toda la caché de data_raw/ en la siguiente actualización.
-version_cache <- "v3"
+version_cache <- "v4"

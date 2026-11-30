@@ -5,31 +5,52 @@
 #  a descargar. El .xls se borra tras procesarlo.
 # ══════════════════════════════════════════════════════════════════════
 
-leer_pag_sepe <- function(path, cfg) {
-  if (!cfg$hoja %in% readxl::excel_sheets(path)) return(NULL)
-  suppressMessages(readxl::read_excel(path, sheet = cfg$hoja, skip = cfg$skip,
-                                      col_names = FALSE, .name_repair = "minimal")) |>
+# Texto normalizado de las primeras filas de cada pestaña (para buscar títulos)
+titulos_hojas <- function(path) {
+  hojas <- readxl::excel_sheets(path)
+  stats::setNames(vapply(hojas, function(h) {
+    d <- tryCatch(suppressMessages(readxl::read_excel(path, sheet = h, range = "A1:J45", col_names = FALSE,
+                                                      col_types = "text", .name_repair = "minimal")),
+                  error = function(e) NULL)
+    if (is.null(d)) return("")
+    txt <- paste(stats::na.omit(unlist(d)), collapse = " ")
+    gsub("\\s+", " ", toupper(stringi::stri_trans_general(txt, "Latin-ASCII")))
+  }, ""), hojas)
+}
+
+leer_pag_sepe <- function(path, cfg, titulos) {
+  hoja <- names(titulos)[grepl(cfg$titulo, titulos, fixed = TRUE)][1]
+  if (is.na(hoja)) hoja <- if (cfg$hoja %in% names(titulos)) cfg$hoja else return(NULL)
+  suppressMessages(readxl::read_excel(path, sheet = hoja, range = "A1:Z200", col_names = FALSE,
+                                      col_types = "text", .name_repair = "minimal")) |>
     as.data.frame()
 }
 
-# Extrae columnas (por posición, como en tu app) y las pasa a formato largo.
-# nivel = "prov": la columna 2 trae provincias (y CCAA, que se descartan).
-# nivel = "ccaa": la columna 2 trae comunidades (dato solo autonómico).
+# Extrae columnas y las pasa a formato largo. Las posiciones se dan como en
+# la versión 2026 del fichero (nombre de territorio en la columna 2) y se
+# recolocan según dónde esté de verdad la columna de nombres en esa hoja.
+# nivel = "prov": provincias (las filas de CCAA se descartan).
+# nivel = "ccaa": comunidades (dato solo autonómico).
 extraer_cols <- function(df, columnas, nivel = "prov") {
-  if (is.null(df) || ncol(df) < max(unlist(columnas))) return(NULL)
-  if (nivel == "prov") {
-    cod <- cod_prov_desde(df[[2]]); id <- NA_character_
-  } else {
-    id <- id_ccaa_desde(df[[2]]); cod <- NA_integer_
-  }
-  purrr::imap_dfr(columnas, function(pos, indicador) {
-    tibble::tibble(cod_prov = cod, id = id, indicador = indicador, valor = parse_num(df[[pos]]))
+  if (is.null(df) || !nrow(df)) return(NULL)
+  conv <- if (nivel == "prov") cod_prov_desde else id_ccaa_desde
+  aciertos <- vapply(df, function(col) sum(!is.na(conv(col))), 0)
+  col_nom <- which.max(aciertos)
+  if (aciertos[col_nom] < if (nivel == "prov") 40 else 15) return(NULL)
+  pos <- lapply(columnas, function(p) col_nom + p - 2)
+  if (max(unlist(pos)) > ncol(df)) return(NULL)
+  cod <- conv(df[[col_nom]])
+  purrr::imap_dfr(pos, function(p, indicador) {
+    tibble::tibble(cod_prov = if (nivel == "prov") cod else NA_integer_,
+                   id = if (nivel == "ccaa") cod else NA_character_,
+                   indicador = indicador, valor = parse_num(df[[p]]))
   }) |>
     dplyr::filter(!is.na(cod_prov) | !is.na(id))
 }
 
 parsear_sepe <- function(path, periodo) {
-  pag <- lapply(hojas_sepe, function(cfg) leer_pag_sepe(path, cfg))
+  titulos <- titulos_hojas(path)
+  pag <- lapply(hojas_sepe, function(cfg) leer_pag_sepe(path, cfg, titulos))
 
   res <- dplyr::bind_rows(
     extraer_cols(pag$paro_sexo_edad, list(paro_h_menores25 = 8, paro_m_menores25 = 9,

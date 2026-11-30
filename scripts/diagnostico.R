@@ -1,18 +1,17 @@
-suppressPackageStartupMessages({library(dplyr); library(readxl); library(purrr)})
+suppressPackageStartupMessages({library(dplyr); library(readxl); library(purrr); library(tidyr)})
 source("config_fuentes.R"); for (f in c("R/territorios.R","R/carga_sepe.R")) source(f)
-options(width = 230)
+options(width = 250)
 dir <- tempfile(); dir.create(dir)
-titulos <- function(xls) for (h in excel_sheets(xls)) {
-  d <- tryCatch(read_excel(xls, sheet = h, range = "A1:H8", col_names = FALSE, col_types = "text", .name_repair = "minimal"), error = function(e) NULL)
-  tit <- if (is.null(d)) "" else paste(na.omit(unlist(lapply(seq_len(nrow(d)), function(i) na.omit(unlist(d[i, ]))))), collapse = " · ")
-  cat(sprintf("  %-8s %s\n", h, substr(tit, 1, 150))) }
-for (m in as.Date(c("2012-06-01", "2016-06-01", "2020-06-01"))) {
-  m <- as.Date(m, origin = "1970-01-01"); url <- url_sepe(m); xls <- file.path(dir, basename(url))
-  descargar(url, xls, verificar_ssl = FALSE)
-  cat("\n=====", format(m, "%Y-%m"), "\n")
-  r <- tryCatch(parsear_sepe(xls, m), error = function(e) NULL)
-  if (!is.null(r)) print(r |> filter(!is.na(valor)) |> count(indicador, name = "territorios") |> as.data.frame())
-  titulos(xls)
-}
-r <- httr::GET(url_sepe(as.Date("2020-01-01")), httr::config(ssl_verifypeer = FALSE), httr::user_agent("Mozilla/5.0"))
-cat("\n2020-01:", url_sepe(as.Date("2020-01-01")), "HTTP", httr::status_code(r), " bytes:", length(httr::content(r, "raw")), "\n")
+meses <- c(seq(as.Date("2012-06-01"), as.Date("2026-06-01"), by = "year"), as.Date(c("2012-01-01","2013-01-01","2017-06-01","2018-06-01","2019-12-01","2020-02-01")))
+res <- map_dfr(sort(meses), function(m) {
+  url <- url_sepe(m); xls <- file.path(dir, basename(url))
+  if (!descargar(url, xls, verificar_ssl = FALSE)) return(NULL)
+  r <- tryCatch(parsear_sepe(xls, m), error = function(e) { message(e$message); NULL })
+  if (is.null(r)) return(NULL)
+  r |> group_by(indicador) |> summarise(v = sum(valor, na.rm = TRUE), n = n_distinct(coalesce(as.character(cod_prov), id)), .groups = "drop") |>
+    mutate(mes = format(m, "%Y-%m"))
+})
+cat("\n### Total España (miles) por indicador y mes ###\n")
+print(res |> mutate(v = round(v / 1000, 1)) |> select(mes, indicador, v) |> pivot_wider(names_from = indicador, values_from = v) |> as.data.frame())
+cat("\n### Territorios encontrados (<52 o <19 = incompleto) ###\n")
+print(res |> select(mes, indicador, n) |> pivot_wider(names_from = indicador, values_from = n) |> as.data.frame())
