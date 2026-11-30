@@ -35,7 +35,11 @@ con_cache <- function(url, dir_cache, nombre, ext, forzar, procesar, verificar_s
   out <- tryCatch(procesar(excel), error = function(e) {
     message("   ✖ ", basename(excel), ": ", conditionMessage(e)); NULL
   })
-  if (is.null(out) || !nrow(out)) return(if (file.exists(rds)) readRDS(rds) else NULL)
+  if (is.null(out) || !nrow(out)) {
+    message("   ✖ ", basename(excel), ": se ha descargado pero no se ha podido leer ningún dato ",
+            "(¿cambió la estructura o el nombre de las pestañas?)")
+    return(if (file.exists(rds)) readRDS(rds) else NULL)
+  }
   saveRDS(out, rds)
   unlink(excel)
   out
@@ -116,36 +120,51 @@ cargar_ss_afiliacion <- function(dir_cache = "data_raw", forzar = character()) {
     quitar_duplicados(periodo, cod_prov, indicador)
 }
 
-#' Altas y bajas por régimen. Lee los dos bloques fijos de cada pestaña
-#' "MM-AAAA" igual que tu app: A7:L68 (General, Agrario, Hogar) y
-#' A79:L140 (Autónomos, Mar, Carbón).
-parsear_altas_bajas <- function(path) {
-  hojas <- readxl::excel_sheets(path)
-  hojas <- hojas[grepl("^\\d{2}[-_]\\d{4}$", hojas)]
+#' Altas y bajas por régimen. Cada pestaña mensual tiene dos bloques:
+#' General / Agrario / Hogar y Autónomos / Mar / Carbón. En vez de rangos
+#' fijos, cada bloque se localiza por su cabecera "DIRECCIONES PROVINCIALES"
+#' hasta la fila "T O T A L", porque el formato cambia entre años (desde
+#' 2026 se intercalan filas "TOTAL <comunidad>"). Las pestañas se llaman
+#' "MM-AAAA", "MM_AAAA" o con el nombre del mes ("Enero", en 2022-2023).
+periodo_desde_hoja <- function(hoja, anio) {
+  if (grepl("^\\d{2}[-_]\\d{4}$", hoja)) return(normalizar_periodo(hoja))
+  mes <- match(norm_txt(hoja), norm_txt(meses_es_hojas))
+  if (is.na(mes) || is.null(anio)) return(as.Date(NA))
+  as.Date(sprintf("%s-%02d-01", anio, mes))
+}
+meses_es_hojas <- c("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
+                    "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre")
 
-  leer_bloque <- function(hoja, rango, regimenes) {
-    d <- suppressMessages(readxl::read_excel(path, sheet = hoja, range = rango, col_names = FALSE,
+parsear_altas_bajas <- function(path, anio = NULL) {
+  bloques_reg <- list(c("general", "agrario", "hogar"), c("autonomos", "mar", "carbon"))
+  posiciones  <- list(c(3, 4), c(7, 8), c(11, 12))
+
+  purrr::map_dfr(readxl::excel_sheets(path), function(h) {
+    periodo <- periodo_desde_hoja(h, anio)
+    if (is.na(periodo)) return(NULL)
+    d <- suppressMessages(readxl::read_excel(path, sheet = h, range = "A1:L250", col_names = FALSE,
                                              col_types = "text", .name_repair = "minimal"))
     d <- as.data.frame(d)
     if (ncol(d) < 12) d[, (ncol(d) + 1):12] <- NA
-    names(d) <- paste0("c", seq_len(ncol(d)))
-    cod <- cod_prov_desde(d$c1)
-    posiciones <- list(c(3, 4), c(7, 8), c(11, 12))
-    purrr::map2_dfr(regimenes, posiciones, function(reg, pos) {
-      tibble::tibble(cod_prov = cod,
-                     regimen  = reg,
-                     altas    = parse_num(d[[pos[1]]]),
-                     bajas    = parse_num(d[[pos[2]]]))
-    })
-  }
-
-  purrr::map_dfr(hojas, function(h) {
-    dplyr::bind_rows(
-      leer_bloque(h, "A7:L68",   c("general", "agrario", "hogar")),
-      leer_bloque(h, "A79:L140", c("autonomos", "mar", "carbon"))
-    ) |>
+    clave <- norm_txt(d[[1]])
+    cabeceras <- which(clave == "DIRECCIONESPROVINCIALES")
+    totales   <- which(clave == "TOTAL")
+    if (length(cabeceras) < 2) {
+      message("   ⚠ Hoja '", h, "': no encuentro los dos bloques de provincias")
+      return(NULL)
+    }
+    purrr::map2_dfr(cabeceras[1:2], bloques_reg, function(ini, regs) {
+      fin <- min(c(totales[totales > ini], nrow(d)))
+      filas <- d[(ini + 1):fin, , drop = FALSE]
+      cod <- cod_prov_desde(filas[[1]])
+      purrr::map2_dfr(regs, posiciones, function(reg, pos) {
+        tibble::tibble(cod_prov = cod, regimen = reg,
+                       altas = parse_num(filas[[pos[1]]]),
+                       bajas = parse_num(filas[[pos[2]]]))
+      })
+    }) |>
       dplyr::filter(!is.na(cod_prov)) |>
-      dplyr::mutate(periodo = normalizar_periodo(h))
+      dplyr::mutate(periodo = periodo)
   })
 }
 
@@ -154,7 +173,7 @@ cargar_ss_altas_bajas <- function(dir_cache = "data_raw", forzar = character()) 
   res <- purrr::imap(urls_ss_altas_bajas, function(url, anio) {
     message("▶ Seguridad Social · altas y bajas ", anio)
     con_cache(url, dir_cache, paste0("ss_altas_bajas_", anio), ".xls",
-              forzar = anio %in% forzar, procesar = parsear_altas_bajas)
+              forzar = anio %in% forzar, procesar = function(p) parsear_altas_bajas(p, anio))
   })
   res <- dplyr::bind_rows(rev(res))
   if (!nrow(res)) return(NULL)

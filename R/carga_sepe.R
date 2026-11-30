@@ -38,6 +38,11 @@ parsear_sepe <- function(path, periodo) {
   )
   if (!nrow(res)) return(NULL)
 
+  # El subsidio agrario solo existe en Andalucía y Extremadura: en el resto
+  # de provincias la celda viene vacía y significa 0
+  res <- res |>
+    dplyr::mutate(valor = dplyr::if_else(indicador == "prest_agraria" & is.na(valor), 0, valor))
+
   # Control de calidad: cada bloque debería traer las 52 provincias
   cobertura <- res |>
     dplyr::filter(!is.na(valor)) |>

@@ -71,6 +71,9 @@ jobs:
             any::callr
             any::rsconnect
             any::renv
+            any::shinyscreenshot
+            any::cpp11
+            any::progress
 
       - name: Descargar y procesar
         if: steps.comprobar.outputs.actualizar == 'true'
