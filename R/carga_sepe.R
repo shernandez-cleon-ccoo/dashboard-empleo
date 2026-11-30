@@ -144,7 +144,16 @@ cargar_sepe <- function(desde = sepe_desde, hasta = Sys.Date(), dir_cache = dir_
     rds  <- sub("\\.xls$", paste0("_", version_cache, ".rds"), xls)
     if (file.exists(rds)) return(readRDS(rds))
     # El SEPE tiene problemas con la cadena de certificados: como en tu app
-    if (!descargar(url, xls, verificar_ssl = FALSE)) return(NULL)
+    # Algún mes antiguo está publicado con otro nombre (mayúsculas o .xlsx)
+    alternativas <- unique(c(url, sub("\\.xls$", ".xlsx", url),
+                             sub("Av_sispe_", "AV_SISPE_", url),
+                             sub("Av_sispe_", "AV_SISPE_", sub("\\.xls$", ".xlsx", url))))
+    ok <- FALSE
+    for (u in alternativas) {
+      destino <- file.path(dir_cache, basename(u))
+      if (descargar(u, destino, verificar_ssl = FALSE)) { xls <- destino; ok <- TRUE; break }
+    }
+    if (!ok) { message("   ✖ SEPE ", format(m, "%Y-%m"), ": no publicado o no encontrado"); return(NULL) }
     out <- tryCatch(parsear_sepe(xls, m), error = function(e) {
       message("   ✖ ", basename(xls), ": ", conditionMessage(e)); NULL
     })
