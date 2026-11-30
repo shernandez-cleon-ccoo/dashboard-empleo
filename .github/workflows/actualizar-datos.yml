@@ -69,12 +69,11 @@ jobs:
             any::lubridate
             any::stringi
             any::janitor
-            any::DT
-            any::writexl
             any::callr
+            any::ggplot2
+            any::scales
             any::rsconnect
             any::renv
-            any::shinyscreenshot
             any::cpp11
             any::progress
 
@@ -97,5 +96,6 @@ jobs:
             echo "Sin cambios en los datos."
           else
             git commit -m "Datos actualizados ($(paste -sd' ' data/ultimos_meses.txt))"
+            git pull --rebase
             git push
           fi

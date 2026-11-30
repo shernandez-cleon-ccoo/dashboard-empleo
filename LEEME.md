@@ -15,18 +15,23 @@ dashboard_empleo/
 │   ├── secciones.R       ← secciones CNAE-2009 y CNAE-2025 (nunca se comparan entre sí)
 │   ├── panel.R           ← agregación, indicadores derivados y variaciones
 │   ├── actualizacion.R   ← actualización automática (en segundo plano)
+│   ├── utils_app.R       ← formato en castellano y gráficos
+│   └── informe_pdf.R     ← informe PDF descargable (ggplot2 + grid, sin LaTeX)
 ├── scripts/generar_mapas.R ← regenera data/geo.rds con mapSpain (solo si cambian los contornos)
-│   └── utils_app.R       ← formato en castellano y gráficos
-├── data/                 ← panel.rds (datos), geo.rds (mapas) e historico_afiliacion.csv
+├── data/                 ← panel.rds (datos), geo.rds (mapas), logo.rds (logo del PDF) e historico_afiliacion.csv
 ├── data_raw/             ← caché: un .rds pequeño por fichero ya procesado
-└── www/                  ← pon aquí logo_ccoo.jpg si quieres el logo
+└── www/logo_ccoo.png     ← logo de la cabecera
 ```
+
+Pestañas: Resumen, Afiliación total, Afiliación extranjera, Perfil del paro, Sectores, Contratación y Prestaciones.
+Cada pestaña tiene su mapa y su ranking territorial con un selector corto. El botón «Descargar informe PDF»
+de la cabecera genera un informe con el territorio, la comparación, el mes y el periodo elegidos.
 
 ## Primer uso
 
 ```r
 install.packages(c("shiny", "shinydashboard", "plotly", "dplyr", "tidyr", "purrr",
-                   "readxl", "httr", "lubridate", "stringi", "DT", "writexl", "janitor",
+                   "readxl", "httr", "lubridate", "stringi", "janitor", "ggplot2",
                    "callr", "rsconnect"))
 
 setwd("ruta/a/dashboard_empleo")

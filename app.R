@@ -14,10 +14,9 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
   library(lubridate)
-  library(DT)
 })
 
-for (f in c("R/territorios.R", "R/secciones.R", "R/panel.R", "R/utils_app.R", "R/actualizacion.R")) source(f, encoding = "UTF-8")
+for (f in c("R/territorios.R", "R/secciones.R", "R/panel.R", "R/utils_app.R", "R/actualizacion.R", "R/informe_pdf.R")) source(f, encoding = "UTF-8")
 
 ruta_panel <- Sys.getenv("PANEL_RDS", "data/panel.rds")
 autoactualizar <- Sys.getenv("AUTOACTUALIZAR", "si") == "si"
@@ -65,7 +64,7 @@ periodos_disponibles <- function() {
 cargar_datos()
 opciones_periodo <- periodos_disponibles()
 
-hay_captura <- requireNamespace("shinyscreenshot", quietly = TRUE)
+logo_informe <- if (file.exists("data/logo.rds")) readRDS("data/logo.rds") else NULL
 hay_logo    <- file.exists("www/logo_ccoo.jpg")
 
 # Acceso rápido a un dato concreto
@@ -86,12 +85,64 @@ serie <- function(ids, inds, desde, hasta) {
 }
 geo <- if (file.exists("data/geo.rds")) readRDS("data/geo.rds") else NULL
 
-# Indicadores que tiene sentido ver en mapa (tasas y pesos en valor;
-# volúmenes solo en variación, porque provincias grandes y pequeñas no se comparan)
-ind_mapa <- c("afiliacion", "afil_extranjera", "peso_extranjeros_afil", "peso_mujeres_afil", "peso_autonomos_afil",
-              "paro", "paro_mujeres", "paro_menores25", "paro_extranjeros", "peso_mujeres_paro",
-              "peso_menores25_paro", "peso_extranjeros_paro", "contratos",
-              "temporalidad", "peso_indefinidos", "prestaciones")
+# Texto de la «Lectura del mes» (lo usan la app y el informe PDF)
+frases_lectura <- function(t, cmp, m) {
+  verbo <- function(x, sube, baja) if (is.na(x)) "" else if (x >= 0) sube else baja
+  frases <- list()
+  a <- dato(t, "afiliacion", m)
+  if (!is.null(a)) {
+    frases$afil <- paste0(
+      "En ", mes_largo(m), ", la afiliación media a la Seguridad Social ", en_terr(t), " se sitúa en ",
+      fmt_num(a$valor), " personas. ",
+      if (!is.na(a$var_m_abs)) paste0("Respecto al mes anterior ", verbo(a$var_m_abs, "aumenta", "disminuye"),
+                                       " en ", fmt_num(abs(a$var_m_abs)), " personas, un ", fmt_num(abs(a$var_m_pct), 2), " %. "),
+      if (!is.na(a$var_a_abs)) paste0("En el último año ", verbo(a$var_a_abs, "crece", "cae"), " en ",
+                                       fmt_num(abs(a$var_a_abs)), " personas, un ", fmt_num(abs(a$var_a_pct), 2), " %."))
+  }
+  pa <- dato(t, "paro", m)
+  if (!is.null(pa)) {
+    pm <- dato(t, "peso_mujeres_paro", m); pe <- dato(t, "peso_extranjeros_paro", m)
+    frases$paro <- paste0(
+      "El paro registrado alcanza a ", fmt_num(pa$valor), " personas. ",
+      if (!is.na(pa$var_m_abs)) paste0("En el mes ", verbo(pa$var_m_abs, "sube", "baja"), " en ",
+                                        fmt_num(abs(pa$var_m_abs)), " personas, un ", fmt_num(abs(pa$var_m_pct), 2), " %. "),
+      if (!is.na(pa$var_a_abs)) paste0("En el último año ", verbo(pa$var_a_abs, "sube", "baja"), " en ",
+                                        fmt_num(abs(pa$var_a_abs)), " personas, un ", fmt_num(abs(pa$var_a_pct), 2), " %. "),
+      if (!is.null(pm)) paste0("Las mujeres son el ", fmt_num(pm$valor, 1), " % de la población en paro"),
+      if (!is.null(pm) && !is.null(pe)) paste0(" y las personas extranjeras, el ", fmt_num(pe$valor, 1), " %."),
+      if (!is.null(pm) && is.null(pe)) ".")
+  }
+  ae <- dato_ult(t, "afil_extranjera", m); pe_a <- if (!is.null(ae)) dato(t, "peso_extranjeros_afil", ae$periodo)
+  if (!is.null(ae) && !is.na(ae$var_a_abs)) {
+    frases$ext <- paste0(
+      "La afiliación de personas extranjeras", if (ae$periodo < m) paste0(" (último dato, ", mes_largo(ae$periodo), ")"),
+      " es de ", fmt_num(ae$valor), " personas, ", fmt_num(abs(ae$var_a_abs)), " ",
+      verbo(ae$var_a_abs, "más", "menos"), " que hace un año, un ", fmt_num(abs(ae$var_a_pct), 2), " %",
+      if (!is.null(pe_a)) paste0(". Supone el ", fmt_num(pe_a$valor, 1), " % de la afiliación total"), ".")
+  }
+  ct <- dato(t, "contratos", m); tm <- dato(t, "temporalidad", m)
+  if (!is.null(ct) && !is.null(tm)) {
+    frases$contratos <- paste0("Se registran ", fmt_num(ct$valor), " contratos, de los que el ",
+                               fmt_num(tm$valor, 1), " % son temporales.")
+  }
+  if (cmp != t) {
+    ac <- dato(cmp, "afiliacion", m); pc <- dato(cmp, "paro", m)
+    if (!is.null(ac) && !is.null(pc) && !is.null(a) && !is.null(pa) &&
+        !anyNA(c(a$var_a_pct, ac$var_a_pct, pa$var_a_pct, pc$var_a_pct))) {
+      ev_a <- if (a$var_a_pct >= ac$var_a_pct) "mejor" else "peor"
+      ev_p <- if (pa$var_a_pct <= pc$var_a_pct) "mejor" else "peor"
+      frases$comp <- paste0(
+        "Como referencia, ", en_terr(cmp), " la afiliación varía un ", fmt_signo(ac$var_a_pct, 2, " %"),
+        " interanual y el paro un ", fmt_signo(pc$var_a_pct, 2, " %"), ". ",
+        if (ev_a == ev_p) paste0("Por tanto, ", en_terr(t), " tanto la afiliación como el paro evolucionan ", ev_a,
+                                 " que ", en_terr(cmp), ".")
+        else paste0("Por tanto, ", en_terr(t), " la afiliación evoluciona ", ev_a, " que ", en_terr(cmp),
+                    ", mientras que el paro evoluciona ", ev_p, "."))
+    }
+  }
+  if (!length(frases)) return("Sin datos para este mes y territorio.")
+  unlist(frases)
+}
 
 # ══════════════════════════════════════════════════════════════════════
 #  UI
@@ -103,15 +154,45 @@ caja <- function(..., titulo = NULL, ancho = 12) {
 nota <- function(...) fluidRow(column(12, p(class = "nota", ...)))
 seccion <- function(txt) fluidRow(column(12, h4(class = "seccion", txt)))
 
+# Mapas por pestaña: pocas opciones, cada una con su medida ya decidida.
+# En volúmenes solo variaciones (el tamaño de cada territorio no es comparable);
+# en pesos, el valor.
+opciones_mapa <- list(
+  map_afil = list("Variación interanual de la afiliación" = c("afiliacion", "a"),
+                  "Variación mensual de la afiliación"    = c("afiliacion", "m"),
+                  "Peso de las mujeres"                   = c("peso_mujeres_afil", "v"),
+                  "Peso de autónomos/as"                  = c("peso_autonomos_afil", "v")),
+  map_ext  = list("Variación interanual de la afiliación extranjera" = c("afil_extranjera", "a"),
+                  "Peso sobre la afiliación total"                   = c("peso_extranjeros_afil", "v")),
+  map_paro = list("Variación interanual del paro" = c("paro", "a"),
+                  "Variación mensual del paro"    = c("paro", "m"),
+                  "Peso de las mujeres"           = c("peso_mujeres_paro", "v"),
+                  "Peso de menores de 25 años"    = c("peso_menores25_paro", "v"),
+                  "Peso de extranjeros/as"        = c("peso_extranjeros_paro", "v")),
+  map_con  = list("Temporalidad de la contratación"  = c("temporalidad", "v"),
+                  "Variación interanual de los contratos" = c("contratos", "a")),
+  map_pre  = list("Variación interanual de personas beneficiarias" = c("prestaciones", "a"),
+                  "Peso de la prestación contributiva"             = c("peso_contributiva", "v"))
+)
+ui_mapa <- function(id) tagList(
+  fluidRow(
+    column(8, radioButtons(paste0(id, "_ind"), NULL, inline = TRUE, choices = names(opciones_mapa[[id]]))),
+    column(4, radioButtons(paste0(id, "_niv"), NULL, inline = TRUE,
+                           choices = c("Comunidades autónomas" = "ccaa", "Provincias" = "prov")))
+  ),
+  fluidRow(caja(ancho = 7, plotlyOutput(paste0("g_", id), height = "560px")),
+           caja(ancho = 5, uiOutput(paste0("r_", id, "_ui"))))
+)
+
 ui <- dashboardPage(
   skin = "red",
   do.call(dashboardHeader, c(
     list(title = tags$a(href = "https://www.ccoo.es/castillayleon", target = "_blank", title = "CCOO Castilla y León",
                         tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo")),
          titleWidth = 260),
-    if (hay_captura) list(tags$li(class = "dropdown",
-                                  actionButton("btn_captura", "Descargar captura", icon = icon("camera"),
-                                               class = "btn-danger", style = "margin:8px 10px 0 0;")))
+    list(tags$li(class = "dropdown",
+                 downloadButton("btn_informe", "Descargar informe PDF", icon = icon("file-pdf"),
+                                style = "margin:6px 14px 0 0; background:#fff; color:#DD4B39; font-weight:600; border:none;")))
   )),
 
   dashboardSidebar(
@@ -126,20 +207,15 @@ ui <- dashboardPage(
                   selected = 25),
       checkboxInput("mismo_mes", "Solo el mismo mes de cada año", FALSE),
       menuItem("Resumen",               tabName = "resumen",      icon = icon("gauge")),
-      menuItem("Evolución",             tabName = "evolucion",    icon = icon("chart-line")),
-      menuItem("Mapas",                 tabName = "mapas",        icon = icon("map")),
       menuItem("Afiliación total",      tabName = "afiliacion",   icon = icon("id-card")),
       menuItem("Afiliación extranjera", tabName = "extranjera",   icon = icon("earth-europe")),
       menuItem("Perfil del paro",       tabName = "perfil",       icon = icon("users")),
       menuItem("Sectores",              tabName = "sectores",     icon = icon("industry")),
       menuItem("Contratación",          tabName = "contratos",    icon = icon("file-contract")),
-      menuItem("Altas y bajas",         tabName = "flujos",       icon = icon("right-left")),
-      menuItem("Prestaciones",          tabName = "prestaciones", icon = icon("hand-holding-heart")),
-      menuItem("Comparativa",           tabName = "comparativa",  icon = icon("code-compare")),
-      menuItem("Datos y notas",         tabName = "datos",        icon = icon("table"))
+      menuItem("Prestaciones",          tabName = "prestaciones", icon = icon("hand-holding-heart"))
     ),
     tags$div(style = "padding:15px; font-size:12px; color:#ccc;",
-             "Fuentes: TGSS (afiliación, altas y bajas) y SEPE (paro registrado, contratos y prestaciones).",
+             "Fuentes: TGSS (afiliación) y SEPE (paro registrado, contratos y prestaciones).",
              tags$br(), tags$br(), uiOutput("fecha_datos", inline = TRUE))
   ),
 
@@ -179,43 +255,19 @@ ui <- dashboardPage(
         # ── RESUMEN ──────────────────────────────────────────────────
         tabItem("resumen",
           uiOutput("aviso_resumen"),
-          fluidRow(valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_paro", 3),
-                   valueBoxOutput("kpi_paro_muj", 3), valueBoxOutput("kpi_contratos", 3)),
-          fluidRow(valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_paro_ext", 3),
-                   valueBoxOutput("kpi_saldo", 3), valueBoxOutput("kpi_prest", 3)),
+          fluidRow(valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
+                   valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_contratos", 3)),
+          fluidRow(valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
+                   valueBoxOutput("kpi_paro_ext", 3), valueBoxOutput("kpi_prest", 3)),
           fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
           fluidRow(caja(ancho = 6, plotlyOutput("g_res_afil", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_res_paro", height = "300px"))),
+          fluidRow(column(12, radioButtons("res_var", NULL, inline = TRUE,
+                                           choices = c("Variación interanual" = "a", "Variación mensual" = "m")))),
           fluidRow(caja(ancho = 6, plotlyOutput("g_res_va_afil", height = "300px")),
-                   caja(ancho = 6, plotlyOutput("g_res_va_paro", height = "300px")))
-        ),
-
-        # ── EVOLUCIÓN ────────────────────────────────────────────────
-        tabItem("evolucion",
-          fluidRow(column(5, selectInput("evo_ind", "Indicador:", choices = opciones_indicadores(),
-                                         selected = "paro"))),
-          fluidRow(caja(plotlyOutput("g_evo_nivel", height = "340px"))),
-          fluidRow(caja(ancho = 6, plotlyOutput("g_evo_vm", height = "300px")),
-                   caja(ancho = 6, plotlyOutput("g_evo_va", height = "300px"))),
+                   caja(ancho = 6, plotlyOutput("g_res_va_paro", height = "300px"))),
           nota("Barras: territorio elegido. Línea de puntos: territorio de comparación. ",
-               "En tasas y porcentajes las variaciones son en puntos.")
-        ),
-
-        # ── MAPAS ────────────────────────────────────────────────────
-        tabItem("mapas",
-          fluidRow(
-            column(4, selectInput("map_ind", "Indicador:", choices = opciones_indicadores(ind_mapa),
-                                  selected = "paro")),
-            column(4, radioButtons("map_med", "Medida:", inline = TRUE,
-                                   choices = c("Variación interanual", "Variación mensual", "Valor"))),
-            column(4, radioButtons("map_nivel", "Nivel:", inline = TRUE,
-                                   choices = c("Comunidades autónomas" = "ccaa", "Provincias" = "prov")))
-          ),
-          fluidRow(caja(ancho = 7, plotlyOutput("g_mapa", height = "600px")),
-                   caja(ancho = 5, uiOutput("ranking_ui"))),
-          nota("Verde: evolución favorable; rojo: desfavorable. En los volúmenes (afiliación, paro, contratos…) ",
-               "el mapa solo muestra variaciones, porque el tamaño de cada territorio no es comparable. ",
-               "El recuadro marca las Islas Canarias, desplazadas.")
+               "En porcentajes de reparto (pesos) las variaciones son en puntos.")
         ),
 
         # ── AFILIACIÓN ───────────────────────────────────────────────
@@ -227,7 +279,9 @@ ui <- dashboardPage(
           fluidRow(caja(ancho = 6, plotlyOutput("g_afil_regimen", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_afil_peso_autonomos", height = "300px"))),
           seccion("Variación interanual por grupo"),
-          fluidRow(caja(plotlyOutput("g_afil_var_grupos", height = "320px")))
+          fluidRow(caja(plotlyOutput("g_afil_var_grupos", height = "320px"))),
+          seccion("Por territorio"),
+          ui_mapa("map_afil")
         ),
 
         # ── AFILIACIÓN EXTRANJERA ────────────────────────────────────
@@ -241,9 +295,8 @@ ui <- dashboardPage(
                    caja(ancho = 6, plotlyOutput("g_ext_peso_mujeres", height = "320px"))),
           seccion("Por origen"),
           fluidRow(caja(plotlyOutput("g_ext_origen", height = "300px"))),
-          seccion("Ranking territorial"),
-          fluidRow(caja(ancho = 6, plotlyOutput("g_ext_rank_var", height = "460px")),
-                   caja(ancho = 6, plotlyOutput("g_ext_rank_peso", height = "460px"))),
+          seccion("Por territorio"),
+          ui_mapa("map_ext"),
           seccion("Por sección de actividad"),
           fluidRow(
             column(4, radioButtons("sec_reg", "Régimen:", inline = TRUE,
@@ -253,11 +306,9 @@ ui <- dashboardPage(
                                                "Variación interanual (%)", "Gráfico circular")))
           ),
           fluidRow(caja(plotlyOutput("g_ext_secciones", height = "600px"))),
-          nota("Ranking: si eliges España se comparan comunidades; si eliges una comunidad o una provincia, ",
-               "las provincias de esa comunidad (en mayúsculas, el total del ámbito). ",
-               "Secciones: desde 2022. El Régimen General incluye los sistemas especiales agrario (en Agricultura) ",
-               "y de hogar (en Hogares). Para comparar años, las secciones de la CNAE-2009 (hasta 2025) y de la ",
-               "CNAE-2025 (desde 2026) se agrupan en 21 grupos comunes; «Información y comunicaciones» une la J y la K de la CNAE-2025.")
+          nota("Secciones: desde 2022. El Régimen General incluye los sistemas especiales agrario (en Agricultura) ",
+               "y de hogar (en Hogares). Hasta 2025 las secciones son las de la CNAE-2009 y desde 2026 las de la CNAE-2025; ",
+               "nunca se comparan entre sí.")
         ),
 
         # ── PERFIL DEL PARO ──────────────────────────────────────────
@@ -274,6 +325,8 @@ ui <- dashboardPage(
           fluidRow(caja(plotlyOutput("g_paro_origen", height = "300px"))),
           seccion("Variación interanual por grupo"),
           fluidRow(caja(plotlyOutput("g_paro_var_grupos", height = "320px"))),
+          seccion("Por territorio"),
+          ui_mapa("map_paro"),
           nota("El paro de personas extranjeras por zona de origen (país comunitario o extracomunitario) ",
                "solo se publica por comunidad autónoma: si eliges una provincia se muestra el de su comunidad.")
         ),
@@ -288,7 +341,9 @@ ui <- dashboardPage(
           fluidRow(caja(plotlyOutput("g_sect_afil", height = "440px"))),
           nota("Cada panel tiene su propia escala, para que se vea la evolución de los sectores pequeños. ",
                "La afiliación por sector incluye Régimen General (con los sistemas especiales agrario y de hogar) ",
-               "y Autónomos; quedan fuera Mar y Carbón. El paro por sector es el del último empleo.")
+               "y Autónomos; quedan fuera Mar y Carbón. El paro por sector es el del último empleo. ",
+               "Hasta diciembre de 2025 la actividad se clasifica con la CNAE-2009 y desde enero de 2026 con la CNAE-2025: ",
+               "no se comparan periodos con clasificaciones distintas, así que en 2026 la variación se mide desde enero de 2026.")
         ),
 
         # ── CONTRATOS ────────────────────────────────────────────────
@@ -297,16 +352,8 @@ ui <- dashboardPage(
                    valueBoxOutput("kpi_contr_temp", 4)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_contratos", height = "330px")),
                    caja(ancho = 6, plotlyOutput("g_peso_indef", height = "330px"))),
-          nota("El mapa de la temporalidad está en la pestaña Mapas.")
-        ),
-
-        # ── ALTAS Y BAJAS ────────────────────────────────────────────
-        tabItem("flujos",
-          fluidRow(column(12, checkboxGroupInput("flu_reg", "Regímenes:",
-                                                 choices = setNames(names(regimenes_flujos), regimenes_flujos),
-                                                 selected = names(regimenes_flujos), inline = TRUE))),
-          fluidRow(caja(ancho = 6, plotlyOutput("g_altas_bajas", height = "320px")),
-                   caja(ancho = 6, plotlyOutput("g_saldo", height = "320px")))
+          seccion("Por territorio"),
+          ui_mapa("map_con")
         ),
 
         # ── PRESTACIONES ─────────────────────────────────────────────
@@ -320,32 +367,8 @@ ui <- dashboardPage(
                    caja(ancho = 6, plotlyOutput("g_prest_cobertura", height = "320px"))),
           seccion("Personas beneficiarias por tipo"),
           fluidRow(caja(plotlyOutput("g_prest_paneles", height = "420px"))),
-        ),
-
-        # ── COMPARATIVA ──────────────────────────────────────────────
-        tabItem("comparativa",
-          fluidRow(
-            column(5, selectizeInput("cmp_terr", "Territorios:", choices = opciones_territorio(),
-                                     multiple = TRUE, options = list(maxItems = 8))),
-            column(3, selectInput("cmp_ind", "Indicador:", choices = opciones_indicadores(), selected = "paro")),
-            column(4, radioButtons("cmp_met", "Mostrar como:", inline = TRUE,
-                                   c("Índice (primer mes = 100)", "Variación interanual", "Valor")))
-          ),
-          fluidRow(caja(plotlyOutput("g_comparativa", height = "420px"))),
-          fluidRow(caja(DTOutput("t_comparativa"))),
-          nota("Para comparar territorios de distinto tamaño usa el índice o la variación interanual.")
-        ),
-
-        # ── DATOS ────────────────────────────────────────────────────
-        tabItem("datos",
-          fluidRow(
-            column(4, selectizeInput("dat_terr", "Territorios:", choices = opciones_territorio(), multiple = TRUE)),
-            column(5, selectizeInput("dat_ind", "Indicadores:", choices = opciones_indicadores(), multiple = TRUE,
-                                     selected = c("afiliacion", "paro", "contratos", "temporalidad"))),
-            column(3, br(), downloadButton("dat_xlsx", "Descargar Excel"), downloadButton("dat_csv", "CSV"))
-          ),
-          fluidRow(caja(DTOutput("t_datos"))),
-          fluidRow(caja(titulo = "Notas metodológicas", uiOutput("notas")))
+          seccion("Por territorio"),
+          ui_mapa("map_pre")
         )
       )
     )
@@ -409,12 +432,19 @@ server <- function(input, output, session) {
     updateSelectizeInput(session, "dat_terr", selected = input$territorio)
   })
 
-  if (hay_captura) {
-    observeEvent(input$btn_captura, {
-      shinyscreenshot::screenshot(id = "cuerpo_app", scale = 2,
-                                  filename = paste0("captura_", input$tabs, "_", Sys.Date()))
+  # ── Informe PDF con lo que se ve en el dashboard ─────────────────
+  output$btn_informe <- downloadHandler(
+    filename = function() paste0("informe_mercado_trabajo_", gsub("[^A-Za-z0-9]+", "_", iconv(nombre_terr(terr()), to = "ASCII//TRANSLIT")),
+                                 "_", format(per(), "%Y_%m"), ".pdf"),
+    content = function(file) {
+      withProgress(message = "Preparando el informe…", value = 0.3, {
+        generar_informe(file, list(
+          panel = panel, secciones = secciones, geo = geo, logo = logo_informe,
+          terr = terr(), comp = comp(), per = per(), per_ext = per_ext(), desde = desde(),
+          lectura = frases_lectura(terr(), comp(), per())))
+      })
     })
-  }
+
 
   output$titulo <- renderUI({
     tags$div(class = "titulo-app",
@@ -532,68 +562,15 @@ server <- function(input, output, session) {
                                              extra = extra_pct("peso_extranjeros_afil", "Peso en la afiliación: ")))
   output$kpi_paro_ext  <- renderValueBox(kpi("paro_extranjeros", "globe", "Paro registrado · Extranjeros/as",
                                              extra = extra_pct("peso_extranjeros_paro", "Peso en el paro: ")))
-  output$kpi_saldo     <- renderValueBox(kpi("saldo_altas_bajas", "right-left"))
+  output$kpi_afil_muj  <- renderValueBox(kpi("afil_mujeres", "venus", "Afiliación · Mujeres",
+                                             extra = extra_pct("peso_mujeres_afil", "Peso en la afiliación: ")))
   output$kpi_prest     <- renderValueBox(kpi("prestaciones", "hand-holding-heart",
                                              extra = extra_pct("peso_contributiva", "Contributivas: ")))
 
   # ── Lectura automática ───────────────────────────────────────────
   output$lectura <- renderUI({
-    t <- terr(); cmp <- comp(); m <- per()
-    verbo <- function(x, sube, baja) if (is.na(x)) "" else if (x >= 0) sube else baja
-    frases <- list()
-    a <- dato(t, "afiliacion", m)
-    if (!is.null(a)) {
-      frases$afil <- paste0(
-        "En ", mes_largo(m), ", la afiliación media a la Seguridad Social ", en_terr(t), " se sitúa en ",
-        fmt_num(a$valor), " personas. ",
-        if (!is.na(a$var_m_abs)) paste0("Respecto al mes anterior ", verbo(a$var_m_abs, "aumenta", "disminuye"),
-                                         " en ", fmt_num(abs(a$var_m_abs)), " personas, un ", fmt_num(abs(a$var_m_pct), 2), " %. "),
-        if (!is.na(a$var_a_abs)) paste0("En el último año ", verbo(a$var_a_abs, "crece", "cae"), " en ",
-                                         fmt_num(abs(a$var_a_abs)), " personas, un ", fmt_num(abs(a$var_a_pct), 2), " %."))
-    }
-    pa <- dato(t, "paro", m)
-    if (!is.null(pa)) {
-      pm <- dato(t, "peso_mujeres_paro", m); pe <- dato(t, "peso_extranjeros_paro", m)
-      frases$paro <- paste0(
-        "El paro registrado alcanza a ", fmt_num(pa$valor), " personas. ",
-        if (!is.na(pa$var_m_abs)) paste0("En el mes ", verbo(pa$var_m_abs, "sube", "baja"), " en ",
-                                          fmt_num(abs(pa$var_m_abs)), " personas, un ", fmt_num(abs(pa$var_m_pct), 2), " %. "),
-        if (!is.na(pa$var_a_abs)) paste0("En el último año ", verbo(pa$var_a_abs, "sube", "baja"), " en ",
-                                          fmt_num(abs(pa$var_a_abs)), " personas, un ", fmt_num(abs(pa$var_a_pct), 2), " %. "),
-        if (!is.null(pm)) paste0("Las mujeres son el ", fmt_num(pm$valor, 1), " % de la población en paro"),
-        if (!is.null(pm) && !is.null(pe)) paste0(" y las personas extranjeras, el ", fmt_num(pe$valor, 1), " %."),
-        if (!is.null(pm) && is.null(pe)) ".")
-    }
-    ae <- dato_ult(t, "afil_extranjera", m); pe_a <- if (!is.null(ae)) dato(t, "peso_extranjeros_afil", ae$periodo)
-    if (!is.null(ae) && !is.na(ae$var_a_abs)) {
-      frases$ext <- paste0(
-        "La afiliación de personas extranjeras", if (ae$periodo < m) paste0(" (último dato, ", mes_largo(ae$periodo), ")"),
-        " es de ", fmt_num(ae$valor), " personas, ", fmt_num(abs(ae$var_a_abs)), " ",
-        verbo(ae$var_a_abs, "más", "menos"), " que hace un año, un ", fmt_num(abs(ae$var_a_pct), 2), " %",
-        if (!is.null(pe_a)) paste0(". Supone el ", fmt_num(pe_a$valor, 1), " % de la afiliación total"), ".")
-    }
-    ct <- dato(t, "contratos", m); tm <- dato(t, "temporalidad", m)
-    if (!is.null(ct) && !is.null(tm)) {
-      frases$contratos <- paste0("Se registran ", fmt_num(ct$valor), " contratos, de los que el ",
-                                 fmt_num(tm$valor, 1), " % son temporales.")
-    }
-    if (cmp != t) {
-      ac <- dato(cmp, "afiliacion", m); pc <- dato(cmp, "paro", m)
-      if (!is.null(ac) && !is.null(pc) && !is.null(a) && !is.null(pa) &&
-          !anyNA(c(a$var_a_pct, ac$var_a_pct, pa$var_a_pct, pc$var_a_pct))) {
-        ev_a <- if (a$var_a_pct >= ac$var_a_pct) "mejor" else "peor"
-        ev_p <- if (pa$var_a_pct <= pc$var_a_pct) "mejor" else "peor"
-        frases$comp <- paste0(
-          "Como referencia, ", en_terr(cmp), " la afiliación varía un ", fmt_signo(ac$var_a_pct, 2, " %"),
-          " interanual y el paro un ", fmt_signo(pc$var_a_pct, 2, " %"), ". ",
-          if (ev_a == ev_p) paste0("Por tanto, ", en_terr(t), " tanto la afiliación como el paro evolucionan ", ev_a,
-                                   " que ", en_terr(cmp), ".")
-          else paste0("Por tanto, ", en_terr(t), " la afiliación evoluciona ", ev_a, " que ", en_terr(cmp),
-                      ", mientras que el paro evoluciona ", ev_p, "."))
-      }
-    }
-    if (!length(frases)) return(tags$p("Sin datos para este mes y territorio."))
-    tagList(lapply(frases, tags$p))
+    version_datos()
+    tagList(lapply(frases_lectura(terr(), comp(), per()), tags$p))
   })
 
   # ── RESUMEN: gráficos ────────────────────────────────────────────
@@ -603,71 +580,64 @@ server <- function(input, output, session) {
   output$g_res_paro <- renderPlotly({
     nivel_tc("paro", "Paro registrado", col_paro)
   })
-  output$g_res_va_afil <- renderPlotly(barras_var("afiliacion", "a", "Afiliación · variación interanual (%)"))
-  output$g_res_va_paro <- renderPlotly(barras_var("paro", "a", "Paro registrado · variación interanual (%)"))
+  txt_var <- function() if (input$res_var == "m") "variación mensual (%)" else "variación interanual (%)"
+  output$g_res_va_afil <- renderPlotly(barras_var("afiliacion", input$res_var, paste("Afiliación ·", txt_var())))
+  output$g_res_va_paro <- renderPlotly(barras_var("paro", input$res_var, paste("Paro registrado ·", txt_var())))
 
-  # ── EVOLUCIÓN ────────────────────────────────────────────────────
-  output$g_evo_nivel <- renderPlotly({
-    ind <- input$evo_ind
-    if (es_ratio(ind)) return(lineas_tc(ind, etiqueta_ind(ind)))
-    nivel_tc(ind, etiqueta_ind(ind))
-  })
-  output$g_evo_vm <- renderPlotly(barras_var(input$evo_ind, "m", "Variación mensual"))
-  output$g_evo_va <- renderPlotly(barras_var(input$evo_ind, "a", "Variación interanual"))
-
-  # ── MAPAS ────────────────────────────────────────────────────────
-  # En volúmenes no se ofrece «Valor»
-  observeEvent(input$map_ind, {
-    opciones <- if (es_ratio(input$map_ind)) c("Variación interanual", "Variación mensual", "Valor")
-                else c("Variación interanual", "Variación mensual")
-    sel <- if (isolate(input$map_med) %in% opciones) isolate(input$map_med) else opciones[1]
-    updateRadioButtons(session, "map_med", choices = opciones, selected = sel, inline = TRUE)
-  })
-
-  datos_mapa <- reactive({
-    ind <- req(input$map_ind); med <- req(input$map_med); nivel <- input$map_nivel
-    ratio <- es_ratio(ind)
-    col <- switch(med, "Valor" = "valor",
-                  "Variación interanual" = if (ratio) "var_a_abs" else "var_a_pct",
-                  "Variación mensual" = if (ratio) "var_m_abs" else "var_m_pct")
-    ids <- territorios$id[territorios$nivel == if (nivel == "ccaa") "Comunidad autónoma" else "Provincia"]
-    d <- panel |> filter(id %in% c(ids, "ES"), indicador == ind, periodo == per()) |>
-      transmute(id, v = .data[[col]])
-    list(d = d |> filter(id != "ES"), es = d$v[d$id == "ES"][1], col = col, ind = ind, nivel = nivel,
-         sufijo = if (col == "valor") " %" else if (ratio) " pp" else " %",
-         divergente = col != "valor", sentido = info_ind(ind)$sentido,
-         titulo = paste0(etiqueta_ind(ind), " · ", tolower(med), " · ", etiqueta_mes(per())))
-  })
-
-  output$g_mapa <- renderPlotly({
-    m <- datos_mapa()
-    resaltar <- if (m$nivel == "ccaa") {
-      if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
-    } else terr()
-    mapa_territorios(geo, m$nivel, m$d, sentido = m$sentido, divergente = m$divergente,
-                     dec = if (m$col == "valor") 1 else 2, sufijo = m$sufijo,
-                     resaltar = resaltar, valor_es = m$es, titulo = m$titulo)
-  })
-
-  output$ranking_ui <- renderUI(plotlyOutput("g_ranking", height = if (input$map_nivel == "prov") "980px" else "600px"))
-
-  output$g_ranking <- renderPlotly({
-    m <- datos_mapa()
-    d <- bind_rows(m$d, tibble(id = "ES", v = m$es)) |> filter(!is.na(v)) |>
-      mutate(nombre = nombre_terr(id)) |> arrange(v)
-    if (!nrow(d)) return(grafico_vacio())
-    colores <- if (m$divergente) color_variacion(d$v, m$sentido) else rep(col_afil, nrow(d))
-    colores[d$id == "ES"] <- "#9E9E9E"
-    colores[d$id == terr()] <- "#212121"
-    plot_ly(d, x = ~v, y = ~factor(nombre, levels = nombre), type = "bar", orientation = "h",
-            marker = list(color = colores),
-            text = paste0(fmt_num(d$v, 2), m$sufijo), textposition = "outside", cliponaxis = FALSE,
-            textfont = list(size = if (m$nivel == "prov") 9 else 11),
-            hovertemplate = paste0("%{y}: %{x:,.2f}", m$sufijo, "<extra></extra>")) |>
-      maquetar("Ranking") |>
-      layout(yaxis = list(title = "", tickfont = list(size = if (m$nivel == "prov") 9 else 11)),
-             xaxis = list(title = "", tickformat = ",.1f"), hovermode = "closest", margin = list(l = 150, r = 60))
-  })
+  # ── MAPAS Y RANKINGS DE CADA PESTAÑA ─────────────────────────────
+  # Ranking acotado al ámbito, como en tu app: comunidades → todas; provincias →
+  # las de la comunidad elegida (todas si se elige España)
+  srv_mapa <- function(id, per_f = per) {
+    datos_m <- reactive({
+      op <- opciones_mapa[[id]][[req(input[[paste0(id, "_ind")]])]]
+      nivel <- req(input[[paste0(id, "_niv")]]); ind <- op[1]; med <- op[2]; ratio <- es_ratio(ind)
+      col <- switch(med, v = "valor", a = if (ratio) "var_a_abs" else "var_a_pct", m = if (ratio) "var_m_abs" else "var_m_pct")
+      ccaa <- if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
+      ids <- if (nivel == "ccaa") territorios$id[territorios$nivel == "Comunidad autónoma"]
+             else territorios$id[territorios$nivel == "Provincia"]
+      d <- panel |> filter(id %in% c(ids, "ES"), indicador == ind, periodo == per_f()) |> transmute(id, v = .data[[col]])
+      en_ranking <- if (nivel == "prov" && terr() != "ES")
+        territorios$id[territorios$padre %in% ccaa & territorios$nivel == "Provincia"] else ids
+      list(d = filter(d, id != "ES"), es = d$v[d$id == "ES"][1], col = col, nivel = nivel, ccaa = ccaa, ind = ind,
+           en_ranking = en_ranking, sufijo = if (col != "valor" && ratio) " pp" else " %",
+           divergente = col != "valor", sentido = info_ind(ind)$sentido,
+           titulo = paste0(input[[paste0(id, "_ind")]], if (ratio && col != "valor") " (pp)" else " (%)",
+                           " · ", etiqueta_mes(per_f())))
+    })
+    output[[paste0("g_", id)]] <- renderPlotly({
+      m <- datos_m()
+      resaltar <- if (m$nivel == "ccaa") m$ccaa else terr()
+      mapa_territorios(geo, m$nivel, m$d, sentido = m$sentido, divergente = m$divergente,
+                       dec = if (m$col == "valor") 1 else 2, sufijo = m$sufijo,
+                       resaltar = resaltar, valor_es = m$es, titulo = m$titulo)
+    })
+    output[[paste0("r_", id, "_ui")]] <- renderUI({
+      m <- datos_m()
+      plotlyOutput(paste0("r_", id), height = if (length(m$en_ranking) > 20) "980px" else "560px")
+    })
+    output[[paste0("r_", id)]] <- renderPlotly({
+      m <- datos_m()
+      ambito <- if (m$nivel == "prov" && terr() != "ES") m$ccaa else "ES"
+      v_amb <- if (ambito == "ES") m$es else
+        (panel |> filter(id == ambito, periodo == per_f(), indicador == m$ind) |> pull(m$col))[1]
+      d <- bind_rows(filter(m$d, id %in% m$en_ranking), tibble(id = ambito, v = v_amb)) |> filter(!is.na(v)) |>
+        mutate(nombre = ifelse(id == ambito, toupper(nombre_terr(id)), nombre_terr(id))) |> arrange(v)
+      if (!nrow(d)) return(grafico_vacio())
+      colores <- if (m$divergente) color_variacion(d$v, m$sentido) else rep(col_afil, nrow(d))
+      colores[d$id == ambito] <- "#9E9E9E"
+      colores[d$id == terr()] <- "#212121"
+      peq <- nrow(d) > 20
+      plot_ly(d, x = ~v, y = ~factor(nombre, levels = nombre), type = "bar", orientation = "h",
+              marker = list(color = colores),
+              text = paste0(fmt_num(d$v, if (m$col == "valor") 1 else 2), m$sufijo), textposition = "outside",
+              cliponaxis = FALSE, textfont = list(size = if (peq) 9 else 11),
+              hovertemplate = paste0("%{y}: %{x:,.2f}", m$sufijo, "<extra></extra>")) |>
+        maquetar(if (ambito == "ES") "Ranking" else paste("Ranking ·", nombre_terr(ambito))) |>
+        layout(yaxis = list(title = "", tickfont = list(size = if (peq) 9 else 11)),
+               xaxis = list(title = "", tickformat = ",.1f", range = range(c(0, d$v)) + c(-0.22, 0.22) * diff(range(c(0, d$v)))),
+               hovermode = "closest", margin = list(l = 150, r = 60))
+    })
+  }
 
   # ── AFILIACIÓN ───────────────────────────────────────────────────
   output$g_afil_sexo <- renderPlotly({
@@ -694,7 +664,7 @@ server <- function(input, output, session) {
   # Series que aún no tienen el mes elegido (cada una se publica en una fecha)
   pendientes <- reactive({
     series <- c(afiliacion = "la afiliación", paro = "el paro registrado", afil_extranjera = "la afiliación extranjera",
-                contratos = "los contratos", altas = "las altas y bajas", prestaciones = "las prestaciones")
+                contratos = "los contratos", prestaciones = "las prestaciones")
     ult <- vapply(names(series), function(i) { r <- dato_ult("ES", i, per()); if (is.null(r)) NA_real_ else as.numeric(r$periodo) }, 0)
     ult <- as.Date(ult, origin = "1970-01-01")
     atras <- !is.na(ult) & ult < per()
@@ -752,26 +722,6 @@ server <- function(input, output, session) {
   output$g_ext_origen <- renderPlotly(paneles_ind(c("afil_ext_ue", "afil_ext_no_ue"),
                                                   c("Unión Europea", "Fuera de la UE"), c("#2E86C1", "#CA6F1E")))
 
-  # Ranking acotado al ámbito, como en tu app: España → CCAA; CCAA o provincia → provincias de su CCAA
-  ranking_ambito <- function(ind, col, titulo, sufijo, dec = 2) {
-    ccaa <- if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
-    ids <- if (terr() == "ES") territorios$id[territorios$nivel == "Comunidad autónoma"]
-           else territorios$id[territorios$padre %in% ccaa & territorios$nivel == "Provincia"]
-    ambito <- if (terr() == "ES") "ES" else ccaa
-    d <- panel |> filter(id %in% c(ids, ambito), indicador == ind, periodo == per_ext()) |>
-      transmute(id, v = .data[[col]]) |> filter(!is.na(v)) |>
-      mutate(nombre = ifelse(id == ambito, toupper(nombre_terr(id)), nombre_terr(id))) |> arrange(v)
-    if (!nrow(d)) return(grafico_vacio())
-    colores <- ifelse(d$id == terr(), col_paro, ifelse(d$id == ambito, "#424242", "#BDBDBD"))
-    plot_ly(d, x = ~v, y = ~factor(nombre, levels = nombre), type = "bar", orientation = "h",
-            marker = list(color = colores), text = paste0(fmt_num(d$v, dec), sufijo), textposition = "outside",
-            cliponaxis = FALSE, hovertemplate = paste0("%{y}: %{x:,.", dec, "f}", sufijo, "<extra></extra>")) |>
-      maquetar(paste0(titulo, " · ", etiqueta_mes(per_ext()))) |>
-      layout(yaxis = list(title = ""), xaxis = list(title = "", tickformat = ",.1f"),
-             hovermode = "closest", margin = list(l = 150, r = 60))
-  }
-  output$g_ext_rank_var  <- renderPlotly(ranking_ambito("afil_extranjera", "var_a_pct", "Variación interanual (%)", " %"))
-  output$g_ext_rank_peso <- renderPlotly(ranking_ambito("peso_extranjeros_afil", "valor", "Peso sobre la afiliación total (%)", " %", 1))
 
   # Secciones de actividad
   output$g_ext_secciones <- renderPlotly({
@@ -924,28 +874,6 @@ server <- function(input, output, session) {
   })
   output$g_peso_indef <- renderPlotly(lineas_tc("peso_indefinidos", "Contratos indefinidos sobre el total (%)"))
 
-  # ── ALTAS Y BAJAS ────────────────────────────────────────────────
-  flujos <- reactive({
-    regs <- req(input$flu_reg)
-    d <- serie_v(terr(), c(paste0("altas_", regs), paste0("bajas_", regs)))
-    if (!nrow(d)) return(tibble::tibble(periodo = as.Date(character()), altas = numeric(), bajas = numeric(), saldo = numeric()))
-    d |> mutate(tipo = sub("_.*", "", indicador)) |>
-      group_by(periodo, tipo) |> summarise(valor = sum(valor), .groups = "drop") |>
-      pivot_wider(names_from = tipo, values_from = valor) |> mutate(saldo = altas - bajas)
-  })
-  output$g_altas_bajas <- renderPlotly({
-    d <- flujos(); if (!nrow(d)) return(grafico_vacio("Sin datos de altas y bajas"))
-    plot_ly() |> linea(transmute(d, periodo, y = altas), "Altas", col_bueno) |>
-      linea(transmute(d, periodo, y = bajas), "Bajas", col_malo) |>
-      maquetar("Altas y bajas en afiliación", fechas = d$periodo)
-  })
-  output$g_saldo <- renderPlotly({
-    d <- flujos(); if (!nrow(d)) return(grafico_vacio("Sin datos de altas y bajas"))
-    plot_ly(d, x = ~periodo, y = ~saldo, type = "bar", marker = list(color = color_variacion(d$saldo, 1)),
-            hovertemplate = "Saldo: %{y:,.0f}<extra></extra>") |>
-      maquetar("Saldo altas − bajas", fechas = d$periodo)
-  })
-
   # ── PRESTACIONES ─────────────────────────────────────────────────
   tipos_prest <- c(prest_contributiva = "Contributiva", prest_subsidio = "Subsidio",
                    prest_rai = "RAI", prest_agraria = "Subsidio agrario")
@@ -981,94 +909,9 @@ server <- function(input, output, session) {
   output$g_prest_cobertura <- renderPlotly(nivel_tc("prestaciones", "Total de personas beneficiarias", "#1F5A96"))
   output$g_prest_paneles <- renderPlotly(paneles_ind(names(tipos_prest), unname(tipos_prest), col_prest, ncol = 2))
 
-  # ── COMPARATIVA ──────────────────────────────────────────────────
-  datos_cmp <- reactive({
-    ids <- req(input$cmp_terr); ind <- input$cmp_ind; met <- input$cmp_met
-    serie_v(ids, ind) |>
-      group_by(id) |> arrange(periodo, .by_group = TRUE) |>
-      mutate(y = switch(met,
-                        "Índice (primer mes = 100)" = 100 * valor / first(valor),
-                        "Variación interanual" = if (es_ratio(ind)) var_a_abs else var_a_pct,
-                        valor)) |>
-      ungroup() |> filter(!is.na(y))
-  })
-  output$g_comparativa <- renderPlotly({
-    d <- datos_cmp(); if (!nrow(d)) return(grafico_vacio())
-    ind <- input$cmp_ind
-    dec <- if (input$cmp_met == "Valor") info_ind(ind)$dec else 2
-    p <- plot_ly(); ids <- input$cmp_terr
-    for (k in seq_along(ids)) {
-      p <- p |> linea(d |> filter(id == ids[k]) |> select(periodo, y), nombre_terr(ids[k]), paleta[k], dec = dec)
-    }
-    maquetar(p, paste0(etiqueta_ind(ind), " · ", input$cmp_met), fechas = d$periodo,
-             formato_y = if (dec == 0) ",.0f" else ",.1f")
-  })
-  output$t_comparativa <- renderDT({
-    ind <- input$cmp_ind; dec <- info_ind(ind)$dec; ratio <- es_ratio(ind)
-    d <- panel |> filter(id %in% req(input$cmp_terr), indicador == ind, periodo == per())
-    if (!nrow(d)) return(datatable(data.frame(Mensaje = "Sin datos")))
-    tabla <- d |>
-      transmute(Territorio = nombre_terr(id), Valor = fmt_num(valor, dec),
-                `Var. mensual` = fmt_signo(var_m_abs, if (ratio) 2 else 0, if (ratio) " pp" else ""),
-                `Var. mensual (%)` = fmt_signo(var_m_pct, 2, " %"),
-                `Var. interanual` = fmt_signo(var_a_abs, if (ratio) 2 else 0, if (ratio) " pp" else ""),
-                `Var. interanual (%)` = fmt_signo(var_a_pct, 2, " %"))
-    datatable(tabla, rownames = FALSE, options = list(dom = "t", ordering = FALSE),
-              caption = paste(etiqueta_ind(ind), "·", mes_largo(per())))
-  })
 
-  # ── DATOS ────────────────────────────────────────────────────────
-  datos_tabla <- reactive({
-    ids <- req(input$dat_terr); inds <- req(input$dat_ind)
-    panel |>
-      filter(id %in% ids, indicador %in% inds, periodo >= desde(), periodo <= per()) |>
-      filtro_mes() |>
-      transmute(Territorio = nombre_terr(id), Periodo = format(periodo, "%Y-%m"),
-                Indicador = etiqueta_ind(indicador), Valor = valor,
-                `Var. mensual` = var_m_abs, `Var. mensual (%)` = var_m_pct,
-                `Var. interanual` = var_a_abs, `Var. interanual (%)` = var_a_pct) |>
-      arrange(Territorio, Indicador, desc(Periodo))
-  })
-  output$t_datos <- renderDT({
-    datatable(datos_tabla(), rownames = FALSE, filter = "top",
-              options = list(pageLength = 25, scrollX = TRUE,
-                             language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"))) |>
-      formatRound(c("Valor", "Var. mensual", "Var. interanual", "Var. mensual (%)", "Var. interanual (%)"),
-                  digits = 2, mark = ".", dec.mark = ",")
-  })
-  output$dat_xlsx <- downloadHandler(
-    filename = function() paste0("empleo_paro_", format(per(), "%Y%m"), ".xlsx"),
-    content = function(file) writexl::write_xlsx(datos_tabla(), file))
-  output$dat_csv <- downloadHandler(
-    filename = function() paste0("empleo_paro_", format(per(), "%Y%m"), ".csv"),
-    content = function(file) utils::write.csv2(datos_tabla(), file, row.names = FALSE, fileEncoding = "UTF-8"))
-
-  output$notas <- renderUI({
-    version_datos()
-    disp <- datos$disponibilidad |>
-      filter(indicador %in% c("afiliacion", "afil_mujeres", "afil_extranjera", "afil_sector_servicios", "paro",
-                              "paro_extranjeros", "paro_ext_comunitario", "contratos", "altas", "prestaciones")) |>
-      mutate(txt = paste0(etiqueta_ind(indicador), ": de ", mes_largo(desde), " a ", mes_largo(hasta)))
-    tagList(
-      tags$ul(
-        tags$li(tags$b("Afiliación por sector: "),
-                "Régimen General (con los sistemas especiales agrario y de hogar) y Autónomos. Quedan fuera Mar y Carbón. ",
-                "Las secciones de actividad se agrupan en cuatro grandes sectores."),
-        tags$li(tags$b("Cambio de CNAE: "),
-                "hasta diciembre de 2025 la actividad se clasifica con la CNAE-2009 y desde enero de 2026 con la CNAE-2025. ",
-                "Nunca se comparan periodos con clasificaciones distintas: en sectores y secciones no hay variación interanual en 2026 ",
-                "y, en su lugar, se mide la variación desde enero de 2026. El SEPE adaptó sus tablas a la CNAE-2025 desde marzo de 2026."),
-        tags$li(tags$b("Paro de personas extranjeras: "),
-                "por provincia (total) y por comunidad autónoma (país comunitario o extracomunitario)."),
-        tags$li(tags$b("Agregación: "),
-                "todo se calcula por provincia (código INE) y se suma a comunidad y España. Si falta alguna provincia ",
-                "en un mes, el total de ese territorio queda vacío para no publicar cifras incompletas."),
-        tags$li(tags$b("Variaciones: "), "en tasas y porcentajes, en puntos (pp).")
-      ),
-      tags$p(tags$b("Disponibilidad de las series (España):")),
-      tags$ul(lapply(disp$txt, tags$li))
-    )
-  })
+  srv_mapa("map_afil"); srv_mapa("map_ext", per_f = per_ext); srv_mapa("map_paro")
+  srv_mapa("map_con");  srv_mapa("map_pre")
 }
 
 shinyApp(ui, server)
