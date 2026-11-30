@@ -17,6 +17,10 @@ catalogo_indicadores <- tibble::tribble(
   "peso_autonomos_afil",       "Peso de autónomos/as en la afiliación (%)",      "Afiliación",   "ratio",  0, 2, "prov",
   "afil_extranjera",           "Afiliación extranjera",                          "Afiliación",   "nivel",  1, 0, "prov",
   "peso_extranjeros_afil",     "Peso de la afiliación extranjera (%)",           "Afiliación",   "ratio",  0, 2, "prov",
+  "afil_ext_ue",               "Afiliación extranjera · Unión Europea",          "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_ext_no_ue",            "Afiliación extranjera · Fuera de la UE",         "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_ext_mujeres",          "Afiliación extranjera · Mujeres",                "Afiliación",   "nivel",  1, 0, "prov",
+  "peso_mujeres_afil_ext",     "Peso de las mujeres en la afiliación extranjera (%)", "Afiliación", "ratio", 0, 2, "prov",
   "afil_sector_agricultura",   "Afiliación · Agricultura",                       "Afiliación",   "nivel",  1, 0, "prov",
   "afil_sector_industria",     "Afiliación · Industria",                         "Afiliación",   "nivel",  1, 0, "prov",
   "afil_sector_construccion",  "Afiliación · Construcción",                      "Afiliación",   "nivel",  1, 0, "prov",
@@ -96,6 +100,7 @@ calcular_derivados <- function(panel_terr) {
       peso_extranjeros_afil = 100 * div(col("afil_extranjera"), col("afiliacion")),
       peso_mujeres_afil   = 100 * div(col("afil_mujeres"), col("afil_mujeres") + col("afil_hombres")),
       peso_autonomos_afil = 100 * div(col("afil_autonomos"), col("afiliacion")),
+      peso_mujeres_afil_ext = 100 * div(col("afil_ext_mujeres"), col("afil_extranjera")),
       paro_espanoles        = paro - col("paro_extranjeros"),
       peso_extranjeros_paro = 100 * div(col("paro_extranjeros"), paro),
       peso_indefinidos      = 100 * div(col("contratos_indefinidos"), col("contratos_indefinidos") + col("contratos_temporales")),
@@ -133,7 +138,17 @@ calcular_variaciones <- function(panel) {
 
 construir_panel <- function(lista_fuentes) {
   todo <- dplyr::bind_rows(lista_fuentes)
-  if (!"id" %in% names(todo)) todo$id <- NA_character_
+  for (v in c("id", "seccion", "regimen")) if (!v %in% names(todo)) todo[[v]] <- NA_character_
+
+  # Detalle por sección de actividad (tabla aparte): agregado a territorios
+  secciones <- todo |>
+    dplyr::filter(indicador %in% c("sec_total", "sec_ext"), !is.na(cod_prov)) |>
+    dplyr::inner_join(pertenencia, by = "cod_prov", relationship = "many-to-many") |>
+    dplyr::group_by(id = id.y, periodo, seccion, regimen, indicador) |>
+    dplyr::summarise(valor = sum(valor, na.rm = TRUE), .groups = "drop") |>
+    tidyr::pivot_wider(names_from = indicador, values_from = valor) |>
+    dplyr::rename(dplyr::any_of(c(total = "sec_total", extranjera = "sec_ext")))
+  todo <- dplyr::filter(todo, !indicador %in% c("sec_total", "sec_ext"))
 
   panel_prov <- todo |>
     dplyr::filter(!is.na(periodo), !is.na(cod_prov)) |>
@@ -171,5 +186,5 @@ construir_panel <- function(lista_fuentes) {
     dplyr::group_by(indicador) |>
     dplyr::summarise(desde = min(periodo), hasta = max(periodo), .groups = "drop")
 
-  list(panel = panel, disponibilidad = disponibilidad)
+  list(panel = panel, disponibilidad = disponibilidad, secciones = secciones)
 }

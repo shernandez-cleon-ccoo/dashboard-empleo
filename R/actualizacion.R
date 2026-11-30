@@ -11,10 +11,13 @@ mes_esperado <- function(hoy = Sys.Date()) {
   seq(lubridate::floor_date(hoy, "month"), by = "-1 month", length.out = 2)[2]
 }
 
-ultimos_meses_panel <- function(ruta_panel) {
-  if (!file.exists(ruta_panel)) return(as.Date(c(NA, NA)))
+#' Último mes de afiliación y paro y, a partir del día 10 (la afiliación
+#' extranjera se publica a mitad de mes), también de la afiliación extranjera.
+ultimos_meses_panel <- function(ruta_panel, hoy = Sys.Date()) {
+  series <- c("afiliacion", "paro", if (as.integer(format(hoy, "%d")) >= 10) "afil_extranjera")
+  if (!file.exists(ruta_panel)) return(rep(as.Date(NA), length(series)))
   disp <- readRDS(ruta_panel)$disponibilidad
-  disp$hasta[match(c("afiliacion", "paro"), disp$indicador)]
+  disp$hasta[match(series, disp$indicador)]
 }
 
 #' TRUE si no hay panel, o si le falta el último mes que ya debería estar
@@ -41,7 +44,9 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds") {
   on.exit(writeLines(format(Sys.time()), file.path(dirname(ruta_panel), "ultimo_intento.txt")), add = TRUE)
 
   source("config_fuentes.R", encoding = "UTF-8")
-  for (f in c("R/territorios.R", "R/carga_ss.R", "R/carga_sepe.R", "R/panel.R")) source(f, encoding = "UTF-8")
+  for (f in c("R/territorios.R", "R/secciones.R", "R/carga_ss.R", "R/carga_sepe.R", "R/carga_historico.R", "R/panel.R")) {
+    source(f, encoding = "UTF-8")
+  }
 
   if (file.exists(ruta_panel) && !sepe_publicado(mes_esperado())) {
     message("Los datos de ", format(mes_esperado(), "%m/%Y"), " aún no están publicados. Nada que hacer.")
@@ -52,16 +57,23 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds") {
   ss_afil <- cargar_ss_afiliacion(forzar = anio_actual)
   ss_ab   <- cargar_ss_altas_bajas(forzar = anio_actual)
   sepe    <- cargar_sepe()
+  hist    <- cargar_historico()
 
-  resultado <- construir_panel(list(ss_afil, ss_ab, sepe))
+  # El orden importa: si un mes está en los ficheros descargados y en el
+  # histórico, se queda el descargado
+  resultado <- construir_panel(list(ss_afil, ss_ab, sepe, hist))
   tmp <- paste0(ruta_panel, ".tmp")
   saveRDS(c(resultado, list(actualizado = Sys.time())), tmp)
   file.rename(tmp, ruta_panel)   # la app nunca lee un fichero a medio escribir
-  # Mes completo más reciente (afiliación y paro). Lo usa GitHub Actions
-  # para saber, sin abrir R, si hace falta actualizar.
-  ultimo <- min(resultado$disponibilidad$hasta[resultado$disponibilidad$indicador %in% c("afiliacion", "paro")])
-  writeLines(format(ultimo, "%Y-%m"), file.path(dirname(ruta_panel), "ultimo_mes.txt"))
-  message("✔ Panel guardado en ", ruta_panel, " · último mes completo: ", format(ultimo, "%Y-%m"))
+  # Último mes de cada serie principal. Lo usa GitHub Actions para saber,
+  # sin abrir R, si hace falta actualizar (cada serie sale en una fecha).
+  d <- resultado$disponibilidad
+  hasta <- function(i) format(d$hasta[d$indicador == i][1], "%Y-%m")
+  writeLines(c(paste0("afiliacion=", hasta("afiliacion")), paste0("paro=", hasta("paro")),
+               paste0("afil_extranjera=", hasta("afil_extranjera"))),
+             file.path(dirname(ruta_panel), "ultimos_meses.txt"))
+  message("✔ Panel guardado en ", ruta_panel, " · afiliación ", hasta("afiliacion"), " · paro ", hasta("paro"),
+          " · afiliación extranjera ", hasta("afil_extranjera"))
   invisible(resultado)
 }
 

@@ -11,11 +11,13 @@ dashboard_empleo/
 │   ├── territorios.R     ← tabla INE de provincias, alias de nombres y utilidades
 │   ├── carga_ss.R        ← lectura de afiliación, extranjeros, y altas y bajas
 │   ├── carga_sepe.R      ← lectura de los Av_sispe_AAMM.xls
+│   ├── carga_historico.R ← histórico de afiliación total y extranjera desde 2012
+│   ├── secciones.R       ← secciones CNAE-2009 / CNAE-2025 armonizadas
 │   ├── panel.R           ← agregación, indicadores derivados y variaciones
 │   ├── actualizacion.R   ← actualización automática (en segundo plano)
 ├── scripts/generar_mapas.R ← regenera data/geo.rds con mapSpain (solo si cambian los contornos)
 │   └── utils_app.R       ← formato en castellano y gráficos
-├── data/                 ← panel.rds (datos) y geo.rds (contornos de los mapas)
+├── data/                 ← panel.rds (datos), geo.rds (mapas) e historico_afiliacion.csv
 ├── data_raw/             ← caché: un .rds pequeño por fichero ya procesado
 └── www/                  ← pon aquí logo_ccoo.jpg si quieres el logo
 ```
@@ -55,7 +57,10 @@ Lo único manual: el enlace de altas y bajas del año en curso cambia de nombre 
 
 El flujo `.github/workflows/actualizar-datos.yml` mantiene los datos al día sin tu ordenador:
 
-- Los días 2 a 7 de cada mes se ejecuta siete veces (entre las 8:23 y las 17:23 en invierno). El resto de días, una vez como red de seguridad. Los programados de GitHub a veces se retrasan o se saltan alguna ejecución; por eso hay varias, y nunca en punto.
+- Cada serie se publica en una fecha distinta y lleva su propio «último mes» (`data/ultimos_meses.txt`):
+  - paro y afiliación, los primeros días laborables: los días 2 a 7 se comprueba siete veces;
+  - afiliación extranjera, hacia mitad de mes: los días 10 a 20, dos veces al día;
+  - el resto de días, una vez como red de seguridad. Los programados de GitHub a veces se retrasan o se saltan alguna ejecución; por eso hay varias, y nunca en punto.
 - Cada ejecución mira primero, en segundos y sin instalar R (`scripts/hay_datos_nuevos.sh`), si falta el último mes y si el SEPE ya lo ha publicado. Si no, termina.
 - Si hay datos nuevos: ejecuta `actualizar_datos.R`, regenera `manifest.json` y guarda en el repositorio `data/panel.rds`, `data/ultimo_mes.txt` y la caché `data_raw/`.
 - Se puede lanzar a mano: pestaña **Actions → Actualizar datos → Run workflow** (con la opción «forzar» si quieres rehacerlo aunque parezca al día).
@@ -69,6 +74,10 @@ GitHub desactiva los programados de un repositorio público tras 60 días sin ac
 1. Espera a que termine la primera ejecución del flujo (crea `data/panel.rds` y `manifest.json`).
 2. En connect.posit.cloud: *Publish* → *Shiny* → repositorio `dashboard-empleo`, rama `main`, fichero principal `app.R`.
 3. Activa la opción de volver a publicar automáticamente al hacer push (*Automatically publish on push*). Así cada actualización de datos llega sola a la app.
+
+## Histórico
+
+`data/historico_afiliacion.csv` (Periodo;Provincia;Extranjera;Total) aporta la afiliación total y extranjera desde 2012. Solo se usa para los meses que no traen los ficheros anuales descargados (antes de 2022); donde coinciden, mandan los descargados (se comprobó que son idénticos en 2022-2025). Para ampliar el histórico basta con sustituir el CSV.
 
 ## Indicadores
 

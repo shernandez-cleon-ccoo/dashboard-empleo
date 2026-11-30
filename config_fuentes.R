@@ -35,12 +35,17 @@ urls_ss_altas_bajas <- list(
 
 # ── Seguridad Social: nombres de pestañas por año ────────────────────
 hojas_ss <- list(
-  "2022" = list(regimen = "DATOS PEST1", actividad = "DATOS PEST567", ext_sexo = "DATOS PEST9"),
-  "2023" = list(regimen = "DATOS PEST1", actividad = "DATOS PEST567", ext_sexo = "DATOS PEST9"),
-  "2024" = list(regimen = "DATOS PEST1", actividad = "DATOS PEST567", ext_sexo = "DATOS PEST9"),
-  "2025" = list(regimen = "Tabla_3_6",   actividad = "Tabla_4_ABC",   ext_sexo = "Tabla 1"),
-  "2026" = list(regimen = "Tabla_3_6",   actividad = "Tabla_4_ABC",   ext_sexo = "Tabla 1")
+  "2022" = list(regimen = "DATOS PEST1", actividad = "DATOS PEST567", ext_sexo = "DATOS PEST9", ext_act = "DATOS PEST12"),
+  "2023" = list(regimen = "DATOS PEST1", actividad = "DATOS PEST567", ext_sexo = "DATOS PEST9", ext_act = "DATOS PEST12"),
+  "2024" = list(regimen = "DATOS PEST1", actividad = "DATOS PEST567", ext_sexo = "DATOS PEST9", ext_act = "DATOS PEST12"),
+  "2025" = list(regimen = "Tabla_3_6",   actividad = "Tabla_4_ABC",   ext_sexo = "Tabla 1",     ext_act = "Tabla 2"),
+  "2026" = list(regimen = "Tabla_3_6",   actividad = "Tabla_4_ABC",   ext_sexo = "Tabla 1",     ext_act = "Tabla 2")
 )
+
+# ── Histórico de afiliación total y extranjera (2012 en adelante) ────
+# CSV con Periodo;Provincia;Extranjera;Total. Se usa para los meses que no
+# cubren los ficheros anuales descargados (antes de 2022).
+ruta_historico <- "data/historico_afiliacion.csv"
 
 # ── SEPE: ficheros de avance mensuales ───────────────────────────────
 # Mes desde el que se descarga el paro registrado (para casar con la
@@ -67,4 +72,4 @@ hojas_sepe <- list(
 
 # Si cambia lo que se extrae de cada fichero, sube la versión: obliga a
 # reprocesar toda la caché de data_raw/ en la siguiente actualización.
-version_cache <- "v2"
+version_cache <- "v3"

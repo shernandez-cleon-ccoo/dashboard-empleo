@@ -6,6 +6,8 @@
 #  punto) o saltarse alguna ejecución, así que:
 #   · los días 2 a 7 de cada mes (cuando se publican paro y afiliación) se
 #     prueba varias veces, a minutos "raros";
+#   · los días 10 a 20 (afiliación extranjera, que sale a mitad de mes),
+#     dos veces al día;
 #   · el resto de días, una vez como red de seguridad;
 #   · cada ejecución comprueba primero, en segundos y sin instalar R, si
 #     hace falta hacer algo.
@@ -16,6 +18,7 @@ name: Actualizar datos
 on:
   schedule:
     - cron: "23 7,8,9,10,11,13,16 2-7 * *"
+    - cron: "37 9,14 10-20 * *"
     - cron: "47 6 * * *"
   workflow_dispatch:
     inputs:
@@ -88,10 +91,11 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/panel.rds data/ultimo_mes.txt data_raw manifest.json
+          git add -A data/panel.rds data/ultimos_meses.txt data_raw manifest.json
+          git rm -q --cached --ignore-unmatch data/ultimo_mes.txt
           if git diff --cached --quiet; then
             echo "Sin cambios en los datos."
           else
-            git commit -m "Datos actualizados hasta $(cat data/ultimo_mes.txt)"
+            git commit -m "Datos actualizados ($(paste -sd' ' data/ultimos_meses.txt))"
             git push
           fi

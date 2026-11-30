@@ -63,10 +63,38 @@ leer_hoja_ss <- function(path, hoja) {
     dplyr::filter(!is.na(periodo), !is.na(cod_prov))
 }
 
+# Afiliación a los sistemas especiales agrario y de hogar por provincia: no
+# aparecen en las hojas por sección, así que se suman a A y a U (hogares).
+sistemas_especiales <- function(df, col_reg) {
+  df |>
+    dplyr::mutate(des = toupper(.data[[col_reg]]),
+                  seccion = dplyr::case_when(grepl("AGRARIO", des) ~ "A", grepl("HOGAR", des) ~ "U")) |>
+    dplyr::filter(!is.na(seccion)) |>
+    dplyr::group_by(periodo, cod_prov, seccion) |>
+    dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
+    dplyr::mutate(regimen = "general")
+}
+
+# Filas por sección: se marcan con indicador "sec_total" o "sec_ext" y
+# columnas seccion / regimen; construir_panel() las separa del resto.
+filas_seccion <- function(act, col_reg, extra = NULL, indicador) {
+  col_sec <- grep("seccion", names(act), value = TRUE)[1]
+  if (is.na(col_sec) || is.na(col_reg)) return(NULL)
+  act |>
+    dplyr::mutate(seccion = armonizar_seccion(.data[[col_sec]], periodo),
+                  regimen = regimen_seccion(.data[[col_reg]])) |>
+    dplyr::filter(!is.na(seccion), !is.na(regimen)) |>
+    dplyr::select(periodo, cod_prov, seccion, regimen, valor = saldos) |>
+    dplyr::bind_rows(extra) |>
+    dplyr::group_by(periodo, cod_prov, seccion, regimen) |>
+    dplyr::summarise(valor = sum(valor, na.rm = TRUE), .groups = "drop") |>
+    dplyr::mutate(indicador = indicador)
+}
+
 procesar_afiliacion <- function(path, hojas) {
   out <- list()
+  se <- NULL
   reg <- leer_hoja_ss(path, hojas$regimen)
-  sist_especiales <- NULL
   if (!is.null(reg)) {
     out$afil <- reg |>
       dplyr::group_by(periodo, cod_prov) |>
@@ -74,67 +102,90 @@ procesar_afiliacion <- function(path, hojas) {
       dplyr::mutate(indicador = "afiliacion")
 
     # Régimen: General (con S.E. Agrario y Hogar), Autónomos (SETA y no SETA), Mar y Carbón
-    col_reg <- grep("^des_reg", names(reg), value = TRUE)[1]
+    col_reg <- grep("^des_?reg", names(reg), value = TRUE)[1]
     if (!is.na(col_reg)) {
-      r <- reg |>
+      out$reg <- reg |>
         dplyr::mutate(des = toupper(.data[[col_reg]]),
-                      grupo = dplyr::case_when(grepl("AUTONOMOS", des) ~ "afil_autonomos",
-                                               grepl("MAR|CARBON", des)  ~ "afil_mar_carbon",
-                                               TRUE                      ~ "afil_general"))
-      out$reg <- r |>
-        dplyr::group_by(periodo, cod_prov, indicador = grupo) |>
+                      indicador = dplyr::case_when(grepl("AUTONOMOS", des) ~ "afil_autonomos",
+                                                   grepl("MAR|CARBON", des)  ~ "afil_mar_carbon",
+                                                   TRUE                      ~ "afil_general")) |>
+        dplyr::group_by(periodo, cod_prov, indicador) |>
         dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
-      # Los sistemas especiales no están en la hoja de actividad: se suman luego
-      sist_especiales <- r |>
-        dplyr::mutate(sector = dplyr::case_when(grepl("AGRARIO", des) ~ "agricultura",
-                                                grepl("HOGAR", des)   ~ "servicios")) |>
-        dplyr::filter(!is.na(sector)) |>
-        dplyr::group_by(periodo, cod_prov, sector) |>
-        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
+      se <- sistemas_especiales(reg, col_reg)
     }
-    # Sexo
     col_sexo <- grep("sexo", names(reg), value = TRUE)[1]
     if (!is.na(col_sexo)) {
       out$sexo <- reg |>
         dplyr::mutate(s = toupper(substr(trimws(.data[[col_sexo]]), 1, 1)),
-                      indicador = dplyr::case_when(s == "M" ~ "afil_mujeres",
-                                                   s %in% c("V", "H") ~ "afil_hombres")) |>
+                      indicador = dplyr::case_when(s == "M" ~ "afil_mujeres", s %in% c("V", "H") ~ "afil_hombres")) |>
         dplyr::filter(!is.na(indicador)) |>
         dplyr::group_by(periodo, cod_prov, indicador) |>
         dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
     }
   }
 
-  # Sector: la hoja de actividad trae Régimen General (sin sistemas
-  # especiales) y Autónomos; se le suman S.E. Agrario (agricultura) y
-  # S.E. Hogar (servicios). Solo quedan fuera Mar y Carbón.
+  # Hoja por sección: Régimen General (sin sistemas especiales) y Autónomos
   act <- leer_hoja_ss(path, hojas$actividad)
   if (!is.null(act)) {
     col_sec <- grep("seccion", names(act), value = TRUE)[1]
+    col_reg_act <- grep("^des_?reg", names(act), value = TRUE)[1]
     if (is.na(col_sec)) {
       warning("No encuentro la columna de sección CNAE en ", hojas$actividad)
     } else {
+      # Gran sector (con S.E. Agrario en agricultura y S.E. Hogar en servicios)
       out$act <- act |>
         dplyr::mutate(sector = sector_desde_seccion(.data[[col_sec]])) |>
         dplyr::filter(!is.na(sector)) |>
         dplyr::select(periodo, cod_prov, sector, valor = saldos) |>
-        dplyr::bind_rows(sist_especiales) |>
+        dplyr::bind_rows(if (!is.null(se)) dplyr::transmute(se, periodo, cod_prov, valor,
+                                                             sector = ifelse(seccion == "A", "agricultura", "servicios"))) |>
         dplyr::group_by(periodo, cod_prov, sector) |>
         dplyr::summarise(valor = sum(valor, na.rm = TRUE), .groups = "drop") |>
         dplyr::mutate(indicador = paste0("afil_sector_", sector)) |>
         dplyr::select(-sector)
+      # Detalle por sección armonizada (denominador del peso extranjero)
+      out$sec <- filas_seccion(act, col_reg_act, se, "sec_total")
     }
   }
   dplyr::bind_rows(out)
 }
 
 procesar_extranjeros <- function(path, hojas) {
+  out <- list()
+  se <- NULL
   ext <- leer_hoja_ss(path, hojas$ext_sexo)
-  if (is.null(ext)) return(NULL)
-  ext |>
-    dplyr::group_by(periodo, cod_prov) |>
-    dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
-    dplyr::mutate(indicador = "afil_extranjera")
+  if (!is.null(ext)) {
+    out$total <- ext |>
+      dplyr::group_by(periodo, cod_prov) |>
+      dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
+      dplyr::mutate(indicador = "afil_extranjera")
+    col_cont <- grep("continente", names(ext), value = TRUE)[1]
+    if (!is.na(col_cont)) {
+      out$ue <- ext |>
+        dplyr::mutate(c = toupper(.data[[col_cont]]),
+                      indicador = dplyr::case_when(grepl("^NO UNION", c) ~ "afil_ext_no_ue",
+                                                   grepl("UNION EUROPEA", c) ~ "afil_ext_ue")) |>
+        dplyr::filter(!is.na(indicador)) |>
+        dplyr::group_by(periodo, cod_prov, indicador) |>
+        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
+    }
+    col_sexo <- grep("sexo", names(ext), value = TRUE)[1]
+    if (!is.na(col_sexo)) {
+      out$sexo <- ext |>
+        dplyr::filter(toupper(substr(trimws(.data[[col_sexo]]), 1, 1)) == "M") |>
+        dplyr::group_by(periodo, cod_prov) |>
+        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
+        dplyr::mutate(indicador = "afil_ext_mujeres")
+    }
+    col_reg <- grep("^des_?reg", names(ext), value = TRUE)[1]
+    if (!is.na(col_reg)) se <- sistemas_especiales(ext, col_reg)
+  }
+  # Afiliación extranjera por sección (+ sistemas especiales)
+  if (!is.null(hojas$ext_act)) {
+    act <- leer_hoja_ss(path, hojas$ext_act)
+    if (!is.null(act)) out$sec <- filas_seccion(act, grep("^des_?reg", names(act), value = TRUE)[1], se, "sec_ext")
+  }
+  dplyr::bind_rows(out)
 }
 
 #' Afiliación media total, por gran sector (Régimen General) y extranjera
@@ -154,8 +205,10 @@ cargar_ss_afiliacion <- function(dir_cache = "data_raw", forzar = character()) {
       forzar = anio %in% forzar, procesar = function(p) procesar_extranjeros(p, hojas_ss[[anio]]))
   }
   # Si un mes aparece en dos ficheros anuales, manda el más reciente
-  dplyr::bind_rows(rev(salida)) |>
-    quitar_duplicados(periodo, cod_prov, indicador)
+  todo <- dplyr::bind_rows(rev(salida))
+  if (!"seccion" %in% names(todo)) todo$seccion <- NA_character_
+  if (!"regimen" %in% names(todo)) todo$regimen <- NA_character_
+  quitar_duplicados(todo, periodo, cod_prov, indicador, seccion, regimen)
 }
 
 #' Altas y bajas por régimen. Cada pestaña mensual tiene dos bloques:
