@@ -744,6 +744,11 @@ server <- function(input, output, session) {
     titulo <- switch(col, extranjera = "Personas extranjeras afiliadas por sección",
                      peso = "Peso de las personas extranjeras en cada sección (%)",
                      var_a = "Variación interanual de la afiliación extranjera por sección (%)")
+    # Comparar 2026 con 2025 mezcla CNAE-2009 y CNAE-2025: algunas actividades cambiaron de sección
+    aviso_cnae <- if (col == "var_a" && format(per_ext(), "%Y") == "2026") list(list(
+      text = "⚠ Compara CNAE-2025 con CNAE-2009: algunas actividades cambiaron de sección. Tómese con cautela.",
+      x = 0, xref = "paper", xanchor = "left", y = -0.08, yref = "paper", showarrow = FALSE,
+      font = list(size = 12, color = "#B9770E"))) else list()
     plot_ly(d, x = d[[col]], y = ~factor(etiqueta_seccion, levels = etiqueta_seccion), type = "bar", orientation = "h",
             marker = list(color = colores), text = paste0(fmt_num(d[[col]], dec), suf), textposition = "outside",
             cliponaxis = FALSE,
@@ -751,7 +756,7 @@ server <- function(input, output, session) {
             hovertemplate = paste0("%{y}: %{x:,.", dec, "f}", suf, "<br>%{customdata}<extra></extra>")) |>
       maquetar(paste(titulo, "·", sub)) |>
       layout(yaxis = list(title = ""), xaxis = list(title = "", tickformat = if (dec == 0) ",.0f" else ",.1f"),
-             hovermode = "closest", margin = list(l = 260, r = 70))
+             hovermode = "closest", margin = list(l = 260, r = 70, b = 60), annotations = aviso_cnae)
   })
 
   # ── PERFIL DEL PARO ──────────────────────────────────────────────
