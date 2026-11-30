@@ -1,19 +1,17 @@
-suppressPackageStartupMessages({library(dplyr); library(readxl)})
+suppressPackageStartupMessages({library(dplyr); library(readxl); library(purrr); library(tidyr)})
 source("config_fuentes.R"); for (f in c("R/territorios.R","R/carga_sepe.R")) source(f)
 options(width = 250)
 dir <- tempfile(); dir.create(dir)
-ver <- function(m, claves, filas = 1:12, extra = NULL) {
-  m <- as.Date(m); url <- url_sepe(m); xls <- file.path(dir, basename(url)); descargar(url, xls, verificar_ssl = FALSE)
-  tit <- titulos_hojas(xls)
-  for (k in claves) {
-    cfg <- hojas_sepe[[k]]; h <- names(tit)[grepl(cfg$titulo, tit, fixed = TRUE)][1]
-    d <- as.data.frame(read_excel(xls, sheet = h, range = "A1:Z200", col_names = FALSE, col_types = "text", .name_repair = "minimal"))
-    names(d) <- paste0("c", seq_len(ncol(d)))
-    d[] <- lapply(d, function(x) substr(x, 1, 12))
-    fil <- if (k == "paro_extranjeros_ccaa") { i <- which(grepl("COMUNIDADES", toupper(d$c2)) | grepl("COMUNIDADES", toupper(d$c3)))[1]; if (is.na(i)) 25:45 else (i - 2):(i + 8) } else filas
-    cat("\n=====", format(m, "%Y-%m"), k, "→ hoja", h, "\n"); print(d[fil, 1:min(24, ncol(d))])
-  }
-}
-ver("2012-06-01", c("paro_sexo_edad", "paro_sectores", "prestaciones", "paro_extranjeros_ccaa", "contratos_indef"))
-ver("2016-06-01", c("prestaciones", "paro_extranjeros_ccaa"))
-ver("2026-06-01", c("prestaciones", "paro_extranjeros_ccaa", "paro_sexo_edad"))
+meses <- unique(c(seq(as.Date("2012-06-01"), as.Date("2026-06-01"), by = "year"), as.Date(c("2012-01-01","2013-01-01","2019-12-01","2020-02-01"))))
+res <- map_dfr(sort(meses), function(m) {
+  url <- url_sepe(m); xls <- file.path(dir, basename(url))
+  if (!descargar(url, xls, verificar_ssl = FALSE)) return(NULL)
+  r <- tryCatch(parsear_sepe(xls, m), error = function(e) { message(e$message); NULL })
+  if (is.null(r)) return(NULL)
+  r |> group_by(indicador) |> summarise(v = sum(valor, na.rm = TRUE), n = n_distinct(coalesce(as.character(cod_prov), id)), .groups = "drop") |>
+    mutate(mes = format(m, "%Y-%m"))
+})
+cat("\n### Total España (miles) por indicador y mes ###\n")
+print(res |> mutate(v = round(v / 1000, 1)) |> select(mes, indicador, v) |> pivot_wider(names_from = indicador, values_from = v) |> as.data.frame())
+cat("\n### Territorios encontrados (<52 o <19 = incompleto) ###\n")
+print(res |> select(mes, indicador, n) |> pivot_wider(names_from = indicador, values_from = n) |> as.data.frame())

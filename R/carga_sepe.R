@@ -26,27 +26,70 @@ leer_pag_sepe <- function(path, cfg, titulos) {
     as.data.frame()
 }
 
-# Extrae columnas y las pasa a formato largo. Las posiciones se dan como en
-# la versión 2026 del fichero (nombre de territorio en la columna 2) y se
-# recolocan según dónde esté de verdad la columna de nombres en esa hoja.
-# nivel = "prov": provincias (las filas de CCAA se descartan).
-# nivel = "ccaa": comunidades (dato solo autonómico).
-extraer_cols <- function(df, columnas, nivel = "prov") {
-  if (is.null(df) || !nrow(df)) return(NULL)
+norm_cab <- function(x) gsub("\\s+", " ", trimws(toupper(stringi::stri_trans_general(x, "Latin-ASCII"))))
+
+# Localiza la columna de nombres de territorio (solo cuentan celdas con letras:
+# la columna de códigos 1, 2, 3… no vale) y la primera fila de datos.
+localizar_territorios <- function(df, nivel) {
   conv <- if (nivel == "prov") cod_prov_desde else id_ccaa_desde
-  # Solo cuentan celdas con letras: la columna de códigos (1, 2, 3…) no vale
-  aciertos <- vapply(df, function(col) {
-    txt <- grepl("[A-Za-z]", col)
-    sum(txt & !is.na(conv(ifelse(txt, col, NA))))
-  }, 0)
+  cods <- lapply(df, function(col) { txt <- grepl("[A-Za-z]", col); ifelse(txt, conv(ifelse(txt, col, NA)), NA) })
+  aciertos <- vapply(cods, function(x) sum(!is.na(x)), 0)
   col_nom <- which.max(aciertos)
   if (aciertos[col_nom] < if (nivel == "prov") 40 else 15) return(NULL)
-  pos <- lapply(columnas, function(p) col_nom + p - 2)
-  if (max(unlist(pos)) > ncol(df)) return(NULL)
-  cod <- conv(df[[col_nom]])
-  purrr::imap_dfr(pos, function(p, indicador) {
-    tibble::tibble(cod_prov = if (nivel == "prov") cod else NA_integer_,
-                   id = if (nivel == "ccaa") cod else NA_character_,
+  list(col = col_nom, cod = cods[[col_nom]], fila1 = which(!is.na(cods[[col_nom]]))[1])
+}
+
+# Texto de cabecera de cada columna: las 8 filas anteriores a la primera fila
+# de datos, unidas. Así se localiza cada dato por su título y no por su
+# posición, que cambia entre años (columnas vacías, columnas nuevas…).
+cabeceras <- function(df, fila1) {
+  filas <- max(1, fila1 - 8):(fila1 - 1)
+  # Solo texto: los números de filas intermedias no forman parte del título
+  vapply(df[filas, , drop = FALSE], function(x) {
+    x <- stats::na.omit(x); norm_cab(paste(x[grepl("[A-Za-z]", x)], collapse = " "))
+  }, "")
+}
+buscar_col <- function(cab, patron, desde = 1, hasta = length(cab)) {
+  if (is.na(desde) || is.na(hasta) || desde > hasta) return(NA_integer_)
+  r <- desde:hasta
+  r[grepl(patron, cab[r])][1]
+}
+
+# Devuelve, para cada tabla, las columnas de cada indicador
+columnas_tabla <- function(tabla, cab, col_nom) {
+  n <- length(cab)
+  switch(tabla,
+    paro_sexo_edad = {
+      men <- buscar_col(cab, "MENORES"); res <- buscar_col(cab, "RESTO")
+      list(paro_h_menores25 = buscar_col(cab, "HOMBRES", men, res - 1),
+           paro_m_menores25 = buscar_col(cab, "MUJERES", men, res - 1),
+           paro_h_25ymas    = buscar_col(cab, "HOMBRES", res, n),
+           paro_m_25ymas    = buscar_col(cab, "MUJERES", res, n))
+    },
+    paro_sectores = list(paro_agricultura = buscar_col(cab, "AGRICULTURA"), paro_industria = buscar_col(cab, "INDUSTRIA"),
+                         paro_construccion = buscar_col(cab, "CONSTRUCCION"), paro_servicios = buscar_col(cab, "SERVICIOS"),
+                         paro_sin_empleo = buscar_col(cab, "SIN EMPLEO")),
+    contratos_indef = list(contratos_indefinidos = buscar_col(cab, "TOTAL", col_nom + 1)),
+    contratos_temp  = list(contratos_temporales = buscar_col(cab, "TOTAL", col_nom + 1)),
+    prestaciones = list(prest_contributiva = buscar_col(cab, "CONTRIBUTIVA"), prest_subsidio = buscar_col(cab, "^SUBSIDIO$"),
+                        prest_rai = buscar_col(cab, "RENTA ACTIVA"), prest_agraria = buscar_col(cab, "EVENTUAL")),
+    paro_extranjeros_prov = list(paro_extranjeros = buscar_col(cab, "TOTAL", col_nom + 1)),
+    paro_extranjeros_ccaa = list(paro_ext_comunitario = buscar_col(cab, "PAIS COMUNIT"),
+                                 paro_ext_extracomunitario = buscar_col(cab, "EXTRACOMUNIT"))
+  )
+}
+
+extraer_tabla <- function(df, tabla) {
+  if (is.null(df) || !nrow(df)) return(NULL)
+  nivel <- if (tabla == "paro_extranjeros_ccaa") "ccaa" else "prov"
+  t <- localizar_territorios(df, nivel)
+  if (is.null(t)) return(NULL)
+  cols <- columnas_tabla(tabla, cabeceras(df, t$fila1), t$col)
+  cols <- cols[!is.na(unlist(cols))]
+  if (!length(cols)) return(NULL)
+  purrr::imap_dfr(cols, function(p, indicador) {
+    tibble::tibble(cod_prov = if (nivel == "prov") t$cod else NA_integer_,
+                   id = if (nivel == "ccaa") t$cod else NA_character_,
                    indicador = indicador, valor = parse_num(df[[p]]))
   }) |>
     dplyr::filter(!is.na(cod_prov) | !is.na(id))
@@ -54,22 +97,7 @@ extraer_cols <- function(df, columnas, nivel = "prov") {
 
 parsear_sepe <- function(path, periodo) {
   titulos <- titulos_hojas(path)
-  pag <- lapply(hojas_sepe, function(cfg) leer_pag_sepe(path, cfg, titulos))
-
-  res <- dplyr::bind_rows(
-    extraer_cols(pag$paro_sexo_edad, list(paro_h_menores25 = 8, paro_m_menores25 = 9,
-                                          paro_h_25ymas = 12, paro_m_25ymas = 13)),
-    extraer_cols(pag$paro_sectores, list(paro_agricultura = 4, paro_industria = 5,
-                                         paro_construccion = 6, paro_servicios = 7,
-                                         paro_sin_empleo = 8)),
-    extraer_cols(pag$contratos_indef, list(contratos_indefinidos = 3)),
-    extraer_cols(pag$contratos_temp,  list(contratos_temporales = 3)),
-    extraer_cols(pag$prestaciones, list(prest_contributiva = 4, prest_subsidio = 6,
-                                        prest_rai = 8, prest_agraria = 11)),
-    extraer_cols(pag$paro_extranjeros_prov, list(paro_extranjeros = 3)),
-    extraer_cols(pag$paro_extranjeros_ccaa, list(paro_ext_comunitario = 17,
-                                                 paro_ext_extracomunitario = 20), nivel = "ccaa")
-  )
+  res <- purrr::imap_dfr(hojas_sepe, function(cfg, tabla) extraer_tabla(leer_pag_sepe(path, cfg, titulos), tabla))
   if (!nrow(res)) return(NULL)
 
   # El subsidio agrario solo existe en Andalucía y Extremadura: en el resto
