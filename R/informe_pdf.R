@@ -199,16 +199,17 @@ g_mapa <- function(ctx, ind, titulo, sentido = 1, p = ctx$per) {
   v <- ctx$panel |> dplyr::filter(indicador == ind, periodo == p, startsWith(id, "PR")) |> dplyr::select(id, v = var_a_pct)
   if (!nrow(v) || all(is.na(v$v))) return(inf_vacio(titulo))
   pol <- dplyr::left_join(pol, v, by = "id")
-  lim <- max(abs(v$v), na.rm = TRUE)
+  esc <- escala_mapa(v$v, TRUE, sentido)
   marcar <- if (startsWith(ctx$terr, "PR")) ctx$terr else if (startsWith(ctx$terr, "CA"))
     territorios$id[territorios$padre %in% ctx$terr & territorios$nivel == "Provincia"] else character()
-  extremos <- if (sentido > 0) c(col_malo, col_bueno) else c(col_bueno, col_malo)
   ggplot(pol, aes(x, y, group = grupo)) +
     geom_polygon(aes(fill = v), colour = "white", linewidth = 0.15) +
     geom_polygon(data = pol[pol$id %in% marcar, ], fill = NA, colour = "#212121", linewidth = 0.45) +
     geom_path(data = transform(ctx$geo$caja_canarias, grupo = "caja"), colour = "#999999", linewidth = 0.3) +
-    scale_fill_gradient2(low = extremos[1], mid = "#F7F7F7", high = extremos[2], midpoint = 0,
-                         limits = c(-lim, lim), labels = function(x) paste0(fmt_num(x, 1), " %"), na.value = "#E0E0E0") +
+    scale_fill_gradientn(colours = esc$cols, values = esc$pos, limits = esc$dominio,
+                         breaks = if (length(esc$marcas) > 5) esc$marcas[seq(1, length(esc$marcas), by = 2)] else esc$marcas,
+                         labels = function(x) paste0(fmt_num(x, if (all(x == round(x), na.rm = TRUE)) 0 else 1), " %"),
+                         na.value = "#E0E0E0") +
     coord_quickmap() +
     labs(title = titulo, subtitle = paste("Variación interanual por provincia ·", etiqueta_mes(p))) +
     theme_void(base_size = 8.5, base_family = "sans") +

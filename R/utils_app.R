@@ -148,6 +148,33 @@ paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", fo
 # ── Mapas (contornos precalculados en data/geo.rds) ──────────────────
 #' valores: data.frame(id, v). nivel: "ccaa" o "prov".
 #' divergente = TRUE para variaciones (centrado en 0); FALSE para tasas.
+#' Escala de color de los mapas: va del mínimo al máximo de los datos, redondeados
+#' hacia fuera a valores «limpios». En las variaciones, si el rango incluye el 0,
+#' el blanco queda en el 0 (verde = favorable, rojo = desfavorable); si todos los
+#' valores tienen el mismo signo, el color va de claro a intenso.
+escala_mapa <- function(v, divergente = TRUE, sentido = 1) {
+  v <- v[is.finite(v)]
+  marcas <- pretty(v, n = 5)
+  dominio <- range(marcas)
+  if (diff(dominio) == 0) dominio <- dominio + c(-1, 1)
+  claro <- function(col) grDevices::colorRampPalette(c("#F7F7F7", col))(5)[2]
+  if (divergente) {
+    extremos <- if (sentido > 0) c(col_malo, col_bueno) else if (sentido < 0) c(col_bueno, col_malo) else c("#5E3C99", "#E66101")
+    if (dominio[1] < 0 && dominio[2] > 0) {
+      cols <- c(extremos[1], "#F7F7F7", extremos[2]); pos <- c(0, -dominio[1] / diff(dominio), 1)
+    } else if (dominio[1] >= 0) {
+      cols <- c(claro(extremos[2]), extremos[2]); pos <- c(0, 1)
+    } else {
+      cols <- c(extremos[1], claro(extremos[1])); pos <- c(0, 1)
+    }
+  } else {
+    cols <- c("#EEF3FA", "#9DB9DA", "#1F5A96"); pos <- c(0, 0.5, 1)
+  }
+  rampa <- scales::gradient_n_pal(cols, pos)
+  list(dominio = dominio, cols = cols, pos = pos, marcas = marcas,
+       pal = function(x) rampa(scales::rescale(pmin(pmax(x, dominio[1]), dominio[2]), from = dominio)))
+}
+
 mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE, dec = 1, sufijo = " %",
                              resaltar = NULL, valor_es = NULL, titulo = NULL) {
   if (is.null(geo)) return(grafico_vacio("Faltan los contornos de los mapas (data/geo.rds)"))
@@ -155,16 +182,9 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
   valores <- valores[!is.na(valores$v), ]
   if (!nrow(valores)) return(grafico_vacio())
 
-  if (divergente) {
-    lim <- max(abs(valores$v)); dominio <- c(-lim, lim)
-    extremos <- if (sentido > 0) c(col_malo, col_bueno) else if (sentido < 0) c(col_bueno, col_malo) else c("#5E3C99", "#E66101")
-    colores <- c(extremos[1], "#F7F7F7", extremos[2])
-  } else {
-    dominio <- range(valores$v); if (diff(dominio) == 0) dominio <- dominio + c(-1, 1)
-    colores <- c("#EEF3FA", "#9DB9DA", "#1F5A96")
-  }
-  pal <- scales::col_numeric(colores, domain = dominio)
-  rellenos <- setNames(pal(valores$v), valores$id)
+  esc <- escala_mapa(valores$v, divergente, sentido)
+  dominio <- esc$dominio
+  rellenos <- setNames(esc$pal(valores$v), valores$id)
   textos <- setNames(paste0("<b>", nombre_terr(valores$id), "</b><br>", fmt_num(valores$v, dec), sufijo), valores$id)
 
   p <- plotly::plot_ly()
@@ -192,9 +212,9 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
   p <- plotly::add_trace(p, x = et$x[1], y = et$y[1], type = "scatter", mode = "markers", hoverinfo = "skip",
                          showlegend = FALSE,
                          marker = list(opacity = 0, color = dominio[1], cmin = dominio[1], cmax = dominio[2],
-                                       colorscale = list(list(0, colores[1]), list(0.5, colores[2]), list(1, colores[3])),
+                                       colorscale = Map(list, esc$pos, esc$cols),
                                        showscale = TRUE,
-                                       colorbar = list(title = "", ticksuffix = sufijo, len = 0.6, thickness = 12,
+                                       colorbar = list(title = "", ticksuffix = sufijo, len = 0.6, thickness = 12, tickvals = esc$marcas,
                                                        tickformat = paste0(",.", dec, "f"))))
   anot <- list()
   if (!is.null(valor_es) && !is.na(valor_es)) {
