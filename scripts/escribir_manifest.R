@@ -9,4 +9,18 @@ ficheros <- c(
 )
 ficheros <- ficheros[file.exists(ficheros)]
 rsconnect::writeManifest(appDir = ".", appFiles = ficheros, appPrimaryDoc = "app.R")
-cat("manifest.json con", length(ficheros), "ficheros\n")
+
+# Los paquetes que GitHub Actions instala con "any::" quedan anotados con
+# Source "any" y Repository "RSPM" (un alias, no una dirección). Connect
+# Cloud no sabe resolverlo y falla ("unsupported protocol scheme").
+# Se sustituyen por la dirección real de Posit Package Manager.
+repo <- "https://packagemanager.posit.co/cran/latest"
+txt <- readLines("manifest.json", warn = FALSE)
+txt <- gsub('"Source": "any"', '"Source": "CRAN"', txt, fixed = TRUE)
+txt <- gsub('"Repository": "RSPM"', paste0('"Repository": "', repo, '"'), txt, fixed = TRUE)
+writeLines(txt, "manifest.json")
+
+m <- jsonlite::read_json("manifest.json")
+malos <- Filter(function(p) !grepl("^https?://", p$Repository %||% ""), m$packages)
+if (length(malos)) stop("Paquetes sin repositorio válido: ", paste(names(malos), collapse = ", "))
+cat("manifest.json con", length(ficheros), "ficheros y", length(m$packages), "paquetes, todos con repositorio válido\n")
