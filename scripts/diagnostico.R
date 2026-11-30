@@ -2,7 +2,7 @@ suppressPackageStartupMessages({library(dplyr); library(readxl); library(purrr);
 source("config_fuentes.R"); for (f in c("R/territorios.R","R/carga_sepe.R")) source(f)
 options(width = 250)
 dir <- tempfile(); dir.create(dir)
-meses <- c(seq(as.Date("2012-06-01"), as.Date("2026-06-01"), by = "year"), as.Date(c("2012-01-01","2013-01-01","2017-06-01","2018-06-01","2019-12-01","2020-02-01")))
+meses <- unique(c(seq(as.Date("2012-06-01"), as.Date("2026-06-01"), by = "year"), as.Date(c("2012-01-01","2013-01-01","2019-12-01","2020-02-01"))))
 res <- map_dfr(sort(meses), function(m) {
   url <- url_sepe(m); xls <- file.path(dir, basename(url))
   if (!descargar(url, xls, verificar_ssl = FALSE)) return(NULL)

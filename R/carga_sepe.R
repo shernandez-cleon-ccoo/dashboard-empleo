@@ -34,7 +34,11 @@ leer_pag_sepe <- function(path, cfg, titulos) {
 extraer_cols <- function(df, columnas, nivel = "prov") {
   if (is.null(df) || !nrow(df)) return(NULL)
   conv <- if (nivel == "prov") cod_prov_desde else id_ccaa_desde
-  aciertos <- vapply(df, function(col) sum(!is.na(conv(col))), 0)
+  # Solo cuentan celdas con letras: la columna de códigos (1, 2, 3…) no vale
+  aciertos <- vapply(df, function(col) {
+    txt <- grepl("[A-Za-z]", col)
+    sum(txt & !is.na(conv(ifelse(txt, col, NA))))
+  }, 0)
   col_nom <- which.max(aciertos)
   if (aciertos[col_nom] < if (nivel == "prov") 40 else 15) return(NULL)
   pos <- lapply(columnas, function(p) col_nom + p - 2)
