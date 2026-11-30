@@ -9,6 +9,7 @@ meses_largo <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                  "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 
 etiqueta_mes <- function(d) paste0(meses_corto[as.integer(format(d, "%m"))], "-", format(d, "%y"))
+str_mes      <- function(d) paste(meses_largo[as.integer(format(d, "%m"))], format(d, "%Y"))
 mes_largo    <- function(d) paste(meses_largo[as.integer(format(d, "%m"))], "de", format(d, "%Y"))
 
 fmt_num <- function(x, dec = 0) {

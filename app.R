@@ -159,6 +159,7 @@ ui <- dashboardPage(
 
         # ── RESUMEN ──────────────────────────────────────────────────
         tabItem("resumen",
+          uiOutput("aviso_resumen"),
           fluidRow(valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_paro", 3),
                    valueBoxOutput("kpi_tasa", 3), valueBoxOutput("kpi_contratos", 3)),
           fluidRow(valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_paro_ext", 3),
@@ -459,9 +460,10 @@ server <- function(input, output, session) {
     cat <- info_ind(ind)
     r   <- dato(id, ind, per())
     etiqueta <- etiqueta %||% cat$etiqueta
+    pendiente <- FALSE
     if (is.null(r)) {
       r <- dato_ult(id, ind, per())
-      if (!is.null(r)) extra <- c(extra, paste0("<i>Último dato: ", mes_largo(r$periodo), "</i>"))
+      pendiente <- !is.null(r)
     }
     if (is.null(r)) {
       return(valueBox("s/d", HTML(paste0("<b>", etiqueta, "</b><br>Sin dato para ", mes_largo(per()))),
@@ -474,16 +476,19 @@ server <- function(input, output, session) {
       else paste0(fmt_signo(abs, 0), " · ", fmt_signo(pct, 2, " %"))
     }
     valor <- paste0(fmt_num(r$valor, cat$dec), if (ratio && grepl("%", cat$etiqueta)) " %" else "")
-    sub <- paste0("<b>", etiqueta, "</b><br>Mes: ", linea_var(r$var_m_abs, r$var_m_pct),
+    sub <- paste0(if (pendiente) paste0("<span style='background:rgba(0,0,0,.18);padding:1px 6px;border-radius:3px;'><b>⏳ Pendiente ",
+                                        etiqueta_mes(per()), " · dato de ", etiqueta_mes(r$periodo), "</b></span><br>"),
+                  "<b>", etiqueta, "</b><br>Mes: ", linea_var(r$var_m_abs, r$var_m_pct),
                   "<br>Año: ", linea_var(r$var_a_abs, r$var_a_pct),
                   if (length(extra)) paste0("<br>", paste(extra, collapse = "<br>")))
     ref <- if (cat$tipo == "saldo") r$valor else r$var_a_abs
-    color <- if (cat$sentido == 0 || is.na(ref)) "light-blue" else if (ref * cat$sentido >= 0) "green" else "red"
-    valueBox(valor, HTML(sub), icon = icon(icono), color = color)
+    color <- if (pendiente) "yellow" else if (cat$sentido == 0 || is.na(ref)) "light-blue" else if (ref * cat$sentido >= 0) "green" else "red"
+    valueBox(valor, HTML(sub), icon = icon(if (pendiente) "hourglass-half" else icono), color = color)
   }
   extra_pct <- function(ind, texto) {
     d <- dato(terr(), ind, per()) %||% dato_ult(terr(), ind, per())
-    if (is.null(d)) NULL else paste0(texto, fmt_num(d$valor, 1), " %")
+    if (is.null(d)) NULL else paste0(texto, fmt_num(d$valor, 1), " %",
+                                     if (d$periodo < per()) paste0(" (", str_mes(d$periodo), ")"))
   }
 
   output$kpi_afil      <- renderValueBox(kpi("afiliacion", "users", "Afiliación media"))
@@ -666,10 +671,28 @@ server <- function(input, output, session) {
     r <- dato_ult("ES", "afil_extranjera", per())
     if (is.null(r)) per() else r$periodo
   })
+  # Series que aún no tienen el mes elegido (cada una se publica en una fecha)
+  pendientes <- reactive({
+    series <- c(afiliacion = "la afiliación", paro = "el paro registrado", afil_extranjera = "la afiliación extranjera",
+                contratos = "los contratos", altas = "las altas y bajas", prestaciones = "las prestaciones")
+    ult <- vapply(names(series), function(i) { r <- dato_ult("ES", i, per()); if (is.null(r)) NA_real_ else as.numeric(r$periodo) }, 0)
+    ult <- as.Date(ult, origin = "1970-01-01")
+    atras <- !is.na(ult) & ult < per()
+    if (!any(atras)) return(NULL)
+    data.frame(serie = series[atras], ultimo = ult[atras])
+  })
+  output$aviso_resumen <- renderUI({
+    pd <- pendientes(); if (is.null(pd)) return(NULL)
+    tags$div(class = "alert alert-warning", style = "margin-bottom:12px; font-size:15px;",
+             icon("hourglass-half"), tags$b(" Datos de ", mes_largo(per()), " pendientes de publicar: "),
+             paste0(pd$serie, " (se muestra ", vapply(pd$ultimo, mes_largo, ""), ")", collapse = "; "), ". ",
+             "Las tarjetas en amarillo llevan un mes de retraso.")
+  })
+
   output$aviso_ext <- renderUI({
     if (per_ext() >= per()) return(NULL)
     tags$div(class = "alert alert-warning", style = "margin-bottom:12px; font-size:15px;",
-             tags$b("La afiliación extranjera de ", mes_largo(per()), " aún no se ha publicado"),
+             icon("hourglass-half"), tags$b(" La afiliación extranjera de ", mes_largo(per()), " aún no se ha publicado"),
              " (la Seguridad Social la publica hacia mitad de mes). Se muestran los datos de ",
              tags$b(mes_largo(per_ext())), ".")
   })
@@ -679,14 +702,35 @@ server <- function(input, output, session) {
   output$kpi_ext_ue    <- renderValueBox(kpi("afil_ext_ue", "flag", "Unión Europea"))
   output$kpi_ext_no_ue <- renderValueBox(kpi("afil_ext_no_ue", "globe", "Fuera de la UE"))
 
+  # Si el último dato es anterior al mes elegido, el eje llega hasta ese mes
+  # y una franja lo marca como «sin publicar»
+  marca_pendiente <- function(p) {
+    if (per_ext() >= per()) return(p)
+    pendientes <- seq(per_ext(), per(), by = "month")[-1]
+    # Fechas con datos en el gráfico (para mantener las marcas del eje)
+    xs <- unlist(lapply(plotly_build(p)$x$data, function(t) as.character(t$x)))
+    con_datos <- as.Date(unique(xs[grepl("^\\d{4}-\\d{2}-\\d{2}", xs)]))
+    if (!length(con_datos)) return(p)
+    ex <- eje_meses(c(con_datos, pendientes))
+    ini <- format(min(pendientes) - 15); fin <- format(max(pendientes) + 25)
+    p |> layout(
+      xaxis = c(ex, list(range = c(format(min(con_datos) - 20), fin))),
+      shapes = list(list(type = "rect", xref = "x", yref = "paper", x0 = ini, x1 = fin, y0 = 0, y1 = 1,
+                         fillcolor = "rgba(243,156,18,0.18)", line = list(color = "rgba(243,156,18,0.9)", dash = "dot"))),
+      annotations = list(list(x = format(max(pendientes)), y = 1, xref = "x", yref = "paper", yanchor = "bottom",
+                              xanchor = "right", showarrow = FALSE,
+                              text = paste0("<b>⏳ ", etiqueta_mes(max(pendientes)), " sin publicar</b>"),
+                              font = list(color = "#B9770E", size = 12))),
+      margin = list(t = 60))
+  }
   output$g_ext_serie <- renderPlotly({
     d <- s1(terr(), "afil_extranjera"); if (!nrow(d)) return(grafico_vacio())
     plot_ly() |> linea(d, "Afiliación extranjera", "#16A085") |>
-      maquetar(paste("Afiliación extranjera ·", nombre_terr(terr())), fechas = d$periodo)
+      maquetar(paste("Afiliación extranjera ·", nombre_terr(terr())), fechas = d$periodo) |> marca_pendiente()
   })
-  output$g_ext_va <- renderPlotly(barras_var("afil_extranjera", "a", "Afiliación extranjera · variación interanual (%)"))
-  output$g_ext_peso <- renderPlotly(lineas_tc("peso_extranjeros_afil", "Peso de la afiliación extranjera (%)"))
-  output$g_ext_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_afil_ext", "Peso de las mujeres en la afiliación extranjera (%)"))
+  output$g_ext_va <- renderPlotly(barras_var("afil_extranjera", "a", "Afiliación extranjera · variación interanual (%)") |> marca_pendiente())
+  output$g_ext_peso <- renderPlotly(lineas_tc("peso_extranjeros_afil", "Peso de la afiliación extranjera (%)") |> marca_pendiente())
+  output$g_ext_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_afil_ext", "Peso de las mujeres en la afiliación extranjera (%)") |> marca_pendiente())
   output$g_ext_origen <- renderPlotly(paneles_ind(c("afil_ext_ue", "afil_ext_no_ue"),
                                                   c("Unión Europea", "Fuera de la UE"), c("#2E86C1", "#CA6F1E")))
 
