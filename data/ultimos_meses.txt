@@ -1,0 +1,3 @@
+afiliacion=2026-10
+paro=2026-10
+afil_extranjera=2026-10
