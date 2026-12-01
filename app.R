@@ -217,12 +217,10 @@ ui <- dashboardPage(
       menuItem("Contratación",          tabName = "contratos",    icon = icon("file-contract")),
       menuItem("Prestaciones",          tabName = "prestaciones", icon = icon("hand-holding-heart"))
     ),
-    tags$div(style = "padding:15px; font-size:12px; color:#ccc;",
-             "Fuentes: TGSS (afiliación) y SEPE (paro registrado, contratos y prestaciones).",
-             tags$br(), tags$br(), uiOutput("fecha_datos", inline = TRUE),
-             tags$br(), tags$br(),
-             tags$a(href = "https://x.com/serherval", target = "_blank", rel = "noopener",
-                    style = "color:#fff; font-size:13px; text-decoration:none;",
+    tags$div(class = "pie-lateral",
+             tags$div("Fuentes: TGSS y SEPE"),
+             tags$div(uiOutput("fecha_datos", inline = TRUE)),
+             tags$a(href = "https://x.com/serherval", target = "_blank", rel = "noopener", class = "enlace-x",
                     icon("x-twitter"), " @serherval"))
   ),
 
@@ -243,6 +241,23 @@ ui <- dashboardPage(
       /* Icono centrado en vertical */
       .fila-kpi .small-box .icon-large, .fila-kpi .small-box .icon { top: 50% !important; transform: translateY(-50%);
                                                                      font-size: 70px !important; }
+      /* Menú lateral compacto: entra entero en pantalla y se ajusta a su altura
+         (las medidas en vh se encogen en pantallas bajas). Solo si no cabe ni así, scroll. */
+      .main-sidebar .sidebar { display: flex; flex-direction: column; min-height: calc(100vh - 76px); padding-bottom: 0; }
+      .main-sidebar .shiny-input-container { padding: clamp(2px, 0.7vh, 10px) 14px 0 !important; margin: 0 !important; }
+      .main-sidebar .control-label { font-size: 12.5px; margin: 0 0 clamp(1px, 0.3vh, 4px);
+                                     padding: 0 !important; }
+      .main-sidebar .selectize-input, .main-sidebar select.form-control {
+        min-height: 0; padding: clamp(3px, 0.6vh, 7px) 10px; font-size: 13px; line-height: 18px; }
+      .main-sidebar .selectize-control.single .selectize-input:after { margin-top: -3px; }
+      .main-sidebar .checkbox { margin: clamp(4px, 0.8vh, 10px) 14px 0; }
+      .main-sidebar .checkbox label { font-size: 12.5px; }
+      .main-sidebar .sidebar-menu > li > a { padding: clamp(5px, 1.05vh, 12px) 15px clamp(5px, 1.05vh, 12px) 15px;
+                                            font-size: 13.5px; }
+      .main-sidebar .sidebar-menu { margin-top: clamp(4px, 1vh, 12px); }
+      .pie-lateral { margin-top: auto; padding: clamp(6px, 1.2vh, 14px) 15px; font-size: 11.5px; color: #bbb; line-height: 1.5; }
+      .pie-lateral .enlace-x { color: #fff; font-size: 13px; text-decoration: none; display: block; margin-top: 3px; }
+      .pie-lateral .enlace-x:hover { color: #DD4B39; }
       /* Cabecera fija con el logo de CCOO, siempre visible */
       .main-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1030; }
       .main-header { max-height: none; }
@@ -260,6 +275,24 @@ ui <- dashboardPage(
       .main-header .navbar-custom-menu { margin-top: 13px; }
       .main-sidebar { position: fixed; padding-top: 76px; height: 100vh; overflow-y: auto; }
       .content-wrapper, .right-side { padding-top: 76px; }
+      /* Pantallas bajas (portátiles): cabecera algo más estrecha y pie del menú en dos líneas */
+      @media (min-width: 768px) and (max-height: 720px) {
+        .main-header .logo { height: 60px !important; padding: 4px 12px; }
+        .main-header .navbar { min-height: 60px; }
+        .main-header .navbar .sidebar-toggle { padding: 19px 15px; }
+        .main-header .navbar-custom-menu { margin-top: 5px; }
+        .main-sidebar { padding-top: 60px; }
+        .content-wrapper, .right-side { padding-top: 60px; }
+        .main-sidebar .sidebar { min-height: calc(100vh - 60px); }
+        .pie-lateral > div { display: inline; }
+        .pie-lateral > div:first-child:after { content: ' · '; }
+        .main-sidebar .sidebar-menu > li > a { padding-top: 4px; padding-bottom: 4px; }
+      }
+      @media (min-width: 768px) and (max-height: 620px) {
+        .main-sidebar .sidebar-menu > li > a { padding-top: 3px; padding-bottom: 3px; font-size: 13px; }
+        .main-sidebar .shiny-input-container { padding-top: 1px !important; }
+        .pie-lateral { padding-top: 4px; padding-bottom: 4px; }
+      }
       @media (max-width: 767px) {
         .main-sidebar { padding-top: 152px; }
         .content-wrapper { padding-top: 152px; }
@@ -434,7 +467,7 @@ server <- function(input, output, session) {
   })
   output$fecha_datos <- renderUI({
     version_datos()
-    tagList("Datos actualizados: ", format(datos$actualizado, "%d/%m/%Y %H:%M"))
+    tagList("Actualizado: ", format(datos$actualizado, "%d/%m/%Y"))
   })
 
   per    <- reactive({ version_datos(); as.Date(req(input$periodo)) })
