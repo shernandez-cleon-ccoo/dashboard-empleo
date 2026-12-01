@@ -326,16 +326,26 @@ ui <- dashboardPage(
       .selector-var { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 2px 0 6px; }
       .selector-var .form-group { margin-bottom: 0; }
       /* Cajas de datos clave: todas las de una fila con la misma altura */
-      .fila-kpi { display: flex; flex-wrap: wrap; }
-      .fila-kpi > div { display: flex; flex-direction: column; }
+      /* Rejilla: todas las cajas de la pestaña con el mismo ancho y la misma altura
+         (también entre filas), con una altura mínima común a todas las pestañas */
+      .fila-kpi { display: grid; grid-auto-rows: 1fr; column-gap: 0; margin: 0 -15px; }
+      .fila-kpi::before, .fila-kpi::after { display: none; }
+      .kpi-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpi-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .kpi-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      @media (max-width: 1250px) { .kpi-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .fila-kpi > div { display: flex; flex-direction: column; width: auto; float: none; }
       .fila-kpi > div > .shiny-html-output { flex: 1; display: flex; flex-direction: column; }
-      .fila-kpi .small-box { flex: 1; margin-bottom: 15px; }
+      .fila-kpi .small-box { flex: 1; margin-bottom: 15px; min-height: 122px; overflow: hidden; container-type: inline-size; }
       .fila-kpi .small-box .inner { padding: 8px 12px 6px; }
       .fila-kpi .small-box .inner p { margin-bottom: 0; }
       .fila-kpi .small-box h3 { margin: 0 0 4px; }
       /* Icono centrado en vertical */
       .fila-kpi .small-box .icon-large, .fila-kpi .small-box .icon { top: 50% !important; transform: translateY(-50%);
-                                                                     font-size: 70px !important; }
+                                                                     right: 12px; font-size: clamp(42px, 3.4vw, 64px) !important; }
+      .fila-kpi .small-box:hover .icon { font-size: clamp(42px, 3.4vw, 64px) !important; }
+      /* En cajas estrechas el dibujo no cabe junto al texto: se quita */
+      @container (max-width: 215px) { .fila-kpi .small-box .icon, .fila-kpi .small-box .icon-large { display: none; } }
       /* Menú lateral compacto: entra entero en pantalla y se ajusta a su altura
          (las medidas en vh se encogen en pantallas bajas). Solo si no cabe ni así, scroll. */
       .main-sidebar .sidebar { display: flex; flex-direction: column; min-height: calc(100vh - 76px); padding-bottom: 0; }
@@ -402,9 +412,9 @@ ui <- dashboardPage(
         .content-wrapper, .right-side { padding-top: 104px; }
         .content { padding: 10px 8px; }
         .titulo-app { font-size: 17px; min-height: 0; }
-        .fila-kpi { margin: 0 -4px; }
-        .fila-kpi > div { width: 50%; padding: 0 4px; }
-        .fila-kpi .small-box { margin-bottom: 8px; text-align: left; }
+        .fila-kpi { margin: 0 -4px; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        .fila-kpi > div { padding: 0 4px; }
+        .fila-kpi .small-box { margin-bottom: 8px; text-align: left; min-height: 100px; }
         .fila-kpi .small-box .icon, .fila-kpi .small-box .icon-large { display: none; }
         .fila-kpi .small-box h3 { font-size: 21px; }
         .fila-kpi .small-box p { font-size: 11.5px; line-height: 1.3; }
@@ -437,9 +447,9 @@ ui <- dashboardPage(
         # ── RESUMEN ──────────────────────────────────────────────────
         tabItem("resumen",
           uiOutput("aviso_resumen"),
-          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
-                   valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_contratos", 3)),
-          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
+          fluidRow(class = "fila-kpi kpi-4", valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
+                   valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_contratos", 3),
+                   valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
                    valueBoxOutput("kpi_paro_ext", 3), valueBoxOutput("kpi_prest", 3)),
           fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
           fluidRow(caja(ancho = 6, plotlyOutput("g_res_afil", height = "300px")),
@@ -467,9 +477,12 @@ ui <- dashboardPage(
           nota("Tipo de contrato: Régimen General sin los sistemas especiales agrario y de hogar. ",
                "Indefinidos permanentes = indefinidos a tiempo completo y parcial; temporales incluye formación y prácticas."),
           fluidRow(caja(
-            radioButtons("afil_sec_reg", "Régimen:", inline = TRUE, selected = "sin_se",
-                         choices = c("R. General sin S.E." = "sin_se", "R. General (con S.E.)" = "general",
-                                     "Autónomos/as" = "autonomos", "Todos" = "todos")),
+            div(class = "selector-var",
+              radioButtons("afil_sec_reg", "Régimen:", inline = TRUE, selected = "sin_se",
+                           choices = c("R. General sin S.E." = "sin_se", "R. General (con S.E.)" = "general",
+                                       "Autónomos/as" = "autonomos", "Todos" = "todos")),
+              # En secciones sí se puede elegir la unidad: ordenar por % sube secciones pequeñas
+              radioButtons("afil_sec_uni", "Variación:", inline = TRUE, choices = c("En %" = "pct", "En personas" = "abs"))),
             plotlyOutput("g_afil_secciones", height = "620px"))),
           nota("Secciones de actividad: el sistema especial agrario va en Agricultura y el de hogar en Hogares. ",
                "Hasta 2025, CNAE-2009; desde 2026, CNAE-2025. No se comparan meses con clasificaciones distintas."),
@@ -480,7 +493,7 @@ ui <- dashboardPage(
         # ── AFILIACIÓN EXTRANJERA ────────────────────────────────────
         tabItem("extranjera",
           uiOutput("aviso_ext"),
-          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_ext_afil", 3), valueBoxOutput("kpi_ext_peso", 3),
+          fluidRow(class = "fila-kpi kpi-4", valueBoxOutput("kpi_ext_afil", 3), valueBoxOutput("kpi_ext_peso", 3),
                    valueBoxOutput("kpi_ext_ue", 3), valueBoxOutput("kpi_ext_no_ue", 3)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_ext_serie", height = "320px")),
                    caja(ancho = 6, plotlyOutput("g_ext_va", height = "320px"))),
@@ -496,7 +509,7 @@ ui <- dashboardPage(
                                    choices = c("Todos" = "todos", "Régimen General" = "general", "Autónomos/as" = "autonomos"))),
             column(8, radioButtons("sec_vista", "Mostrar:", inline = TRUE,
                                    choices = c("Personas afiliadas", "Peso en la sección (%)",
-                                               "Variación interanual (%)", "Gráfico circular")))
+                                               "Variación interanual (%)", "Variación interanual (personas)", "Gráfico circular")))
           ),
           fluidRow(caja(plotlyOutput("g_ext_secciones", height = "600px"))),
           nota("Secciones: desde 2022. El Régimen General incluye los sistemas especiales agrario (en Agricultura) ",
@@ -543,7 +556,7 @@ ui <- dashboardPage(
 
         # ── CONTRATOS ────────────────────────────────────────────────
         tabItem("contratos",
-          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_contr_total", 4), valueBoxOutput("kpi_contr_indef", 4),
+          fluidRow(class = "fila-kpi kpi-3", valueBoxOutput("kpi_contr_total", 4), valueBoxOutput("kpi_contr_indef", 4),
                    valueBoxOutput("kpi_contr_temp", 4)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_contratos", height = "330px")),
                    caja(ancho = 6, plotlyOutput("g_peso_indef", height = "330px"))),
@@ -555,7 +568,7 @@ ui <- dashboardPage(
         tabItem("prestaciones",
           fluidRow(column(4, radioButtons("prest_modo", "Mostrar las cifras como:", inline = FALSE,
                                           choices = c("Personas beneficiarias", "% sobre el total de prestaciones")))),
-          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
+          fluidRow(class = "fila-kpi kpi-5", valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
                    valueBoxOutput("kpi_prest_subs", 2), valueBoxOutput("kpi_prest_rai", 2),
                    valueBoxOutput("kpi_prest_agr", 2)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_prest_estructura", height = "320px")),
@@ -772,9 +785,9 @@ server <- function(input, output, session) {
     }
     ratio <- cat$tipo == "ratio"
     linea_var <- function(abs, pct) {
-      if (ratio) fmt_signo(abs, 1, " pp")
+      if (ratio) fmt_signo(abs, 1, "\u00a0pp")
       else if (cat$tipo == "saldo") fmt_signo(abs, 0)
-      else paste0(fmt_signo(abs, 0), " · ", fmt_signo(pct, 1, " %"))
+      else paste0(fmt_signo(abs, 0), " · ", fmt_signo(pct, 1, "\u00a0%"))
     }
     valor <- paste0(fmt_num(r$valor, cat$dec), if (ratio && grepl("%", cat$etiqueta)) " %" else "")
     sub <- paste0(if (pendiente) paste0("<span style='background:rgba(0,0,0,.18);padding:1px 6px;border-radius:3px;'><b>Datos de ",
@@ -819,7 +832,8 @@ server <- function(input, output, session) {
   output$g_res_paro <- renderPlotly({
     nivel_tc("paro", "Paro registrado", col_paro)
   })
-  txt_var <- function(per, uni = "pct") paste0(if (per == "m") "variación mensual" else "variación interanual", " (%)")
+  txt_var <- function(per, uni = "pct") paste0(if (per == "m") "variación mensual" else "variación interanual",
+                                               if (uni == "abs") " (personas)" else " (%)")
   sel_var <- function(id) list(per = input[[paste0(id, "_per")]] %||% "a", uni = "pct")
   output$g_res_va_afil <- renderPlotly({ v <- sel_var("res")
     barras_var("afiliacion", v$per, paste("Afiliación ·", txt_var(v$per, v$uni)), v$uni) })
@@ -925,7 +939,7 @@ server <- function(input, output, session) {
   # Afiliación total por sección: nunca se comparan meses con CNAE distinta
   output$g_afil_secciones <- renderPlotly({
     if (is.null(secciones) || !nrow(secciones)) return(grafico_vacio("Sin datos por sección"))
-    v <- sel_var("afil")
+    v <- sel_var("afil"); v$uni <- input$afil_sec_uni %||% "pct"
     regs <- switch(input$afil_sec_reg %||% "sin_se", todos = c("general", "se", "autonomos"), general = c("general", "se"),
                    sin_se = "general", autonomos = "autonomos")
     agrega <- function(p) secciones |> filter(id == terr(), periodo == p, regimen %in% regs) |>
@@ -938,7 +952,7 @@ server <- function(input, output, session) {
                                                    ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
     d <- d |> left_join(filter(etiquetas_secciones, cnae == cnae_de(per())) |> select(-cnae), by = "seccion") |>
       left_join(agrega(base) |> select(seccion, ant = total), by = "seccion") |>
-      mutate(y = 100 * (total / ant - 1), dif = total - ant) |>
+      mutate(pct = 100 * (total / ant - 1), dif = total - ant, y = if (v$uni == "abs") dif else pct) |>
       filter(!is.na(y), is.finite(y), total > 0) |> arrange(y)
     movil <- es_movil()
     d$etq <- if (movil) vapply(d$etiqueta_seccion, function(x) paste(strwrap(x, 24), collapse = "<br>"), "") else d$etiqueta_seccion
@@ -949,7 +963,7 @@ server <- function(input, output, session) {
             marker = list(color = color_variacion(d$y, 1)),
             text = ifelse(d$y >= 0, paste0(fmt_signo(d$y, if (v$uni == "abs") 0 else 1), suf), ""), textposition = "outside",
             cliponaxis = FALSE, textfont = list(size = if (movil) 9.5 else 11),
-            customdata = paste0(fmt_signo(d$y, 1, " %"), " · ", fmt_signo(d$dif, 0), " personas<br>",
+            customdata = paste0(fmt_signo(d$pct, 1, " %"), " · ", fmt_signo(d$dif, 0), " personas<br>",
                                 fmt_num(d$total), " personas afiliadas"),
             hovertemplate = "%{y}: %{customdata}<extra></extra>") |>
       maquetar(paste0("Afiliación por sección · ", desde, " · ", nombre_terr(terr()), " · ", etiqueta_mes(per()))) |>
@@ -1046,7 +1060,8 @@ server <- function(input, output, session) {
     d <- d |> left_join(filter(etiquetas_secciones, cnae == cnae_de(per_ext())) |> select(-cnae), by = "seccion") |>
       left_join(agrega(base) |> select(seccion, ext_ant = extranjera), by = "seccion") |>
       mutate(peso = 100 * extranjera / total,
-             var_a = if (base < per_ext()) 100 * (extranjera / ext_ant - 1) else NA_real_) |>
+             var_a = if (base < per_ext()) 100 * (extranjera / ext_ant - 1) else NA_real_,
+             var_abs = if (base < per_ext()) extranjera - ext_ant else NA_real_) |>
       filter(extranjera > 0)
     vista <- input$sec_vista
     sub <- paste0(nombre_terr(terr()), " · ", etiqueta_mes(per_ext()))
@@ -1068,19 +1083,23 @@ server <- function(input, output, session) {
                       margin = if (movil) list(t = 70, l = 5, r = 5, b = 5) else list(t = 50)) |>
                config(displayModeBar = FALSE))
     }
-    col <- switch(vista, "Personas afiliadas" = "extranjera", "Peso en la sección (%)" = "peso", "Variación interanual (%)" = "var_a")
-    suf <- if (col == "extranjera") "" else " %"; dec <- if (col == "extranjera") 0 else 1
+    col <- switch(vista, "Personas afiliadas" = "extranjera", "Peso en la sección (%)" = "peso", "Variación interanual (%)" = "var_a",
+                  "Variación interanual (personas)" = "var_abs")
+    suf <- if (col %in% c("extranjera", "var_abs")) "" else " %"; dec <- if (suf == "") 0 else 1
     d <- d |> filter(!is.na(.data[[col]]), is.finite(.data[[col]])) |> arrange(.data[[col]])
-    colores <- if (col == "var_a") color_variacion(d[[col]], 1) else rep(if (col == "peso") "#16A085" else col_paro, nrow(d))
+    colores <- if (col %in% c("var_a", "var_abs")) color_variacion(d[[col]], 1) else rep(if (col == "peso") "#16A085" else col_paro, nrow(d))
+    es_var <- col %in% c("var_a", "var_abs")
     titulo <- switch(col, extranjera = "Personas extranjeras afiliadas por sección",
+                     var_abs = if (base == per_ext() %m-% months(12)) "Variación interanual de la afiliación extranjera por sección (personas)"
+                               else paste0("Variación desde ", mes_largo(base), " de la afiliación extranjera por sección (personas)"),
                      peso = "Peso de las personas extranjeras en cada sección (%)",
                      var_a = if (base == per_ext() %m-% months(12)) "Variación interanual de la afiliación extranjera por sección (%)"
                              else paste0("Variación desde ", mes_largo(base), " de la afiliación extranjera por sección (%)"))
-    if (col == "var_a" && !nrow(d)) return(grafico_vacio(paste0(
+    if (es_var && !nrow(d)) return(grafico_vacio(paste0(
       "Sin variación por sección en ", mes_largo(per_ext()), ": es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
     aviso_cnae <- list(list(
       text = paste0("Secciones según la ", cnae_de(per_ext()),
-                    if (col == "var_a" && base != per_ext() %m-% months(12))
+                    if (es_var && base != per_ext() %m-% months(12))
                       ". No se compara con 2025, que usa la CNAE-2009: la variación se mide desde el primer mes con la CNAE-2025."),
       x = 0, xref = "paper", xanchor = "left", y = -0.08, yref = "paper", showarrow = FALSE,
       font = list(size = 12, color = "#666")))
@@ -1088,10 +1107,12 @@ server <- function(input, output, session) {
     # En móvil, los nombres largos de sección en dos líneas
     d$etq <- if (movil) vapply(d$etiqueta_seccion, function(x) paste(strwrap(x, 24), collapse = "<br>"), "") else d$etiqueta_seccion
     plot_ly(d, x = d[[col]], y = ~factor(etq, levels = etq), type = "bar", orientation = "h",
-            marker = list(color = colores), text = paste0(fmt_num(d[[col]], dec), suf), textposition = "outside",
+            marker = list(color = colores),
+            text = if (es_var) fmt_signo(d[[col]], dec, suf) else paste0(fmt_num(d[[col]], dec), suf), textposition = "outside",
             cliponaxis = FALSE, textfont = list(size = if (movil) 9.5 else 12),
-            customdata = paste0(fmt_num(d$extranjera), " de ", fmt_num(d$total), " personas afiliadas"),
-            hovertemplate = paste0("%{y}: %{x:,.", dec, "f}", suf, "<br>%{customdata}<extra></extra>")) |>
+            customdata = paste0(if (es_var) paste0(fmt_signo(d$var_a, 1, " %"), " · ", fmt_signo(d$var_abs, 0), " personas<br>") else "",
+                                fmt_num(d$extranjera), " de ", fmt_num(d$total), " personas afiliadas"),
+            hovertemplate = paste0("%{y}: ", if (es_var) "" else paste0("%{x:,.", dec, "f}", suf, "<br>"), "%{customdata}<extra></extra>")) |>
       maquetar(paste(titulo, "·", sub)) |>
       layout(yaxis = list(title = "", tickfont = list(size = if (movil) 9 else 12)),
              xaxis = list(title = "", tickformat = if (dec == 0 && !grepl("%", suf)) ",.0f" else ",.1f",
@@ -1174,7 +1195,8 @@ server <- function(input, output, session) {
       p <- p |> add_bars(data = dd, y = ~factor(sector, levels = rev(sectores$sector)), x = ~cuota, orientation = "h",
                          name = nombre_terr(i), marker = list(color = if (i == terr()) col_paro else "#BDBDBD"),
                          text = paste0(fmt_num(dd$cuota, 1), " %"), textposition = "outside", cliponaxis = FALSE,
-                         hovertemplate = paste0(nombre_terr(i), ": %{x:,.1f} %<extra></extra>"))
+                         customdata = paste0(fmt_num(dd$cuota, 1), " % · ", fmt_num(dd$valor), " personas"),
+                         hovertemplate = paste0(nombre_terr(i), ": %{customdata}<extra></extra>"))
     }
     maquetar(p, "Reparto del paro por sector (% del total)") |>
       layout(barmode = "group", yaxis = list(title = ""), xaxis = list(title = "", tickformat = ",.1f"),
