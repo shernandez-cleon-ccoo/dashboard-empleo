@@ -3560,7 +3560,7 @@
       "checksum": "8a5ac865113d2b375bd7d968fbddb9fc"
     },
     "R/actualizacion.R": {
-      "checksum": "916cbc5ec8c028fe49f316929a236975"
+      "checksum": "f6d62211986244360eae048fcc2ddea6"
     },
     "R/carga_historico.R": {
       "checksum": "ee3b0fcf61b51fe341eb2b9275dad1d7"
@@ -3569,7 +3569,7 @@
       "checksum": "76dfad7a4541dfe9a365719a6f7d1483"
     },
     "R/carga_ss.R": {
-      "checksum": "541eb29caa55faab8a3f0ef957fc72d3"
+      "checksum": "9976959aa5f2089aa88d0fe723716168"
     },
     "R/informe_pdf.R": {
       "checksum": "b9e93f809f8c93865cdcc9db94dbec58"
