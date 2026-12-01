@@ -2960,7 +2960,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "3fee853206cecee0a8af21c1555b9d3a"
+      "checksum": "7605c273e1282377243c7faa6db38490"
     },
     "config_fuentes.R": {
       "checksum": "13294525dcc0259c3009746b575b0de3"
@@ -3569,7 +3569,7 @@
       "checksum": "76dfad7a4541dfe9a365719a6f7d1483"
     },
     "R/carga_ss.R": {
-      "checksum": "ca8a64c3a79029c6ba4de6f23279c6fd"
+      "checksum": "bede13a18f4980fe0fab60a745608167"
     },
     "R/informe_pdf.R": {
       "checksum": "b3199596bac07261d6361b4bbaaed6c6"
