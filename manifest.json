@@ -2960,10 +2960,10 @@
   },
   "files": {
     "app.R": {
-      "checksum": "64b866dd4c8ef57f181a3a30f2d6141f"
+      "checksum": "3fee853206cecee0a8af21c1555b9d3a"
     },
     "config_fuentes.R": {
-      "checksum": "7ae55e67bf59033cd7d1613b1d7d2e1b"
+      "checksum": "13294525dcc0259c3009746b575b0de3"
     },
     "data_raw/sepe/Av_sispe_1201_v5.rds": {
       "checksum": "8f728f9f3e8b3072b4660dfca4e1a161"
@@ -3569,13 +3569,13 @@
       "checksum": "76dfad7a4541dfe9a365719a6f7d1483"
     },
     "R/carga_ss.R": {
-      "checksum": "9976959aa5f2089aa88d0fe723716168"
+      "checksum": "ca8a64c3a79029c6ba4de6f23279c6fd"
     },
     "R/informe_pdf.R": {
-      "checksum": "b9e93f809f8c93865cdcc9db94dbec58"
+      "checksum": "b3199596bac07261d6361b4bbaaed6c6"
     },
     "R/panel.R": {
-      "checksum": "5ed9d231eef1c021b0257a13624ff4f2"
+      "checksum": "4ad7f39d7c73f9762d8347c108b4d4d1"
     },
     "R/secciones.R": {
       "checksum": "c3287df9306f9eff46a479542bf52809"
@@ -3584,7 +3584,7 @@
       "checksum": "4b6ec7a3b666beb0db8d929d4c6a8c42"
     },
     "R/utils_app.R": {
-      "checksum": "652f22c4569bf1a83558e2c8ed36b1e7"
+      "checksum": "29f8cd8e153ec24756516ba96b3e4496"
     },
     "www/logo_ccoo.png": {
       "checksum": "ad1a730ab89c9630dd42a86578924f17"
