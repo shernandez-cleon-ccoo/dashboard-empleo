@@ -313,15 +313,18 @@ barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 2
   p <- plotly::plot_ly()
   for (s in series) {
     txt <- fmt_signo(s$v, if (sufijo == "") 0 else 1, sufijo)
-    hov <- paste0(s$nombre, ": %{", if (movil) "x" else "y", ":,.", dec_hover, "f}", sufijo, "<extra></extra>")
+    # Si la serie trae la variación en personas (s$abs), va en la etiqueta emergente
+    cd <- if (!is.null(s$abs)) paste0(fmt_signo(s$v, 1, sufijo), " · ", fmt_signo(s$abs, 0), " personas") else
+      fmt_signo(s$v, dec_hover, sufijo)
+    hov <- paste0(s$nombre, ": %{customdata}<extra></extra>")
     p <- if (movil)
       plotly::add_bars(p, y = factor(cats, levels = rev(cats)), x = s$v, orientation = "h", name = s$nombre,
                        marker = list(color = s$color), text = txt, textposition = "outside", cliponaxis = FALSE,
-                       textfont = list(size = 10), hovertemplate = hov)
+                       textfont = list(size = 10), customdata = cd, hovertemplate = hov)
     else
       plotly::add_bars(p, x = factor(cats, levels = cats), y = s$v, name = s$nombre,
                        marker = list(color = s$color), text = txt, textposition = "outside", cliponaxis = FALSE,
-                       hovertemplate = hov)
+                       customdata = cd, hovertemplate = hov)
   }
   fmt <- if (sufijo == "") ",.0f" else ",.1f"
   p <- maquetar(p, titulo, eje_y = if (movil || sufijo == "") "" else "%", formato_y = fmt)

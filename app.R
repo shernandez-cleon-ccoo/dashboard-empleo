@@ -233,12 +233,11 @@ caja <- function(..., titulo = NULL, ancho = 12) {
 }
 nota <- function(...) fluidRow(column(12, p(class = "nota", ...)))
 seccion <- function(txt) fluidRow(column(12, h4(class = "seccion", txt)))
-# Selector de variación: mensual o interanual, y en % o en personas
+# Selector de variación: mensual o interanual (las barras van en %; las personas, en la etiqueta emergente)
 selector_var <- function(id, interanual_primero = TRUE) fluidRow(column(12, div(class = "selector-var",
   radioButtons(paste0(id, "_per"), NULL, inline = TRUE,
                choices = if (interanual_primero) c("Variación interanual" = "a", "Variación mensual" = "m")
-                         else c("Variación mensual" = "m", "Variación interanual" = "a")),
-  radioButtons(paste0(id, "_uni"), NULL, inline = TRUE, choices = c("En %" = "pct", "En personas" = "abs")))))
+                         else c("Variación mensual" = "m", "Variación interanual" = "a")))))
 
 # Mapas por pestaña: pocas opciones, cada una con su medida ya decidida.
 # En volúmenes solo variaciones (el tamaño de cada territorio no es comparable);
@@ -717,14 +716,24 @@ server <- function(input, output, session) {
     tipo <- match.arg(tipo)
     col <- if (es_ratio(ind) || info_ind(ind)$tipo == "saldo" || unidad == "abs") paste0("var_", tipo, "_abs") else paste0("var_", tipo, "_pct")
     suf <- if (grepl("pct", col)) " %" else if (es_ratio(ind)) " pp" else ""
+    # En %, la etiqueta emergente añade la variación en personas
+    con_personas <- function(d, id) {
+      if (suf != " %") return(paste0(fmt_signo(d$y, if (suf == "") 0 else 2), suf))
+      a <- s1(id, ind, paste0("var_", tipo, "_abs"))
+      paste0(fmt_signo(d$y, 1, " %"), " · ", fmt_signo(a$y[match(d$periodo, a$periodo)], 0), " personas")
+    }
     dt <- s1(terr(), ind, col)
     if (!nrow(dt)) return(grafico_vacio())
     p <- plot_ly() |>
       add_trace(data = dt, x = ~periodo, y = ~y, type = "bar", name = nombre_terr(terr()),
                 marker = list(color = color_variacion(dt$y, info_ind(ind)$sentido)),
-                hovertemplate = paste0(nombre_terr(terr()), ": %{y:,", if (suf == "") ".0f" else ".2f", "}", suf, "<extra></extra>"))
+                customdata = con_personas(dt, terr()),
+                hovertemplate = paste0(nombre_terr(terr()), ": %{customdata}<extra></extra>"))
     if (hay_comp() && suf != "") {
-      p <- p |> linea(s1(comp(), ind, col), nombre_terr(comp()), col_comp, dec = 2, dash = "dot", sufijo = suf)
+      dc <- s1(comp(), ind, col)
+      p <- p |> add_trace(data = dc, x = ~periodo, y = ~y, type = "scatter", mode = "lines", name = nombre_terr(comp()),
+                          line = list(color = col_comp, dash = "dot", width = 2), customdata = con_personas(dc, comp()),
+                          hovertemplate = paste0(nombre_terr(comp()), ": %{customdata}<extra></extra>"))
     }
     maquetar(p, titulo, fechas = dt$periodo, eje_y = trimws(suf), formato_y = if (grepl("%|pp", suf)) ",.1f" else ",.0f")
   }
@@ -732,21 +741,18 @@ server <- function(input, output, session) {
     paneles(setNames(lapply(inds, function(i) s1(id, i)), nombres), colores = colores,
             ncol = if (es_movil()) min(ncol, 2) else ncol)
   }
-  # Barras de variación por grupos (mensual o interanual, en % o en personas).
-  # En % se compara con el otro territorio; en personas, solo el territorio elegido
-  # (los volúmenes de dos territorios no son comparables).
+  # Barras de variación por grupos (mensual o interanual) en %, comparadas con el otro
+  # territorio; la variación en personas va en la etiqueta emergente.
   barras_grupos <- function(grupos, titulo, tipo = "a", unidad = "pct") {
-    col <- paste0("var_", tipo, "_", unidad)
-    ids <- if (unidad == "abs") terr() else ids_tc()
+    ids <- ids_tc()
     d <- panel |> filter(id %in% ids, indicador %in% names(grupos), periodo == per())
     if (!nrow(d)) return(grafico_vacio())
     series <- lapply(ids, function(i) {
-      dd <- d |> filter(id == i)
-      list(nombre = nombre_terr(i), v = dd[[col]][match(names(grupos), dd$indicador)],
+      dd <- d |> filter(id == i); k <- match(names(grupos), dd$indicador)
+      list(nombre = nombre_terr(i), v = dd[[paste0("var_", tipo, "_pct")]][k], abs = dd[[paste0("var_", tipo, "_abs")]][k],
            color = if (i == terr()) col_afil else "#BDBDBD")
     })
-    barras_categorias(unname(grupos), series, titulo, sufijo = if (unidad == "abs") "" else " %",
-                      dec_hover = if (unidad == "abs") 0 else 2)
+    barras_categorias(unname(grupos), series, titulo)
   }
   titulo_grupos <- function(txt, v) paste0(txt, " · ", txt_var(v$per, v$uni), " · ", etiqueta_mes(per()))
 
@@ -813,9 +819,8 @@ server <- function(input, output, session) {
   output$g_res_paro <- renderPlotly({
     nivel_tc("paro", "Paro registrado", col_paro)
   })
-  txt_var <- function(per, uni) paste0(if (per == "m") "variación mensual" else "variación interanual",
-                                       if (uni == "abs") " (personas)" else " (%)")
-  sel_var <- function(id) list(per = input[[paste0(id, "_per")]] %||% "a", uni = input[[paste0(id, "_uni")]] %||% "pct")
+  txt_var <- function(per, uni = "pct") paste0(if (per == "m") "variación mensual" else "variación interanual", " (%)")
+  sel_var <- function(id) list(per = input[[paste0(id, "_per")]] %||% "a", uni = "pct")
   output$g_res_va_afil <- renderPlotly({ v <- sel_var("res")
     barras_var("afiliacion", v$per, paste("Afiliación ·", txt_var(v$per, v$uni)), v$uni) })
   output$g_res_va_paro <- renderPlotly({ v <- sel_var("res")
@@ -933,7 +938,7 @@ server <- function(input, output, session) {
                                                    ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
     d <- d |> left_join(filter(etiquetas_secciones, cnae == cnae_de(per())) |> select(-cnae), by = "seccion") |>
       left_join(agrega(base) |> select(seccion, ant = total), by = "seccion") |>
-      mutate(y = if (v$uni == "abs") total - ant else 100 * (total / ant - 1)) |>
+      mutate(y = 100 * (total / ant - 1), dif = total - ant) |>
       filter(!is.na(y), is.finite(y), total > 0) |> arrange(y)
     movil <- es_movil()
     d$etq <- if (movil) vapply(d$etiqueta_seccion, function(x) paste(strwrap(x, 24), collapse = "<br>"), "") else d$etiqueta_seccion
@@ -944,8 +949,9 @@ server <- function(input, output, session) {
             marker = list(color = color_variacion(d$y, 1)),
             text = ifelse(d$y >= 0, paste0(fmt_signo(d$y, if (v$uni == "abs") 0 else 1), suf), ""), textposition = "outside",
             cliponaxis = FALSE, textfont = list(size = if (movil) 9.5 else 11),
-            customdata = paste0(fmt_num(d$total), " personas afiliadas"),
-            hovertemplate = paste0("%{y}: %{x:,.", if (v$uni == "abs") 0 else 2, "f}", suf, "<br>%{customdata}<extra></extra>")) |>
+            customdata = paste0(fmt_signo(d$y, 1, " %"), " · ", fmt_signo(d$dif, 0), " personas<br>",
+                                fmt_num(d$total), " personas afiliadas"),
+            hovertemplate = "%{y}: %{customdata}<extra></extra>") |>
       maquetar(paste0("Afiliación por sección · ", desde, " · ", nombre_terr(terr()), " · ", etiqueta_mes(per()))) |>
       layout(yaxis = list(title = "", tickfont = list(size = if (movil) 9 else 11)),
              xaxis = list(title = "", tickformat = if (v$uni == "abs") ",.0f" else ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E",
@@ -1146,16 +1152,15 @@ server <- function(input, output, session) {
     if (base == per()) return(grafico_vacio(paste0("Sin variación por sector en ", mes_largo(per()),
                                                    ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
     d0 <- panel |> filter(id == terr(), periodo == base); d <- panel |> filter(id == terr(), periodo == per())
-    v <- function(inds) { a <- d$valor[match(inds, d$indicador)]; b <- d0$valor[match(inds, d0$indicador)]
-      if (vs$uni == "abs") a - b else 100 * (a / b - 1) }
-    s <- sectores |> mutate(v_afil = v(afil), v_paro = v(paro))
+    v <- function(inds, abs = FALSE) { a <- d$valor[match(inds, d$indicador)]; b <- d0$valor[match(inds, d0$indicador)]
+      if (abs) a - b else 100 * (a / b - 1) }
+    s <- sectores |> mutate(v_afil = v(afil), v_paro = v(paro), a_afil = v(afil, TRUE), a_paro = v(paro, TRUE))
     if (all(is.na(c(s$v_afil, s$v_paro)))) return(grafico_vacio())
     titulo_var <- if (base == per() %m-% months(if (vs$per == "m") 1 else 12)) paste0("Por sector · ", txt_var(vs$per, vs$uni), " · ") else
       paste0("Por sector · variación desde ", mes_largo(base), " (CNAE-2025)", if (vs$uni == "abs") " (personas)" else " (%)", " · ")
-    barras_categorias(s$sector, list(list(nombre = "Afiliación", v = s$v_afil, color = col_afil),
-                                     list(nombre = "Paro registrado", v = s$v_paro, color = col_paro)),
-                      paste0(titulo_var, etiqueta_mes(per())), sufijo = if (vs$uni == "abs") "" else " %",
-                      dec_hover = if (vs$uni == "abs") 0 else 2)
+    barras_categorias(s$sector, list(list(nombre = "Afiliación", v = s$v_afil, abs = s$a_afil, color = col_afil),
+                                     list(nombre = "Paro registrado", v = s$v_paro, abs = s$a_paro, color = col_paro)),
+                      paste0(titulo_var, etiqueta_mes(per())))
   })
   output$g_sect_cuota <- renderPlotly({
     d <- panel |> filter(id %in% ids_tc(), periodo == per(), indicador %in% c(sectores$paro, "paro"))
