@@ -19,7 +19,11 @@ suppressPackageStartupMessages({
 for (f in c("R/territorios.R", "R/secciones.R", "R/panel.R", "R/utils_app.R", "R/actualizacion.R", "R/informe_pdf.R")) source(f, encoding = "UTF-8")
 
 ruta_panel <- Sys.getenv("PANEL_RDS", "data/panel.rds")
-autoactualizar <- Sys.getenv("AUTOACTUALIZAR", "si") == "si"
+# Los datos los actualiza GitHub y Connect Cloud vuelve a publicar la app. La
+# descarga dentro de la propia app solo se activa a petición (AUTOACTUALIZAR=si):
+# en Connect Cloud gasta memoria, puede tumbar la sesión y lo descargado se pierde
+# en el siguiente reinicio.
+autoactualizar <- Sys.getenv("AUTOACTUALIZAR", "no") == "si"
 
 # Sin ningún dato no hay nada que enseñar: la primera vez se descarga todo
 # antes de arrancar (tarda unos minutos). Lo normal es subir data/panel.rds.
@@ -224,6 +228,8 @@ ui <- dashboardPage(
 
   dashboardBody(
     script_locale_plotly(),
+    # Latido cada 25 s: evita que los proxies corten la conexión por inactividad
+    tags$script(HTML("setInterval(function(){ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue('latido', Date.now()); }, 25000);")),
     tags$head(tags$style(HTML("
       .content-wrapper { background:#fff; }
       /* Cajas de datos clave: todas las de una fila con la misma altura */
@@ -399,6 +405,8 @@ ui <- dashboardPage(
 # ══════════════════════════════════════════════════════════════════════
 
 server <- function(input, output, session) {
+  # Si se corta la conexión un momento (wifi, móvil, suspensión), se reconecta sola
+  session$allowReconnect(TRUE)
 
   # ── Recarga de datos cuando termina la actualización en segundo plano ──
   version_datos <- reactivePoll(
@@ -450,13 +458,14 @@ server <- function(input, output, session) {
   # (provincia → su comunidad; comunidad → España). Si la cambias a mano, se respeta
   # hasta que cambies de tipo de análisis.
   ultimo <- reactiveValues(ccaa = "CA07", prov = "PR47", comp_auto = "ES", comp_manual = FALSE)
-  comp_por_defecto <- function(id) { p <- territorios$padre[territorios$id == id]; if (is.na(p)) "ES" else p }
+  comp_por_defecto <- function(id) { p <- territorios$padre[territorios$id == id]; if (!length(p) || is.na(p)) "ES" else p }
   poner_comp <- function(valor, tipo) {
     ultimo$comp_auto <- valor
     updateSelectizeInput(session, "comparacion", choices = opciones_territorio(tipo, TRUE), selected = valor)
   }
   observeEvent(input$tipo, {
     tipo <- input$tipo
+    req(tipo %in% c("nac", "ccaa", "prov"))
     actual <- isolate(input$territorio) %||% "CA07"
     nuevo <- switch(tipo,
       nac  = "ES",
@@ -468,6 +477,7 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
   observeEvent(input$territorio, {
     id <- input$territorio
+    req(nzchar(id %||% ""), id %in% territorios$id)
     if (startsWith(id, "CA")) ultimo$ccaa <- id
     if (startsWith(id, "PR")) ultimo$prov <- id
     if (!isolate(ultimo$comp_manual) && id != "ES") poner_comp(comp_por_defecto(id), tipo_de(id))

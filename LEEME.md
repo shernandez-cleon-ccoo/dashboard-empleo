@@ -57,7 +57,9 @@ La primera ejecución lee ficheros reales que no he podido probar desde aquí. R
 
 Si no hay `data/panel.rds` en absoluto, la primera vez lo descarga todo antes de arrancar (unos minutos).
 
-Para desactivarla: variable de entorno `AUTOACTUALIZAR=no`.
+Viene **desactivada**: los datos los actualiza GitHub y Connect Cloud vuelve a publicar la app. Para usarla
+(por ejemplo, en local) pon la variable de entorno `AUTOACTUALIZAR=si`. Si no hay `data/panel.rds`, la descarga
+inicial se hace siempre.
 
 Lo único manual: el enlace de altas y bajas del año en curso cambia de nombre cada mes en la web de la TGSS (`config_fuentes.R`). Al cambiar de año, añade los enlaces del año nuevo en las tres listas y en `hojas_ss`.
 
