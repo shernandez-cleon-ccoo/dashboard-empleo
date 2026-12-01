@@ -400,6 +400,8 @@ ui <- dashboardPage(
         #g_sect_paro { height: 560px !important; }
         #g_paro_var_grupos, #g_afil_var_grupos { height: 430px !important; }
         #g_sect_var { height: 400px !important; }
+        #g_afil_secciones { height: 1050px !important; }
+        #g_afil_contrato { height: 400px !important; }
         .radio-inline, .checkbox-inline { margin-left: 0 !important; margin-right: 12px; }
       }
       @media (min-width: 768px) { .txt-pdf-corto { display: none; } }
@@ -449,9 +451,9 @@ ui <- dashboardPage(
           nota("Tipo de contrato: Régimen General sin los sistemas especiales agrario y de hogar. ",
                "Indefinidos permanentes = indefinidos a tiempo completo y parcial; temporales incluye formación y prácticas."),
           fluidRow(caja(
-            radioButtons("afil_sec_reg", "Régimen:", inline = TRUE,
-                         choices = c("Todos" = "todos", "R. General (con S.E.)" = "general",
-                                     "R. General sin S.E." = "sin_se", "Autónomos/as" = "autonomos")),
+            radioButtons("afil_sec_reg", "Régimen:", inline = TRUE, selected = "sin_se",
+                         choices = c("R. General sin S.E." = "sin_se", "R. General (con S.E.)" = "general",
+                                     "Autónomos/as" = "autonomos", "Todos" = "todos")),
             plotlyOutput("g_afil_secciones", height = "620px"))),
           nota("Secciones de actividad: el sistema especial agrario va en Agricultura y el de hogar en Hogares. ",
                "Hasta 2025, CNAE-2009; desde 2026, CNAE-2025. No se comparan meses con clasificaciones distintas."),
@@ -893,8 +895,8 @@ server <- function(input, output, session) {
       afil_autonomos = "Autónomos/as", afil_extranjera = "Extranjeros/as"),
     titulo_grupos("Afiliación", v), v$per, v$uni) })
   output$g_afil_contrato <- renderPlotly({ v <- sel_var("afil"); barras_grupos(
-    c(afil_rg_sin_se = "R. General sin S.E.", afil_ctr_indef_perm = "Indefinidos permanentes",
-      afil_ctr_fijo_disc = "Fijos discontinuos", afil_ctr_temporal = "Temporales", afil_ctr_otros = "Otros"),
+    c(afil_rg_sin_se = "R. General<br>sin S.E.", afil_ctr_indef_perm = "Indefinidos<br>permanentes",
+      afil_ctr_fijo_disc = "Fijos<br>discontinuos", afil_ctr_temporal = "Temporales", afil_ctr_otros = "Otros"),
     titulo_grupos("Por tipo de contrato", v), v$per, v$uni) })
   output$g_afil_peso_temporal <- renderPlotly(lineas_tc("peso_temporal_afil", "Afiliación temporal (% del R. General sin S.E.)"))
 
@@ -902,7 +904,7 @@ server <- function(input, output, session) {
   output$g_afil_secciones <- renderPlotly({
     if (is.null(secciones) || !nrow(secciones)) return(grafico_vacio("Sin datos por sección"))
     v <- sel_var("afil")
-    regs <- switch(input$afil_sec_reg %||% "todos", todos = c("general", "se", "autonomos"), general = c("general", "se"),
+    regs <- switch(input$afil_sec_reg %||% "sin_se", todos = c("general", "se", "autonomos"), general = c("general", "se"),
                    sin_se = "general", autonomos = "autonomos")
     agrega <- function(p) secciones |> filter(id == terr(), periodo == p, regimen %in% regs) |>
       group_by(seccion) |> summarise(total = sum(total, na.rm = TRUE), .groups = "drop")

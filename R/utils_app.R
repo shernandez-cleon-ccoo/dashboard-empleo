@@ -333,7 +333,7 @@ barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 2
                    yaxis = list(title = "", tickformat = NULL, tickfont = list(size = 11)),
                    legend = list(orientation = "h", x = 0, y = -0.08), margin = list(t = 60, l = 105, r = 10, b = 30))
   } else {
-    plotly::layout(p, barmode = "group", hovermode = "x unified",
+    plotly::layout(p, barmode = "group", hovermode = "x unified", xaxis = list(tickangle = 0),
                    yaxis = list(range = rango * c(if (rango[1] < 0) 2 else 1, 1.3)), margin = list(t = 70, b = 50))
   }
 }
