@@ -16,6 +16,23 @@ suppressPackageStartupMessages({
   library(lubridate)
 })
 
+# Gráficos fijos: sin zoom ni arrastre (ratón, rueda, doble clic ni gesto táctil).
+# Se aplica a todos los gráficos envolviendo renderPlotly.
+sin_zoom <- function(p) {
+  p <- plotly::plotly_build(p)
+  ejes <- grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)
+  for (e in union(ejes, c("xaxis", "yaxis"))) p$x$layout[[e]]$fixedrange <- TRUE
+  p$x$layout$dragmode <- FALSE
+  p$x$config$scrollZoom <- FALSE
+  p$x$config$doubleClick <- FALSE
+  p$x$config$displayModeBar <- FALSE
+  p
+}
+renderPlotly <- function(expr, env = parent.frame(), quoted = FALSE) {
+  if (!quoted) expr <- substitute(expr)
+  plotly::renderPlotly(bquote(sin_zoom(.(expr))), env = env, quoted = TRUE)
+}
+
 for (f in c("R/territorios.R", "R/secciones.R", "R/panel.R", "R/utils_app.R", "R/actualizacion.R", "R/informe_pdf.R")) source(f, encoding = "UTF-8")
 
 ruta_panel <- Sys.getenv("PANEL_RDS", "data/panel.rds")
