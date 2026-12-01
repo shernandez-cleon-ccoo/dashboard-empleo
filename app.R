@@ -881,13 +881,19 @@ server <- function(input, output, session) {
 
     if (vista == "Gráfico circular") {
       d <- arrange(d, desc(extranjera))
+      movil <- es_movil()
       return(plot_ly(d, labels = ~etiqueta_seccion, values = ~extranjera, type = "pie", sort = FALSE,
+                     # En móvil la tarta arriba y la leyenda debajo (a un lado no cabe)
+                     domain = if (movil) list(x = c(0, 1), y = c(0.56, 1)) else list(x = c(0, 1), y = c(0, 1)),
                      textinfo = "percent", textposition = "inside", insidetextorientation = "radial",
                      marker = list(colors = colorRampPalette(c(col_paro, "#F5B7B1", "#BDBDBD", "#5D6D7E"))(nrow(d))),
                      hovertemplate = "%{label}<br>%{value:,.0f} personas (%{percent})<extra></extra>") |>
                layout(title = list(text = titulo_movil(paste("Afiliación extranjera por sección ·", sub)), x = 0.01, xanchor = "left",
-                                   font = list(size = 15)),
-                      separators = ",.", legend = list(orientation = "v", font = list(size = 11)), margin = list(t = 50)) |>
+                                   font = list(size = if (movil) 13 else 15)),
+                      separators = ",.",
+                      legend = if (movil) list(orientation = "v", x = 0, xanchor = "left", y = 0.52, yanchor = "top",
+                                               font = list(size = 10)) else list(orientation = "v", font = list(size = 11)),
+                      margin = if (movil) list(t = 70, l = 5, r = 5, b = 5) else list(t = 50)) |>
                config(displayModeBar = FALSE))
     }
     col <- switch(vista, "Personas afiliadas" = "extranjera", "Peso en la sección (%)" = "peso", "Variación interanual (%)" = "var_a")
