@@ -75,13 +75,20 @@ color_variacion <- function(x, sentido) {
 }
 
 # ── Plotly: maquetación común ───────────────────────────────────────
+#' ¿Se está dibujando para una pantalla de móvil? (lo avisa el navegador con input$movil)
+es_movil <- function() {
+  d <- shiny::getDefaultReactiveDomain()
+  !is.null(d) && isTRUE(d$input$movil)
+}
+
 eje_meses <- function(fechas, max_marcas = 15) {
+  if (es_movil()) max_marcas <- min(max_marcas, 5)
   f <- sort(unique(fechas))
   if (!length(f)) return(list(title = ""))
   paso <- max(1, ceiling(length(f) / max_marcas))
   sel <- f[seq(length(f), 1, by = -paso)]
   list(title = "", tickvals = sel, ticktext = etiqueta_mes(sel), hoverformat = "%B %Y",   # «mayo 2026» (locale es-cyl)
-       tickangle = if (length(sel) > 10) -45 else 0)
+       tickangle = if (length(sel) > 10) -45 else 0, tickfont = list(size = if (es_movil()) 10 else 12))
 }
 
 maquetar <- function(p, titulo = NULL, eje_y = "", fechas = NULL, formato_y = NULL, ...) {
@@ -89,13 +96,14 @@ maquetar <- function(p, titulo = NULL, eje_y = "", fechas = NULL, formato_y = NU
   formato_y <- formato_y %||% (if (grepl("%|pp|puntos", eje_y) || grepl("\\(%\\)|%\\)", titulo %||% "")) ",.1f" else ",.0f")
   p |>
     plotly::layout(
-      title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = 15)),
+      title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 13 else 15)),
       separators = ",.",
       xaxis = if (!is.null(fechas)) eje_meses(fechas) else list(title = ""),
       yaxis = list(title = eje_y, tickformat = formato_y, zeroline = TRUE, zerolinecolor = "#BDBDBD"),
       legend = list(orientation = "h", x = 0, y = -0.18),
       hovermode = "x unified",
-      margin = list(t = if (is.null(titulo)) 20 else 50, l = 60, r = 30, b = 40),
+      margin = if (es_movil()) list(t = if (is.null(titulo)) 20 else 45, l = 42, r = 8, b = 30)
+               else list(t = if (is.null(titulo)) 20 else 50, l = 60, r = 30, b = 40),
       font = list(family = "Arial, Helvetica, sans-serif"),
       ...
     ) |>
@@ -143,15 +151,19 @@ paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", fo
   })
   nfil <- ceiling(length(graficos) / ncol)
   fechas <- do.call(c, lapply(series, `[[`, "periodo"))
+  mh <- if (es_movil()) 0.09 else 0.05
   plotly::subplot(graficos, nrows = nfil, shareX = FALSE, titleY = FALSE,
-                  margin = c(0.05, 0.05, if (nfil > 1) 0.16 else 0.1, if (nfil > 1) 0.08 else 0.06)) |>
+                  margin = c(mh, mh, if (nfil > 1) 0.16 else 0.1, if (nfil > 1) 0.08 else 0.06)) |>
     plotly::layout(showlegend = FALSE, separators = ",.", hovermode = "x unified",
                    margin = list(t = 40, l = 60, r = 20, b = 40),
                    font = list(family = "Arial, Helvetica, sans-serif")) |>
     (\(p) { # mismas marcas de mes en todos los ejes x
-      ex <- eje_meses(fechas, max_marcas = if (ncol >= 3) 5 else 7)
+      ex <- eje_meses(fechas, max_marcas = if (es_movil()) 2 else if (ncol >= 3) 5 else 7)
       ex$tickangle <- 0
-      for (i in seq_along(graficos)) p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickvals", "ticktext", "tickangle", "hoverformat")] <- ex[c("tickvals", "ticktext", "tickangle", "hoverformat")]
+      for (i in seq_along(graficos)) {
+        p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickvals", "ticktext", "tickangle", "hoverformat", "tickfont")] <- ex[c("tickvals", "ticktext", "tickangle", "hoverformat", "tickfont")]
+        if (es_movil()) p$x$layout[[if (i == 1) "yaxis" else paste0("yaxis", i)]]$tickfont <- list(size = 9.5)
+      }
       p
     })() |>
     plotly::config(displayModeBar = FALSE)
@@ -219,28 +231,32 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
   et <- merge(g$etiquetas, valores, by = "id")
   p <- plotly::add_trace(p, data = et, x = ~x, y = ~y, type = "scatter", mode = "text",
                          text = fmt_num(et$v, dec), hoverinfo = "skip", showlegend = FALSE,
-                         textfont = list(size = if (nivel == "ccaa") 11 else 8.5, color = "#212121"))
+                         textfont = list(size = if (es_movil()) (if (nivel == "ccaa") 8.5 else 6.5) else if (nivel == "ccaa") 11 else 8.5,
+                                         color = "#212121"))
   # Traza invisible solo para dibujar la escala de color
   p <- plotly::add_trace(p, x = et$x[1], y = et$y[1], type = "scatter", mode = "markers", hoverinfo = "skip",
                          showlegend = FALSE,
                          marker = list(opacity = 0, color = dominio[1], cmin = dominio[1], cmax = dominio[2],
                                        colorscale = Map(list, esc$pos, esc$cols),
                                        showscale = TRUE,
-                                       colorbar = list(title = "", ticksuffix = sufijo, len = 0.6, thickness = 12, tickvals = esc$marcas,
+                                       colorbar = if (es_movil()) list(title = "", ticksuffix = sufijo, orientation = "h", x = 0.5, xanchor = "center",
+                                                                        y = -0.02, yanchor = "top", len = 0.9, thickness = 9, tickvals = esc$marcas,
+                                                                        tickfont = list(size = 9.5), tickformat = paste0(",.", dec, "f")) else
+                                                  list(title = "", ticksuffix = sufijo, len = 0.6, thickness = 12, tickvals = esc$marcas,
                                                        tickformat = paste0(",.", dec, "f"))))
   anot <- list()
   if (!is.null(valor_es) && !is.na(valor_es)) {
     anot <- list(list(x = 0.99, y = 0.04, xref = "paper", yref = "paper", xanchor = "right", showarrow = FALSE,
                       text = paste0("<b>España</b><br>", fmt_num(valor_es, dec), sufijo),
                       bgcolor = "rgba(255,255,255,0.9)", bordercolor = "#424242", borderwidth = 1,
-                      font = list(size = 13)))
+                      font = list(size = if (es_movil()) 10.5 else 13)))
   }
   plotly::layout(p,
-                 title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = 15)),
+                 title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 12.5 else 15)),
                  xaxis = list(visible = FALSE, fixedrange = TRUE),
                  yaxis = list(visible = FALSE, scaleanchor = "x", scaleratio = 1.25, fixedrange = TRUE),
                  annotations = anot, separators = ",.", hovermode = "closest",
-                 margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = 0),
+                 margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = if (es_movil()) 45 else 0),
                  plot_bgcolor = "white", paper_bgcolor = "white") |>
     plotly::config(displayModeBar = FALSE)
 }

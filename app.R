@@ -191,7 +191,8 @@ ui <- dashboardPage(
                         tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo")),
          titleWidth = 260),
     list(tags$li(class = "dropdown",
-                 downloadButton("btn_informe", "Descargar informe PDF", icon = icon("file-pdf"),
+                 downloadButton("btn_informe", tagList(tags$span(class = "txt-pdf-largo", "Descargar informe PDF"),
+                                                      tags$span(class = "txt-pdf-corto", "Informe PDF")), icon = icon("file-pdf"),
                                 style = "margin:6px 14px 0 0; background:#fff; color:#DD4B39; font-weight:600; border:none;")))
   )),
 
@@ -226,6 +227,17 @@ ui <- dashboardPage(
 
   dashboardBody(
     script_locale_plotly(),
+    # Avisa al servidor de si la pantalla es de móvil (solo cuando cambia), para adaptar los gráficos
+    tags$script(HTML("
+      (function() {
+        var ultimo = null;
+        function avisar() {
+          var m = window.innerWidth < 768;
+          if (m !== ultimo && window.Shiny && Shiny.setInputValue) { ultimo = m; Shiny.setInputValue('movil', m); }
+        }
+        $(document).on('shiny:connected', avisar);
+        var t; window.addEventListener('resize', function() { clearTimeout(t); t = setTimeout(avisar, 300); });
+      })();")),
     # Latido cada 25 s: evita que los proxies corten la conexión por inactividad
     tags$script(HTML("setInterval(function(){ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue('latido', Date.now()); }, 25000);")),
     tags$head(tags$style(HTML("
@@ -293,10 +305,33 @@ ui <- dashboardPage(
         .main-sidebar .shiny-input-container { padding-top: 1px !important; }
         .pie-lateral { padding-top: 4px; padding-bottom: 4px; }
       }
+      /* Móvil: cabecera compacta, cajas de dos en dos, títulos más pequeños */
       @media (max-width: 767px) {
-        .main-sidebar { padding-top: 152px; }
-        .content-wrapper { padding-top: 152px; }
+        .main-header .logo { height: 54px !important; padding: 3px 12px; }
+        .main-header .navbar { min-height: 50px; }
+        .main-header .navbar .sidebar-toggle { padding: 15px 15px; }
+        .main-header .navbar .sidebar-toggle::after { font-size: 17px; margin-left: 10px; }
+        .main-header .navbar-custom-menu { margin-top: 0; }
+        .main-header .navbar-custom-menu .btn { margin: 8px 8px 0 0 !important; padding: 5px 10px; font-size: 13px; }
+        .txt-pdf-largo { display: none; }
+        .main-sidebar { padding-top: 104px; }
+        .main-sidebar .sidebar { min-height: calc(100vh - 104px); }
+        .content-wrapper, .right-side { padding-top: 104px; }
+        .content { padding: 10px 8px; }
+        .titulo-app { font-size: 17px; min-height: 0; }
+        .fila-kpi { margin: 0 -4px; }
+        .fila-kpi > div { width: 50%; padding: 0 4px; }
+        .fila-kpi .small-box { margin-bottom: 8px; text-align: left; }
+        .fila-kpi .small-box .icon, .fila-kpi .small-box .icon-large { display: none; }
+        .fila-kpi .small-box h3 { font-size: 21px; }
+        .fila-kpi .small-box p { font-size: 11.5px; line-height: 1.3; }
+        .fila-kpi .small-box .inner { padding: 7px 8px 6px; }
+        .lectura p { font-size: 14px; }
+        h4.seccion { font-size: 15.5px; }
+        [id^='g_map_'] { height: 420px !important; }
+        .radio-inline, .checkbox-inline { margin-left: 0 !important; margin-right: 12px; }
       }
+      @media (min-width: 768px) { .txt-pdf-corto { display: none; } }
       .small-box h3 { font-size: clamp(22px, 1.6vw + 10px, 34px); }
       .small-box p  { font-size: 13px; line-height: 1.35; }
       .lectura p    { font-size: 15.5px; line-height: 1.6; margin-bottom: 10px; }
@@ -562,12 +597,14 @@ server <- function(input, output, session) {
     p <- plot_ly() |> linea(d, nombre_terr(terr()), color)
     con_comp <- hay_comp()
     if (con_comp) p <- p |> linea(s1(comp(), ind), nombre_terr(comp()), col_comp, dash = "dot", eje = "y2")
+    movil <- es_movil()
     p <- maquetar(p, titulo, fechas = d$periodo,
-                  eje_y = if (con_comp) nombre_terr(terr()) else "")
+                  eje_y = if (con_comp && !movil) nombre_terr(terr()) else "")
     if (con_comp) p <- p |> layout(
-      yaxis2 = list(overlaying = "y", side = "right", title = nombre_terr(comp()), tickformat = ",.0f",
-                    showgrid = FALSE, zeroline = FALSE),
-      margin = list(t = 50, l = 70, r = 70, b = 40))
+      yaxis = list(tickfont = list(size = if (movil) 9.5 else 12)),
+      yaxis2 = list(overlaying = "y", side = "right", title = if (movil) "" else nombre_terr(comp()), tickformat = ",.0f",
+                    showgrid = FALSE, zeroline = FALSE, tickfont = list(size = if (movil) 9.5 else 12)),
+      margin = if (movil) list(t = 45, l = 52, r = 58, b = 30) else list(t = 50, l = 70, r = 70, b = 40))
     p
   }
   # Barras de variación del territorio + línea de puntos de la comparación
@@ -587,7 +624,8 @@ server <- function(input, output, session) {
     maquetar(p, titulo, fechas = dt$periodo, eje_y = trimws(suf), formato_y = if (grepl("%|pp", suf)) ",.1f" else ",.0f")
   }
   paneles_ind <- function(inds, nombres, colores = paleta, ncol = 2, id = terr()) {
-    paneles(setNames(lapply(inds, function(i) s1(id, i)), nombres), colores = colores, ncol = ncol)
+    paneles(setNames(lapply(inds, function(i) s1(id, i)), nombres), colores = colores,
+            ncol = if (es_movil()) min(ncol, 2) else ncol)
   }
   # Barras de variación interanual por grupos, territorio frente a comparación
   barras_grupos <- function(grupos, titulo, sentido = 1) {
