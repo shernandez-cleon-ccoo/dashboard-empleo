@@ -74,7 +74,9 @@ eje_meses <- function(fechas, max_marcas = 15) {
        tickangle = if (length(sel) > 10) -45 else 0)
 }
 
-maquetar <- function(p, titulo = NULL, eje_y = "", fechas = NULL, formato_y = ",.0f", ...) {
+maquetar <- function(p, titulo = NULL, eje_y = "", fechas = NULL, formato_y = NULL, ...) {
+  # Porcentajes y puntos: un decimal en las etiquetas del eje
+  formato_y <- formato_y %||% (if (grepl("%|pp|puntos", eje_y) || grepl("\\(%\\)|%\\)", titulo %||% "")) ",.1f" else ",.0f")
   p |>
     plotly::layout(
       title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = 15)),
@@ -116,7 +118,7 @@ barras <- function(p, d, nombre, color, dec = 0, eje = "y", sufijo = "") {
 # ── Paneles pequeños: una serie por panel, cada uno con su propio eje ──
 #' series: lista con nombre -> data.frame(periodo, y). Sirve cuando las
 #' series tienen escalas muy distintas (sectores, edad, tipos de prestación).
-paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", formato = ",.0f") {
+paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", formato = if (grepl("%", sufijo)) ",.1f" else ",.0f") {
   # Fuera las series vacías o siempre a cero (p. ej. subsidio agrario fuera de Andalucía y Extremadura)
   series <- series[vapply(series, function(d) !is.null(d) && nrow(d) > 0 && any(d$y != 0, na.rm = TRUE), logical(1))]
   if (!length(series)) return(grafico_vacio())

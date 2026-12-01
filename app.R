@@ -185,7 +185,7 @@ ui_mapa <- function(id) tagList(
 )
 
 ui <- dashboardPage(
-  skin = "red",
+  skin = "red", title = "Empleo y paro · CCOO Castilla y León",
   do.call(dashboardHeader, c(
     list(title = tags$a(href = "https://www.ccoo.es/castillayleon", target = "_blank", title = "CCOO Castilla y León",
                         tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo")),
@@ -464,7 +464,7 @@ server <- function(input, output, session) {
     if (!nrow(d)) return(grafico_vacio())
     p <- plot_ly() |> linea(d, nombre_terr(terr()), col_afil, dec = dec, sufijo = sufijo)
     if (hay_comp()) p <- p |> linea(s1(comp(), ind, col), nombre_terr(comp()), col_comp, dec = dec, dash = "dot", sufijo = sufijo)
-    maquetar(p, titulo, fechas = d$periodo, formato_y = if (dec == 0) ",.0f" else ",.1f")
+    maquetar(p, titulo, fechas = d$periodo, formato_y = if (dec == 0 && !grepl("%", sufijo)) ",.0f" else ",.1f")
   }
   # Volúmenes: el territorio en el eje izquierdo y la comparación (puntos) en el
   # derecho, cada uno con su escala, para que ninguna serie parezca plana
@@ -495,7 +495,7 @@ server <- function(input, output, session) {
     if (hay_comp() && suf != "") {
       p <- p |> linea(s1(comp(), ind, col), nombre_terr(comp()), col_comp, dec = 2, dash = "dot", sufijo = suf)
     }
-    maquetar(p, titulo, fechas = dt$periodo, eje_y = trimws(suf), formato_y = if (grepl("pct|pp", suf)) ",.1f" else ",.0f")
+    maquetar(p, titulo, fechas = dt$periodo, eje_y = trimws(suf), formato_y = if (grepl("%|pp", suf)) ",.1f" else ",.0f")
   }
   paneles_ind <- function(inds, nombres, colores = paleta, ncol = 2, id = terr()) {
     paneles(setNames(lapply(inds, function(i) s1(id, i)), nombres), colores = colores, ncol = ncol)
@@ -776,7 +776,7 @@ server <- function(input, output, session) {
             customdata = paste0(fmt_num(d$extranjera), " de ", fmt_num(d$total), " personas afiliadas"),
             hovertemplate = paste0("%{y}: %{x:,.", dec, "f}", suf, "<br>%{customdata}<extra></extra>")) |>
       maquetar(paste(titulo, "·", sub)) |>
-      layout(yaxis = list(title = ""), xaxis = list(title = "", tickformat = if (dec == 0) ",.0f" else ",.1f"),
+      layout(yaxis = list(title = ""), xaxis = list(title = "", tickformat = if (dec == 0 && !grepl("%", suf)) ",.0f" else ",.1f"),
              hovermode = "closest", margin = list(l = 260, r = 70, b = 60), annotations = aviso_cnae)
   })
 
@@ -851,7 +851,7 @@ server <- function(input, output, session) {
                          hovertemplate = paste0(nombre_terr(i), ": %{x:,.1f} %<extra></extra>"))
     }
     maquetar(p, "Reparto del paro por sector (% del total)") |>
-      layout(barmode = "group", yaxis = list(title = ""), xaxis = list(title = "", tickformat = ",.0f"),
+      layout(barmode = "group", yaxis = list(title = ""), xaxis = list(title = "", tickformat = ",.1f"),
              hovermode = "closest", margin = list(l = 130, r = 50))
   })
   output$g_sect_paro <- renderPlotly(paneles_ind(sectores$paro, sectores$sector,

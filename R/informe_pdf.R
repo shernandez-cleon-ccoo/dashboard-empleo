@@ -159,7 +159,7 @@ g_cuota_paro <- function(ctx) {
     geom_text(aes(label = paste0(fmt_num(cuota, 1), " %")), position = position_dodge(width = 0.8),
               hjust = -0.15, size = 2.3) +
     scale_fill_manual(values = c(col_paro, "#BDBDBD")) +
-    scale_x_continuous(labels = inf_num, expand = expansion(mult = c(0, 0.18))) +
+    scale_x_continuous(labels = inf_num1, expand = expansion(mult = c(0, 0.18))) +
     labs(title = "Reparto del paro por sector", subtitle = paste("% del total ·", etiqueta_mes(ctx$per))) +
     inf_tema() + theme(panel.grid.major.y = element_blank(), panel.grid.major.x = element_line())
 }
@@ -186,7 +186,7 @@ g_prest_estructura <- function(ctx) {
   ggplot(d, aes(periodo, y, fill = tipo)) + geom_col(width = 25) +
     scale_fill_manual(values = c(Contributiva = "#1F5A96", Subsidio = "#6BAED6", RAI = "#F39C12", `Subsidio agrario` = "#90C057"),
                       breaks = unname(tipos)) +
-    scale_y_continuous(labels = inf_num, limits = c(0, 100.5)) + inf_eje_meses(d$periodo) +
+    scale_y_continuous(labels = inf_num1, limits = c(0, 100.5)) + inf_eje_meses(d$periodo) +
     labs(title = "Reparto por tipo de prestación", subtitle = paste(nombre_terr(ctx$terr), "· % del total")) + inf_tema()
 }
 
