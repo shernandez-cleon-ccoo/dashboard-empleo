@@ -196,8 +196,8 @@ ui <- dashboardPage(
     sidebarMenu(
       id = "tabs",
       selectInput("periodo", "Mes de referencia:", choices = opciones_periodo, selected = opciones_periodo[1]),
-      radioButtons("tipo", "Tipo de análisis:", inline = TRUE, selected = "ccaa",
-                   choices = c("Nacional" = "nac", "Autonómico" = "ccaa", "Provincial" = "prov")),
+      selectInput("tipo", "Tipo de análisis:", selected = "ccaa",
+                  choices = c("Nacional" = "nac", "Autonómico" = "ccaa", "Provincial" = "prov")),
       selectizeInput("territorio", "Territorio:", choices = opciones_territorio("ccaa"), selected = "CA07"),
       conditionalPanel("input.tipo != 'nac'",
         selectizeInput("comparacion", "Comparar con:", choices = opciones_territorio("ccaa", TRUE), selected = "ES")),
