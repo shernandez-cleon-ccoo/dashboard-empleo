@@ -2960,7 +2960,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "d1a01e8e243d54a2325318c6456d5ebf"
+      "checksum": "7180417890d6dc985296c6aa9452e537"
     },
     "config_fuentes.R": {
       "checksum": "13294525dcc0259c3009746b575b0de3"
@@ -3575,7 +3575,7 @@
       "checksum": "ce1ae7ed055219bf88f4f18861a89768"
     },
     "R/panel.R": {
-      "checksum": "4ad7f39d7c73f9762d8347c108b4d4d1"
+      "checksum": "ec29641a7ce86e80432564932b9714cb"
     },
     "R/secciones.R": {
       "checksum": "c3287df9306f9eff46a479542bf52809"
@@ -3584,7 +3584,7 @@
       "checksum": "4b6ec7a3b666beb0db8d929d4c6a8c42"
     },
     "R/utils_app.R": {
-      "checksum": "2775fe5ac4a0a58b44140dd8877aaa82"
+      "checksum": "ef19c37e2849af50a6992caf5c910b73"
     },
     "www/logo_ccoo.png": {
       "checksum": "ad1a730ab89c9630dd42a86578924f17"
