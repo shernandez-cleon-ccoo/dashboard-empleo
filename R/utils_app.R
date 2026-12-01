@@ -306,7 +306,7 @@ titulo_movil <- function(t) {
 #' Barras agrupadas por categoría: verticales en ordenador y horizontales en móvil
 #' (en pantalla estrecha los nombres de las categorías no caben debajo de las barras).
 #' series: lista de list(nombre, v, color), con v en el orden de cats.
-barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 2) {
+barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 1) {
   movil <- es_movil()
   todos <- unlist(lapply(series, `[[`, "v"))
   rango <- range(c(0, todos), na.rm = TRUE)

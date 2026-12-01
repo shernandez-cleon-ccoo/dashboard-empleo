@@ -173,9 +173,9 @@ frases_lectura <- function(t, cmp, m) {
       "En ", mes_largo(m), ", la afiliación media a la Seguridad Social ", en_terr(t), " se sitúa en ",
       fmt_num(a$valor), " personas. ",
       if (!is.na(a$var_m_abs)) paste0("Respecto al mes anterior ", verbo(a$var_m_abs, "aumenta", "disminuye"),
-                                       " en ", fmt_num(abs(a$var_m_abs)), " personas, un ", fmt_num(abs(a$var_m_pct), 2), " %. "),
+                                       " en ", fmt_num(abs(a$var_m_abs)), " personas, un ", fmt_num(abs(a$var_m_pct), 1), " %. "),
       if (!is.na(a$var_a_abs)) paste0("En el último año ", verbo(a$var_a_abs, "crece", "cae"), " en ",
-                                       fmt_num(abs(a$var_a_abs)), " personas, un ", fmt_num(abs(a$var_a_pct), 2), " %."))
+                                       fmt_num(abs(a$var_a_abs)), " personas, un ", fmt_num(abs(a$var_a_pct), 1), " %."))
   }
   frases$afil_ctx <- contexto_historico(t, "afiliacion", m, 1, "la afiliación de este mes")
   pa <- dato(t, "paro", m)
@@ -184,9 +184,9 @@ frases_lectura <- function(t, cmp, m) {
     frases$paro <- paste0(
       "El paro registrado alcanza a ", fmt_num(pa$valor), " personas. ",
       if (!is.na(pa$var_m_abs)) paste0("En el mes ", verbo(pa$var_m_abs, "sube", "baja"), " en ",
-                                        fmt_num(abs(pa$var_m_abs)), " personas, un ", fmt_num(abs(pa$var_m_pct), 2), " %. "),
+                                        fmt_num(abs(pa$var_m_abs)), " personas, un ", fmt_num(abs(pa$var_m_pct), 1), " %. "),
       if (!is.na(pa$var_a_abs)) paste0("En el último año ", verbo(pa$var_a_abs, "sube", "baja"), " en ",
-                                        fmt_num(abs(pa$var_a_abs)), " personas, un ", fmt_num(abs(pa$var_a_pct), 2), " %. "),
+                                        fmt_num(abs(pa$var_a_abs)), " personas, un ", fmt_num(abs(pa$var_a_pct), 1), " %. "),
       if (!is.null(pm)) paste0("Las mujeres son el ", fmt_num(pm$valor, 1), " % de la población en paro"),
       if (!is.null(pm) && !is.null(pe)) paste0(" y las personas extranjeras, el ", fmt_num(pe$valor, 1), " %."),
       if (!is.null(pm) && is.null(pe)) ".")
@@ -197,7 +197,7 @@ frases_lectura <- function(t, cmp, m) {
     frases$ext <- paste0(
       "La afiliación de personas extranjeras", if (ae$periodo < m) paste0(" (último dato, ", mes_largo(ae$periodo), ")"),
       " es de ", fmt_num(ae$valor), " personas, ", fmt_num(abs(ae$var_a_abs)), " ",
-      verbo(ae$var_a_abs, "más", "menos"), " que hace un año, un ", fmt_num(abs(ae$var_a_pct), 2), " %",
+      verbo(ae$var_a_abs, "más", "menos"), " que hace un año, un ", fmt_num(abs(ae$var_a_pct), 1), " %",
       if (!is.null(pe_a)) paste0(". Supone el ", fmt_num(pe_a$valor, 1), " % de la afiliación total"), ".")
   }
   ct <- dato(t, "contratos", m); tm <- dato(t, "temporalidad", m)
@@ -212,8 +212,8 @@ frases_lectura <- function(t, cmp, m) {
       ev_a <- if (a$var_a_pct >= ac$var_a_pct) "mejor" else "peor"
       ev_p <- if (pa$var_a_pct <= pc$var_a_pct) "mejor" else "peor"
       frases$comp <- paste0(
-        "Como referencia, ", en_terr(cmp), " la afiliación varía un ", fmt_signo(ac$var_a_pct, 2, " %"),
-        " interanual y el paro un ", fmt_signo(pc$var_a_pct, 2, " %"), ". ",
+        "Como referencia, ", en_terr(cmp), " la afiliación varía un ", fmt_signo(ac$var_a_pct, 1, " %"),
+        " interanual y el paro un ", fmt_signo(pc$var_a_pct, 1, " %"), ". ",
         if (ev_a == ev_p) paste0("Por tanto, ", en_terr(t), " tanto la afiliación como el paro evolucionan ", ev_a,
                                  " que ", en_terr(cmp), ".")
         else paste0("Por tanto, ", en_terr(t), " la afiliación evoluciona ", ev_a, " que ", en_terr(cmp),
@@ -718,7 +718,7 @@ server <- function(input, output, session) {
     suf <- if (grepl("pct", col)) " %" else if (es_ratio(ind)) " pp" else ""
     # En %, la etiqueta emergente añade la variación en personas
     con_personas <- function(d, id) {
-      if (suf != " %") return(paste0(fmt_signo(d$y, if (suf == "") 0 else 2), suf))
+      if (suf != " %") return(paste0(fmt_signo(d$y, if (suf == "") 0 else 1), suf))
       a <- s1(id, ind, paste0("var_", tipo, "_abs"))
       paste0(fmt_signo(d$y, 1, " %"), " · ", fmt_signo(a$y[match(d$periodo, a$periodo)], 0), " personas")
     }
@@ -772,9 +772,9 @@ server <- function(input, output, session) {
     }
     ratio <- cat$tipo == "ratio"
     linea_var <- function(abs, pct) {
-      if (ratio) fmt_signo(abs, 2, " pp")
+      if (ratio) fmt_signo(abs, 1, " pp")
       else if (cat$tipo == "saldo") fmt_signo(abs, 0)
-      else paste0(fmt_signo(abs, 0), " · ", fmt_signo(pct, 2, " %"))
+      else paste0(fmt_signo(abs, 0), " · ", fmt_signo(pct, 1, " %"))
     }
     valor <- paste0(fmt_num(r$valor, cat$dec), if (ratio && grepl("%", cat$etiqueta)) " %" else "")
     sub <- paste0(if (pendiente) paste0("<span style='background:rgba(0,0,0,.18);padding:1px 6px;border-radius:3px;'><b>Datos de ",
@@ -851,7 +851,7 @@ server <- function(input, output, session) {
       m <- datos_m()
       resaltar <- if (terr() == "ES") NULL else if (m$nivel == "ccaa") m$ccaa else terr()
       mapa_territorios(geo, m$nivel, m$d, sentido = m$sentido, divergente = m$divergente,
-                       dec = if (m$col == "valor") 1 else 2, sufijo = m$sufijo,
+                       dec = 1, sufijo = m$sufijo,
                        resaltar = resaltar, valor_es = m$es, titulo = m$titulo)
     })
     output[[paste0("r_", id, "_ui")]] <- renderUI({
@@ -883,10 +883,10 @@ server <- function(input, output, session) {
               marker = list(color = colores),
               # Positivos: la cifra al final de la barra. Negativos: a la derecha del cero (ver
               # anotaciones), para que no pise el nombre del territorio
-              text = ifelse(d$v >= 0, paste0(fmt_num(d$v, if (m$col == "valor") 1 else 2), m$sufijo), ""),
+              text = ifelse(d$v >= 0, paste0(fmt_num(d$v, 1), m$sufijo), ""),
               textposition = "outside",
               cliponaxis = FALSE, textfont = list(size = if (peq) 9 else 11),
-              hovertemplate = paste0("%{y}: %{x:,.2f}", m$sufijo, "<extra></extra>")) |>
+              hovertemplate = paste0("%{y}: %{x:,.1f}", m$sufijo, "<extra></extra>")) |>
         maquetar(paste0(if (ambito == "ES") "Ranking" else paste("Ranking ·", nombre_terr(ambito)),
                         if (!is.null(puesto)) paste0("<br><span style='font-size:12px;color:#666'>", puesto, "</span>"))) |>
         layout(yaxis = list(title = "", tickfont = list(size = if (peq) 9 else 11)),
@@ -1057,9 +1057,9 @@ server <- function(input, output, session) {
       return(plot_ly(d, labels = ~etiqueta_seccion, values = ~extranjera, type = "pie", sort = FALSE,
                      # En móvil la tarta arriba y la leyenda debajo (a un lado no cabe)
                      domain = if (movil) list(x = c(0, 1), y = c(0.56, 1)) else list(x = c(0, 1), y = c(0, 1)),
-                     textinfo = "percent", textposition = "inside", insidetextorientation = "radial",
+                     texttemplate = "%{percent:.1%}", textposition = "inside", insidetextorientation = "radial",
                      marker = list(colors = colorRampPalette(c(col_paro, "#F5B7B1", "#BDBDBD", "#5D6D7E"))(nrow(d))),
-                     hovertemplate = "%{label}<br>%{value:,.0f} personas (%{percent})<extra></extra>") |>
+                     hovertemplate = "%{label}<br>%{value:,.0f} personas (%{percent:.1%})<extra></extra>") |>
                layout(title = list(text = titulo_movil(paste("Afiliación extranjera por sección ·", sub)), x = 0.01, xanchor = "left",
                                    font = list(size = if (movil) 13 else 15)),
                       separators = ",.",
