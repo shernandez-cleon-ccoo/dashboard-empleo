@@ -22,7 +22,7 @@ ultimos_meses_panel <- function(ruta_panel, hoy = Sys.Date()) {
 
 #' TRUE si no hay panel, o si le falta el último mes que ya debería estar
 #' publicado y no se ha intentado en las últimas `horas_entre_intentos` horas.
-panel_necesita_actualizar <- function(ruta_panel = "data/panel.rds", horas_entre_intentos = 6) {
+panel_necesita_actualizar <- function(ruta_panel = "data/panel.rds", horas_entre_intentos = 0.5) {
   if (!file.exists(ruta_panel)) return(TRUE)
   ultimos <- ultimos_meses_panel(ruta_panel)
   if (!anyNA(ultimos) && min(ultimos) >= mes_esperado()) return(FALSE)

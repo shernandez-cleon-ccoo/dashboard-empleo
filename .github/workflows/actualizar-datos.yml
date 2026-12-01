@@ -20,7 +20,6 @@ on:
     - cron: "23 7,8,9,10,11,13,16 2-7 * *"
     - cron: "37 9,14 10-20 * *"
     - cron: "47 6 * * *"
-    - cron: "41 15 1 12 *"   # PRUEBA TEMPORAL (borrar)
   workflow_dispatch:
     inputs:
       forzar:

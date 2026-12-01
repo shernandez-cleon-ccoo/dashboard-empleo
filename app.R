@@ -19,11 +19,10 @@ suppressPackageStartupMessages({
 for (f in c("R/territorios.R", "R/secciones.R", "R/panel.R", "R/utils_app.R", "R/actualizacion.R", "R/informe_pdf.R")) source(f, encoding = "UTF-8")
 
 ruta_panel <- Sys.getenv("PANEL_RDS", "data/panel.rds")
-# Los datos los actualiza GitHub y Connect Cloud vuelve a publicar la app. La
-# descarga dentro de la propia app solo se activa a petición (AUTOACTUALIZAR=si):
-# en Connect Cloud gasta memoria, puede tumbar la sesión y lo descargado se pierde
-# en el siguiente reinicio.
-autoactualizar <- Sys.getenv("AUTOACTUALIZAR", "no") == "si"
+# Los datos los actualiza GitHub y Connect Cloud vuelve a publicar la app. Como
+# respaldo, si la app ve que falta el último mes publicado (GitHub aún no ha pasado),
+# lo descarga ella misma en segundo plano. Se desactiva con AUTOACTUALIZAR=no.
+autoactualizar <- Sys.getenv("AUTOACTUALIZAR", "si") == "si"
 
 # Sin ningún dato no hay nada que enseñar: la primera vez se descarga todo
 # antes de arrancar (tarda unos minutos). Lo normal es subir data/panel.rds.
@@ -34,10 +33,18 @@ if (!file.exists(ruta_panel)) {
   if (!file.exists(ruta_panel)) stop("No hay datos y la descarga ha fallado. Revisa los mensajes del log.")
 }
 
-# Con datos ya disponibles, la búsqueda de meses nuevos va en segundo plano
-proceso_bg <- if (autoactualizar) tryCatch(lanzar_actualizacion_bg(ruta_panel),
-                                           error = function(e) { message("✖ ", conditionMessage(e)); NULL })
+# Con datos ya disponibles, la búsqueda de meses nuevos va en segundo plano. Se
+# comprueba al arrancar, cada vez que alguien abre la app y cada 30 minutos mientras
+# hay alguien conectado (si falta el mes esperado y no se ha intentado en la última media hora).
+proceso_bg <- NULL
 bg_resultado_mostrado <- FALSE
+comprobar_actualizacion <- function() {
+  if (!autoactualizar || (!is.null(proceso_bg) && proceso_bg$is_alive())) return(invisible(FALSE))
+  p <- tryCatch(lanzar_actualizacion_bg(ruta_panel), error = function(e) { message("✖ ", conditionMessage(e)); NULL })
+  if (!is.null(p)) { proceso_bg <<- p; bg_resultado_mostrado <<- FALSE }
+  invisible(!is.null(p))
+}
+comprobar_actualizacion()
 
 # Estado del proceso en segundo plano: "no", "en_curso" o "terminado"
 estado_bg <- function() {
@@ -487,6 +494,8 @@ server <- function(input, output, session) {
     valueFunc = function() { cargar_datos(); Sys.time() }
   )
   estado <- reactive({ invalidateLater(3000); estado_bg() })
+  # Respaldo de GitHub: al abrir la app y cada 30 minutos, mira si falta el último mes publicado
+  observe({ invalidateLater(30 * 60 * 1000); comprobar_actualizacion() })
 
   observeEvent(version_datos(), {
     nuevas <- periodos_disponibles()
