@@ -221,6 +221,11 @@ ui <- dashboardPage(
   dashboardBody(
     tags$head(tags$style(HTML("
       .content-wrapper { background:#fff; }
+      /* Cajas de datos clave: todas las de una fila con la misma altura */
+      .fila-kpi { display: flex; flex-wrap: wrap; }
+      .fila-kpi > div { display: flex; flex-direction: column; }
+      .fila-kpi > div > .shiny-html-output { flex: 1; display: flex; flex-direction: column; }
+      .fila-kpi .small-box { flex: 1; min-height: 172px; }
       /* Cabecera fija con el logo de CCOO, siempre visible */
       .main-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1030; }
       .main-header { max-height: none; }
@@ -258,9 +263,9 @@ ui <- dashboardPage(
         # ── RESUMEN ──────────────────────────────────────────────────
         tabItem("resumen",
           uiOutput("aviso_resumen"),
-          fluidRow(valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
+          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
                    valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_contratos", 3)),
-          fluidRow(valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
+          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
                    valueBoxOutput("kpi_paro_ext", 3), valueBoxOutput("kpi_prest", 3)),
           fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
           fluidRow(caja(ancho = 6, plotlyOutput("g_res_afil", height = "300px")),
@@ -290,7 +295,7 @@ ui <- dashboardPage(
         # ── AFILIACIÓN EXTRANJERA ────────────────────────────────────
         tabItem("extranjera",
           uiOutput("aviso_ext"),
-          fluidRow(valueBoxOutput("kpi_ext_afil", 3), valueBoxOutput("kpi_ext_peso", 3),
+          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_ext_afil", 3), valueBoxOutput("kpi_ext_peso", 3),
                    valueBoxOutput("kpi_ext_ue", 3), valueBoxOutput("kpi_ext_no_ue", 3)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_ext_serie", height = "320px")),
                    caja(ancho = 6, plotlyOutput("g_ext_va", height = "320px"))),
@@ -351,7 +356,7 @@ ui <- dashboardPage(
 
         # ── CONTRATOS ────────────────────────────────────────────────
         tabItem("contratos",
-          fluidRow(valueBoxOutput("kpi_contr_total", 4), valueBoxOutput("kpi_contr_indef", 4),
+          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_contr_total", 4), valueBoxOutput("kpi_contr_indef", 4),
                    valueBoxOutput("kpi_contr_temp", 4)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_contratos", height = "330px")),
                    caja(ancho = 6, plotlyOutput("g_peso_indef", height = "330px"))),
@@ -363,7 +368,7 @@ ui <- dashboardPage(
         tabItem("prestaciones",
           fluidRow(column(4, radioButtons("prest_modo", "Mostrar las cifras como:", inline = FALSE,
                                           choices = c("Personas beneficiarias", "% sobre el total de prestaciones")))),
-          fluidRow(valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
+          fluidRow(class = "fila-kpi", valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
                    valueBoxOutput("kpi_prest_subs", 2), valueBoxOutput("kpi_prest_rai", 2),
                    valueBoxOutput("kpi_prest_agr", 2)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_prest_estructura", height = "320px")),
