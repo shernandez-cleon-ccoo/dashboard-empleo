@@ -215,7 +215,11 @@ ui <- dashboardPage(
     ),
     tags$div(style = "padding:15px; font-size:12px; color:#ccc;",
              "Fuentes: TGSS (afiliación) y SEPE (paro registrado, contratos y prestaciones).",
-             tags$br(), tags$br(), uiOutput("fecha_datos", inline = TRUE))
+             tags$br(), tags$br(), uiOutput("fecha_datos", inline = TRUE),
+             tags$br(), tags$br(),
+             tags$a(href = "https://x.com/serherval", target = "_blank", rel = "noopener",
+                    style = "color:#fff; font-size:13px; text-decoration:none;",
+                    icon("x-twitter"), " @serherval"))
   ),
 
   dashboardBody(
