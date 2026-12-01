@@ -80,7 +80,7 @@ eje_meses <- function(fechas, max_marcas = 15) {
   if (!length(f)) return(list(title = ""))
   paso <- max(1, ceiling(length(f) / max_marcas))
   sel <- f[seq(length(f), 1, by = -paso)]
-  list(title = "", tickvals = sel, ticktext = etiqueta_mes(sel), hoverformat = "%m/%Y",
+  list(title = "", tickvals = sel, ticktext = etiqueta_mes(sel), hoverformat = "%B %Y",   # «mayo 2026» (locale es-cyl)
        tickangle = if (length(sel) > 10) -45 else 0)
 }
 
@@ -261,3 +261,22 @@ marca_cnae <- function(p) {
     y = -0.12, yref = "paper", showarrow = FALSE, font = list(size = 11, color = "#666"))))
   p
 }
+
+#' Idioma de plotly: meses en castellano y en minúscula en las etiquetas emergentes.
+#' Se registra en el navegador con este script (va en la UI de la app).
+script_locale_plotly <- function() htmltools::attachDependencies(htmltools::tags$script(htmltools::HTML("
+  (function registrar() {
+    if (!window.Plotly) { return setTimeout(registrar, 50); }
+    Plotly.register({moduleType: 'locale', name: 'es-cyl', dictionary: {}, format: {
+      days: ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],
+      shortDays: ['dom','lun','mar','mié','jue','vie','sáb'],
+      months: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+      shortMonths: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
+      date: '%d/%m/%Y', decimal: ',', thousands: '.'
+    }});
+    Plotly.setPlotConfig({locale: 'es-cyl'});
+  })();
+")),
+  # plotly.js se carga ya con la página (y no con el primer gráfico) para que el idioma
+  # esté registrado antes de dibujar nada
+  c(tryCatch(list(plotly:::plotlyMainBundle()), error = function(e) list()), htmlwidgets::getDependency("plotly", "plotly")))

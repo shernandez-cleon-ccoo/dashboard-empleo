@@ -219,6 +219,7 @@ ui <- dashboardPage(
   ),
 
   dashboardBody(
+    script_locale_plotly(),
     tags$head(tags$style(HTML("
       .content-wrapper { background:#fff; }
       /* Cajas de datos clave: todas las de una fila con la misma altura */
