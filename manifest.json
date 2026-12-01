@@ -2960,7 +2960,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "8eed6beb70b00b3dcffd73f92a6a5f17"
+      "checksum": "29679955e6045b1e6cfffbf3a48935d6"
     },
     "config_fuentes.R": {
       "checksum": "7ae55e67bf59033cd7d1613b1d7d2e1b"
@@ -3584,7 +3584,7 @@
       "checksum": "4b6ec7a3b666beb0db8d929d4c6a8c42"
     },
     "R/utils_app.R": {
-      "checksum": "8c38ea442e53b50da49946b71110f400"
+      "checksum": "bd9e3c88c530564932c581bf37195641"
     },
     "www/logo_ccoo.png": {
       "checksum": "ad1a730ab89c9630dd42a86578924f17"
