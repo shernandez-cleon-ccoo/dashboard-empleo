@@ -24,7 +24,10 @@ dashboard_empleo/
 ```
 
 Pestañas: Resumen, Afiliación total, Afiliación extranjera, Perfil del paro, Sectores, Contratación y Prestaciones.
-Cada pestaña tiene su mapa y su ranking territorial con un selector corto. El botón «Descargar informe PDF»
+El «Tipo de análisis» (nacional, autonómico o provincial) decide qué territorios se pueden elegir, con qué se compara
+por defecto (la comunidad de la provincia; España para una comunidad) y el nivel de mapas y rankings (en provincial,
+mapa de todas las provincias y ranking con las de su comunidad). Cada pestaña tiene su mapa y su ranking con un
+selector corto. El botón «Descargar informe PDF»
 de la cabecera genera un informe con el territorio, la comparación, el mes y el periodo elegidos.
 
 ## Primer uso

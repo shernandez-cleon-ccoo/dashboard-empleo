@@ -190,18 +190,20 @@ g_prest_estructura <- function(ctx) {
     labs(title = "Reparto por tipo de prestación", subtitle = paste(nombre_terr(ctx$terr), "· % del total")) + inf_tema()
 }
 
-# Mapa provincial de la variación interanual (con el territorio elegido remarcado)
+# Mapa de la variación interanual por comunidad o por provincia, según el tipo
+# de análisis (con el territorio elegido remarcado)
 g_mapa <- function(ctx, ind, titulo, sentido = 1, p = ctx$per) {
   if (is.null(ctx$geo)) return(inf_vacio(titulo, "Faltan los contornos de los mapas"))
-  pol <- ctx$geo$prov$poligonos
+  nivel <- ctx$nivel_mapa %||% "prov"
+  pol <- ctx$geo[[nivel]]$poligonos
   pol$grupo <- paste(pol$id, cumsum(is.na(pol$x)))
   pol <- pol[!is.na(pol$x), ]
-  v <- ctx$panel |> dplyr::filter(indicador == ind, periodo == p, startsWith(id, "PR")) |> dplyr::select(id, v = var_a_pct)
+  v <- ctx$panel |> dplyr::filter(indicador == ind, periodo == p, startsWith(id, if (nivel == "prov") "PR" else "CA")) |> dplyr::select(id, v = var_a_pct)
   if (!nrow(v) || all(is.na(v$v))) return(inf_vacio(titulo))
   pol <- dplyr::left_join(pol, v, by = "id")
   esc <- escala_mapa(v$v, TRUE, sentido)
-  marcar <- if (startsWith(ctx$terr, "PR")) ctx$terr else if (startsWith(ctx$terr, "CA"))
-    territorios$id[territorios$padre %in% ctx$terr & territorios$nivel == "Provincia"] else character()
+  marcar <- if (ctx$terr == "ES") character() else if (nivel == "ccaa" && startsWith(ctx$terr, "PR"))
+    territorios$padre[territorios$id == ctx$terr] else ctx$terr
   ggplot(pol, aes(x, y, group = grupo)) +
     geom_polygon(aes(fill = v), colour = "white", linewidth = 0.15) +
     geom_polygon(data = pol[pol$id %in% marcar, ], fill = NA, colour = "#212121", linewidth = 0.45) +
@@ -211,7 +213,8 @@ g_mapa <- function(ctx, ind, titulo, sentido = 1, p = ctx$per) {
                          labels = function(x) paste0(fmt_num(x, if (all(x == round(x), na.rm = TRUE)) 0 else 1), " %"),
                          na.value = "#E0E0E0") +
     coord_quickmap() +
-    labs(title = titulo, subtitle = paste("Variación interanual por provincia ·", etiqueta_mes(p))) +
+    labs(title = titulo, subtitle = paste("Variación interanual por", if (nivel == "prov") "provincia" else "comunidad autónoma",
+                                          "·", etiqueta_mes(p))) +
     theme_void(base_size = 8.5, base_family = "sans") +
     theme(plot.title = element_text(size = 9.5, face = "bold", colour = "#333333"),
           plot.subtitle = element_text(size = 7.5, colour = "#666666"),
@@ -352,7 +355,7 @@ generar_informe <- function(archivo, ctx) {
     celda(g_grupos(ctx, c(afiliacion = "Total", afil_mujeres = "Mujeres", afil_hombres = "Hombres",
                           afil_general = "R. General", afil_autonomos = "Autónomos/as"),
                    "Afiliación por grupo"), 3, 1),
-    celda(g_mapa(ctx, "afiliacion", "Afiliación media por provincia", 1), 3, 2)
+    celda(g_mapa(ctx, "afiliacion", "Afiliación media por territorio", 1), 3, 2)
   ), filas = 3, alturas = c(1, 1, 1.15))
 
   # 3 · Afiliación extranjera (con su propio mes de publicación)
@@ -365,7 +368,7 @@ generar_informe <- function(archivo, ctx) {
     celda(g_peso(ctx, "peso_mujeres_afil_ext", "Peso de las mujeres en la afiliación extranjera", "#8E44AD", hasta = pe), 2, 2),
     celda(g_grupos(ctx, c(afil_extranjera = "Total", afil_ext_mujeres = "Mujeres", afil_ext_ue = "Unión Europea",
                           afil_ext_no_ue = "Fuera de la UE"), "Afiliación extranjera por grupo", p = pe), 3, 1),
-    celda(g_mapa(ctx, "afil_extranjera", "Afiliación extranjera por provincia", 1, p = pe), 3, 2)
+    celda(g_mapa(ctx, "afil_extranjera", "Afiliación extranjera por territorio", 1, p = pe), 3, 2)
   ), filas = 3, alturas = c(1, 1, 1.15))
 
   # 4 · Paro registrado
@@ -379,7 +382,7 @@ generar_informe <- function(archivo, ctx) {
                           paro_menores25 = "Menores de 25", paro_25ymas = "25 y más",
                           paro_espanoles = "Españoles/as", paro_extranjeros = "Extranjeros/as"),
                    "Paro registrado por grupo"), 3, 1),
-    celda(g_mapa(ctx, "paro", "Paro registrado por provincia", -1), 3, 2)
+    celda(g_mapa(ctx, "paro", "Paro registrado por territorio", -1), 3, 2)
   ), filas = 3, alturas = c(1, 1, 1.15))
 
   # 5 · Sectores y contratación
@@ -409,7 +412,7 @@ generar_informe <- function(archivo, ctx) {
     "En los porcentajes de reparto (pesos, temporalidad) las variaciones se expresan en puntos. En los gráficos de volumen, el territorio de comparación se dibuja con su propia escala en el eje derecho.",
     "Sectores: la afiliación incluye el Régimen General (con los sistemas especiales agrario y de hogar) y Autónomos; quedan fuera Mar y Carbón. El paro por sector es el del último empleo.",
     "Cambio de CNAE: hasta diciembre de 2025 la actividad se clasifica con la CNAE-2009 y desde enero de 2026 con la CNAE-2025. No se comparan periodos con clasificaciones distintas: en 2026 la variación por sector se mide desde enero de 2026.",
-    "Mapas: variación interanual por provincia; en verde, evolución favorable y en rojo, desfavorable. Las Islas Canarias aparecen desplazadas."),
+    "Mapas: variación interanual por comunidad autónoma o por provincia, según el tipo de análisis elegido; en verde, evolución favorable y en rojo, desfavorable. Las Islas Canarias aparecen desplazadas."),
     x = grid::unit(12, "mm"), y = y - grid::unit(6, "mm"), ancho_car = 125, tam = 8, color = "#444444")
 
   invisible(archivo)

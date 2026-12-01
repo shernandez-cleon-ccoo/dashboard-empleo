@@ -35,13 +35,23 @@ nombre_terr <- function(id) territorios$nombre[match(id, territorios$id)]
 en_terr     <- function(id) paste("en", nombre_terr(id))
 
 # Opciones de territorio agrupadas para selectize
-opciones_territorio <- function() {
+#' Opciones de territorio según el tipo de análisis
+#'   nac  → solo España
+#'   ccaa → comunidades autónomas (con España, si incluir_es)
+#'   prov → provincias (con España y comunidades, si incluir_es)
+opciones_territorio <- function(tipo = "todo", incluir_es = FALSE) {
   ca <- dplyr::filter(territorios, nivel == "Comunidad autónoma") |> dplyr::arrange(nombre)
   pr <- dplyr::filter(territorios, nivel == "Provincia") |> dplyr::arrange(nombre)
-  list("España" = c("España" = "ES"),
-       "Comunidades autónomas" = stats::setNames(ca$id, ca$nombre),
-       "Provincias" = stats::setNames(pr$id, pr$nombre))
+  es <- list("España" = c("España" = "ES"))
+  l_ca <- list("Comunidades autónomas" = stats::setNames(ca$id, ca$nombre))
+  l_pr <- list("Provincias" = stats::setNames(pr$id, pr$nombre))
+  switch(tipo,
+         nac  = c("España" = "ES"),
+         ccaa = if (incluir_es) c(es, l_ca) else stats::setNames(ca$id, ca$nombre),
+         prov = if (incluir_es) c(es, l_ca, l_pr) else stats::setNames(pr$id, pr$nombre),
+         c(es, l_ca, l_pr))
 }
+tipo_de <- function(id) if (id == "ES") "nac" else if (startsWith(id, "CA")) "ccaa" else "prov"
 
 opciones_indicadores <- function(ids = catalogo_indicadores$id) {
   cat <- dplyr::filter(catalogo_indicadores, id %in% ids)

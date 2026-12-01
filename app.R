@@ -175,11 +175,7 @@ opciones_mapa <- list(
                   "Peso de la prestación contributiva"             = c("peso_contributiva", "v"))
 )
 ui_mapa <- function(id) tagList(
-  fluidRow(
-    column(8, radioButtons(paste0(id, "_ind"), NULL, inline = TRUE, choices = names(opciones_mapa[[id]]))),
-    column(4, radioButtons(paste0(id, "_niv"), NULL, inline = TRUE,
-                           choices = c("Comunidades autónomas" = "ccaa", "Provincias" = "prov")))
-  ),
+  fluidRow(column(12, radioButtons(paste0(id, "_ind"), NULL, inline = TRUE, choices = names(opciones_mapa[[id]])))),
   fluidRow(caja(ancho = 7, plotlyOutput(paste0("g_", id), height = "560px")),
            caja(ancho = 5, uiOutput(paste0("r_", id, "_ui"))))
 )
@@ -200,8 +196,11 @@ ui <- dashboardPage(
     sidebarMenu(
       id = "tabs",
       selectInput("periodo", "Mes de referencia:", choices = opciones_periodo, selected = opciones_periodo[1]),
-      selectizeInput("territorio", "Territorio:", choices = opciones_territorio(), selected = "CA07"),
-      selectizeInput("comparacion", "Comparar con:", choices = opciones_territorio(), selected = "ES"),
+      radioButtons("tipo", "Tipo de análisis:", inline = TRUE, selected = "ccaa",
+                   choices = c("Nacional" = "nac", "Autonómico" = "ccaa", "Provincial" = "prov")),
+      selectizeInput("territorio", "Territorio:", choices = opciones_territorio("ccaa"), selected = "CA07"),
+      conditionalPanel("input.tipo != 'nac'",
+        selectizeInput("comparacion", "Comparar con:", choices = opciones_territorio("ccaa", TRUE), selected = "ES")),
       selectInput("ventana", "Periodo a mostrar:",
                   choices = c("13 meses" = 13, "25 meses" = 25, "5 años" = 61, "10 años" = 121, "Toda la serie" = 999),
                   selected = 25),
@@ -421,16 +420,42 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
   desde  <- reactive(per() %m-% months(as.integer(input$ventana) - 1))
   terr   <- reactive(req(input$territorio))
-  comp   <- reactive(req(input$comparacion))
+  # En el análisis nacional no hay comparación (España consigo misma)
+  comp   <- reactive(if (identical(input$tipo, "nac")) "ES" else req(input$comparacion))
   ids_tc <- reactive(unique(c(terr(), comp())))
   hay_comp <- reactive(comp() != terr())
 
+  # ── Tipo de análisis → opciones de territorio y de comparación ──
+  # La comparación por defecto es el territorio que contiene al elegido
+  # (provincia → su comunidad; comunidad → España). Si la cambias a mano, se respeta
+  # hasta que cambies de tipo de análisis.
+  ultimo <- reactiveValues(ccaa = "CA07", prov = "PR47", comp_auto = "ES", comp_manual = FALSE)
+  comp_por_defecto <- function(id) { p <- territorios$padre[territorios$id == id]; if (is.na(p)) "ES" else p }
+  poner_comp <- function(valor, tipo) {
+    ultimo$comp_auto <- valor
+    updateSelectizeInput(session, "comparacion", choices = opciones_territorio(tipo, TRUE), selected = valor)
+  }
+  observeEvent(input$tipo, {
+    tipo <- input$tipo
+    actual <- isolate(input$territorio) %||% "CA07"
+    nuevo <- switch(tipo,
+      nac  = "ES",
+      ccaa = if (startsWith(actual, "CA")) actual else if (startsWith(actual, "PR")) comp_por_defecto(actual) else ultimo$ccaa,
+      prov = if (startsWith(actual, "PR")) actual else ultimo$prov)
+    updateSelectizeInput(session, "territorio", choices = opciones_territorio(tipo), selected = nuevo)
+    ultimo$comp_manual <- FALSE
+    if (tipo != "nac") poner_comp(comp_por_defecto(nuevo), tipo)
+  }, ignoreInit = TRUE)
   observeEvent(input$territorio, {
-    padre <- territorios$padre[territorios$id == input$territorio]
-    updateSelectizeInput(session, "comparacion", selected = if (is.na(padre)) "ES" else padre)
-    updateSelectizeInput(session, "cmp_terr", selected = unique(c(input$territorio, padre[!is.na(padre)], "ES")))
-    updateSelectizeInput(session, "dat_terr", selected = input$territorio)
-  })
+    id <- input$territorio
+    if (startsWith(id, "CA")) ultimo$ccaa <- id
+    if (startsWith(id, "PR")) ultimo$prov <- id
+    if (!isolate(ultimo$comp_manual) && id != "ES") poner_comp(comp_por_defecto(id), tipo_de(id))
+  }, ignoreInit = TRUE)
+  observeEvent(input$comparacion, {
+    if (!identical(input$comparacion, ultimo$comp_auto)) ultimo$comp_manual <- TRUE
+  }, ignoreInit = TRUE)
+
 
   # ── Informe PDF con lo que se ve en el dashboard ─────────────────
   output$btn_informe <- downloadHandler(
@@ -441,6 +466,7 @@ server <- function(input, output, session) {
         generar_informe(file, list(
           panel = panel, secciones = secciones, geo = geo, logo = logo_informe,
           terr = terr(), comp = comp(), per = per(), per_ext = per_ext(), desde = desde(),
+          nivel_mapa = if (identical(input$tipo, "prov")) "prov" else "ccaa",
           lectura = frases_lectura(terr(), comp(), per())))
       })
     })
@@ -585,12 +611,13 @@ server <- function(input, output, session) {
   output$g_res_va_paro <- renderPlotly(barras_var("paro", input$res_var, paste("Paro registrado ·", txt_var())))
 
   # ── MAPAS Y RANKINGS DE CADA PESTAÑA ─────────────────────────────
-  # Ranking acotado al ámbito, como en tu app: comunidades → todas; provincias →
-  # las de la comunidad elegida (todas si se elige España)
+  # Mapas y rankings según el tipo de análisis: nacional y autonómico → comunidades
+  # autónomas (con España como referencia); provincial → mapa de todas las provincias
+  # y ranking con las de la comunidad de la provincia elegida (y su total de referencia)
   srv_mapa <- function(id, per_f = per) {
     datos_m <- reactive({
       op <- opciones_mapa[[id]][[req(input[[paste0(id, "_ind")]])]]
-      nivel <- req(input[[paste0(id, "_niv")]]); ind <- op[1]; med <- op[2]; ratio <- es_ratio(ind)
+      nivel <- if (identical(input$tipo, "prov")) "prov" else "ccaa"; ind <- op[1]; med <- op[2]; ratio <- es_ratio(ind)
       col <- switch(med, v = "valor", a = if (ratio) "var_a_abs" else "var_a_pct", m = if (ratio) "var_m_abs" else "var_m_pct")
       ccaa <- if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
       ids <- if (nivel == "ccaa") territorios$id[territorios$nivel == "Comunidad autónoma"]
@@ -606,7 +633,7 @@ server <- function(input, output, session) {
     })
     output[[paste0("g_", id)]] <- renderPlotly({
       m <- datos_m()
-      resaltar <- if (m$nivel == "ccaa") m$ccaa else terr()
+      resaltar <- if (terr() == "ES") NULL else if (m$nivel == "ccaa") m$ccaa else terr()
       mapa_territorios(geo, m$nivel, m$d, sentido = m$sentido, divergente = m$divergente,
                        dec = if (m$col == "valor") 1 else 2, sufijo = m$sufijo,
                        resaltar = resaltar, valor_es = m$es, titulo = m$titulo)
@@ -634,7 +661,7 @@ server <- function(input, output, session) {
               hovertemplate = paste0("%{y}: %{x:,.2f}", m$sufijo, "<extra></extra>")) |>
         maquetar(if (ambito == "ES") "Ranking" else paste("Ranking ·", nombre_terr(ambito))) |>
         layout(yaxis = list(title = "", tickfont = list(size = if (peq) 9 else 11)),
-               xaxis = list(title = "", tickformat = ",.1f", range = range(c(0, d$v)) + c(-0.22, 0.22) * diff(range(c(0, d$v)))),
+               xaxis = list(title = "", tickformat = ",.1f", range = range(c(0, d$v)) + c(if (min(d$v) < 0) -0.4 else -0.05, 0.3) * diff(range(c(0, d$v)))),
                hovermode = "closest", margin = list(l = 150, r = 60))
     })
   }
