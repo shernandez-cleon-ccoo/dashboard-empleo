@@ -263,46 +263,78 @@ inf_texto <- function(lineas, x, y, ancho_car = 105, tam = 9.5, interlinea = 1.4
   y
 }
 
-# Tabla de indicadores clave de la portada
+# Tabla «Panorama laboral»: dato, variación mensual y anual en personas y en %
 inf_tabla <- function(ctx, y) {
+  pe <- ctx$per_ext
   filas <- list(
-    list("Afiliación media", "afiliacion", ctx$per, FALSE),
-    list("Afiliación · Mujeres", "afil_mujeres", ctx$per, FALSE),
-    list("Afiliación extranjera", "afil_extranjera", ctx$per_ext, FALSE),
-    list("Paro registrado", "paro", ctx$per, FALSE),
-    list("Paro registrado · Mujeres", "paro_mujeres", ctx$per, FALSE),
-    list("Paro registrado · Extranjeros/as", "paro_extranjeros", ctx$per, FALSE),
-    list("Contratos registrados", "contratos", ctx$per, FALSE),
-    list("Temporalidad de la contratación (%)", "temporalidad", ctx$per, TRUE),
-    list("Personas beneficiarias de prestaciones", "prestaciones", ctx$per, FALSE))
-  xs <- grid::unit(c(12, 118, 147, 174, 199), "mm")   # columna 1: borde izquierdo; resto: borde derecho
-  cab <- c("Indicador", "Dato", "Variación mensual", "Variación interanual",
-           if (hay_cmp(ctx)) paste("Interanual", nombre_terr(ctx$comp)) else "")
-  grid::grid.rect(x = grid::unit(10, "mm"), y = y, width = grid::unit(1, "npc") - grid::unit(20, "mm"),
-                  height = grid::unit(7, "mm"), just = c("left", "top"), gp = grid::gpar(fill = "#F2F2F2", col = NA))
-  for (k in seq_along(cab)) grid::grid.text(cab[k], x = xs[k],
-                                           y = y - grid::unit(3.5, "mm"), just = if (k == 1) "left" else "right",
-                                           gp = grid::gpar(fontsize = 7.5, fontface = "bold", col = "#444444"))
-  y <- y - grid::unit(7, "mm")
+    list("POBLACIÓN AFILIADA", "afiliacion", 0, TRUE), list("Hombres", "afil_hombres", 1), list("Mujeres", "afil_mujeres", 1),
+    list("Régimen General (incl. S.E. Agrario y Hogar)", "afil_general", 1), list("Régimen Autónomos", "afil_autonomos", 1),
+    list("Régimen General (sin S.E. Agrario y Hogar)", "afil_rg_sin_se", 1),
+    list("Indefinidos permanentes", "afil_ctr_indef_perm", 2), list("Indefinidos fijos discontinuos", "afil_ctr_fijo_disc", 2),
+    list("Otros", "afil_ctr_otros", 2), list("Temporales", "afil_ctr_temporal", 2),
+    list("Afiliación extranjera", "afil_extranjera", 1, FALSE, pe),
+    list("PARO REGISTRADO", "paro", 0, TRUE), list("Hombres", "paro_hombres", 1), list("Mujeres", "paro_mujeres", 1),
+    list("Menores de 25 años", "paro_menores25", 1), list("25 años y más", "paro_25ymas", 1),
+    list("Españoles/as", "paro_espanoles", 1), list("Extranjeros/as", "paro_extranjeros", 1),
+    list("CONTRATOS REGISTRADOS", "contratos", 0, TRUE), list("Indefinidos", "contratos_indefinidos", 1),
+    list("Temporales", "contratos_temporales", 1))
+  # bordes derechos de las columnas numéricas
+  xs <- grid::unit(c(12, 118, 141, 158, 182, 199), "mm")
+  fila_h <- 5.4
+  cab1 <- function(txt, x0, x1) grid::grid.text(txt, x = (x0 + x1) / 2, y = y - grid::unit(2.8, "mm"),
+                                                 gp = grid::gpar(fontsize = 7.5, fontface = "bold", col = "#444444"))
+  grid::grid.rect(x = grid::unit(10, "mm"), y = y, width = grid::unit(190, "mm"), height = grid::unit(11, "mm"),
+                  just = c("left", "top"), gp = grid::gpar(fill = "#F2F2F2", col = NA))
+  cab1("Variación mensual", grid::unit(124, "mm"), grid::unit(158, "mm"))
+  cab1("Variación anual", grid::unit(164, "mm"), grid::unit(199, "mm"))
+  sub <- c("", "Personas", "Personas", "%", "Personas", "%")
+  for (k in 2:6) grid::grid.text(sub[k], x = xs[k], y = y - grid::unit(8, "mm"), just = "right",
+                                 gp = grid::gpar(fontsize = 7, col = "#666666"))
+  grid::grid.text("Dato", x = xs[2], y = y - grid::unit(2.8, "mm"), just = "right",
+                  gp = grid::gpar(fontsize = 7.5, fontface = "bold", col = "#444444"))
+  y <- y - grid::unit(11, "mm")
   for (f in filas) {
-    r <- inf_dato(ctx, ctx$terr, f[[2]], f[[3]])
-    rc <- if (hay_cmp(ctx)) inf_dato(ctx, ctx$comp, f[[2]], f[[3]])
-    ratio <- f[[4]]
-    vv <- function(r, tipo) if (is.null(r)) "s/d" else if (ratio) fmt_signo(r[[paste0("var_", tipo, "_abs")]], 2, " pp") else
-      paste0(fmt_signo(r[[paste0("var_", tipo, "_abs")]], 0), " · ", fmt_signo(r[[paste0("var_", tipo, "_pct")]], 2, " %"))
-    etiqueta <- f[[1]]
-    if (!is.null(r) && r$periodo < ctx$per) etiqueta <- paste0(etiqueta, " (", mes_largo(r$periodo), ")")
-    txt <- c(etiqueta, if (is.null(r)) "s/d" else paste0(fmt_num(r$valor, if (ratio) 1 else 0), if (ratio) " %" else ""),
-             vv(r, "m"), vv(r, "a"),
-             if (is.null(rc)) "" else if (ratio) fmt_signo(rc$var_a_abs, 2, " pp") else fmt_signo(rc$var_a_pct, 2, " %"))
-    for (k in seq_along(txt)) grid::grid.text(txt[k], x = xs[k],
-                                             y = y - grid::unit(3.5, "mm"), just = if (k == 1) "left" else "right",
-                                             gp = grid::gpar(fontsize = 7.5, col = "#333333"))
-    grid::grid.lines(x = grid::unit(c(10, 200), "mm"), y = y - grid::unit(7, "mm"),
-                     gp = grid::gpar(col = "#E5E5E5", lwd = 0.6))
-    y <- y - grid::unit(7, "mm")
+    p <- if (length(f) >= 5) f[[5]] else ctx$per
+    r <- inf_dato(ctx, ctx$terr, f[[2]], p)
+    if (is.null(r)) next
+    negrita <- length(f) >= 4 && isTRUE(f[[4]])
+    if (negrita) grid::grid.rect(x = grid::unit(10, "mm"), y = y, width = grid::unit(190, "mm"), height = grid::unit(fila_h, "mm"),
+                                 just = c("left", "top"), gp = grid::gpar(fill = "#FBE9E7", col = NA))
+    etiqueta <- paste0(strrep("   ", f[[3]]), f[[1]], if (r$periodo < ctx$per) paste0(" · ", etiqueta_mes(r$periodo)))
+    txt <- c(etiqueta, fmt_num(r$valor), fmt_signo(r$var_m_abs, 0), fmt_num(r$var_m_pct, 1),
+             fmt_signo(r$var_a_abs, 0), fmt_num(r$var_a_pct, 1))
+    txt[is.na(txt) | txt == "NA"] <- "–"
+    for (k in seq_along(txt)) grid::grid.text(txt[k], x = xs[k], y = y - grid::unit(fila_h / 2, "mm"),
+                                             just = if (k == 1) "left" else "right",
+                                             gp = grid::gpar(fontsize = 7.5, col = "#333333", fontface = if (negrita) "bold" else "plain"))
+    grid::grid.lines(x = grid::unit(c(10, 200), "mm"), y = y - grid::unit(fila_h, "mm"), gp = grid::gpar(col = "#EEEEEE", lwd = 0.5))
+    y <- y - grid::unit(fila_h, "mm")
   }
   y
+}
+
+# Ranking de variación (mensual o anual) de los territorios del ámbito, con la
+# comunidad y España como referencia (como en la nota de coyuntura)
+g_ranking <- function(ctx, ind, tipo, titulo, sentido) {
+  col <- paste0("var_", tipo, "_pct")
+  ccaa <- if (startsWith(ctx$terr, "PR")) territorios$padre[territorios$id == ctx$terr] else ctx$terr
+  ids <- if (ctx$terr == "ES") territorios$id[territorios$nivel == "Comunidad autónoma"]
+         else c(territorios$id[territorios$padre %in% ccaa & territorios$nivel == "Provincia"], ccaa)
+  d <- ctx$panel |> dplyr::filter(id %in% c(ids, "ES"), indicador == ind, periodo == ctx$per) |>
+    dplyr::transmute(id, v = .data[[col]]) |> dplyr::filter(!is.na(v))
+  if (!nrow(d)) return(inf_vacio(titulo))
+  d <- d |> dplyr::mutate(nombre = ifelse(id %in% c("ES", ccaa) & ctx$terr != "ES" | id == "ES",
+                                          toupper(nombre_terr(id)), nombre_terr(id)),
+                          tipo_b = ifelse(id == ctx$terr, "sel", ifelse(id %in% c("ES", ccaa), "ref",
+                                          ifelse(v * sentido >= 0, "f", "d")))) |>
+    dplyr::arrange(v) |> dplyr::mutate(nombre = factor(nombre, levels = nombre))
+  ggplot(d, aes(v, nombre, fill = tipo_b)) + geom_col(width = 0.72, show.legend = FALSE) +
+    geom_text(aes(label = fmt_num(v, 1), hjust = ifelse(v >= 0, -0.15, 1.15)), size = 2.4) +
+    geom_vline(xintercept = 0, colour = "#999999", linewidth = 0.3) +
+    scale_fill_manual(values = c(sel = "#212121", ref = "#9E9E9E", f = col_bueno, d = col_malo)) +
+    scale_x_continuous(labels = inf_num1, expand = expansion(mult = 0.22)) +
+    labs(title = titulo, subtitle = paste(if (tipo == "m") "Variación mensual (%)" else "Variación anual (%)", "·", etiqueta_mes(ctx$per))) +
+    inf_tema() + theme(panel.grid.major.y = element_blank(), panel.grid.major.x = element_line(), axis.text.y = element_text(size = 7))
 }
 
 # ── Informe completo ────────────────────────────────────────────────
@@ -330,11 +362,7 @@ generar_informe <- function(archivo, ctx) {
                   just = "right", gp = grid::gpar(fontsize = 8.5, col = "#666666"))
   grid::grid.lines(x = grid::unit(c(10, 200), "mm"), y = grid::unit(1, "npc") - grid::unit(40, "mm"),
                    gp = grid::gpar(col = "#DD4B39", lwd = 2))
-  y <- grid::unit(1, "npc") - grid::unit(48, "mm")
-  grid::grid.text("Datos clave", x = grid::unit(12, "mm"), y = y, just = "left",
-                  gp = grid::gpar(fontsize = 11, fontface = "bold", col = "#333333"))
-  y <- inf_tabla(ctx, y - grid::unit(5, "mm"))
-  y <- y - grid::unit(9, "mm")
+  y <- grid::unit(1, "npc") - grid::unit(50, "mm")
   grid::grid.text("Lectura del mes", x = grid::unit(12, "mm"), y = y, just = "left",
                   gp = grid::gpar(fontsize = 11, fontface = "bold", col = "#333333"))
   inf_texto(ctx$lectura, x = grid::unit(12, "mm"), y = y - grid::unit(6, "mm"), ancho_car = 118, tam = 9)
@@ -345,13 +373,26 @@ generar_informe <- function(archivo, ctx) {
                          format(Sys.Date(), "%d/%m/%Y"), " · Página 1"),
                   x = 0.5, y = grid::unit(6, "mm"), gp = grid::gpar(col = "#888888", fontsize = 7))
 
-  # 2 · Afiliación total
+  # 2 · Panorama laboral: tabla y rankings territoriales
+  nueva("Panorama laboral")
+  y <- inf_tabla(ctx, grid::unit(1, "npc") - grid::unit(22, "mm"))
+  alto_tabla <- 297 - 12 - grid::convertY(y, "mm", valueOnly = TRUE)
+  inf_rejilla(list(
+    celda(g_ranking(ctx, "afiliacion", "m", "Afiliación · variación mensual", 1), 1, 1),
+    celda(g_ranking(ctx, "paro", "m", "Paro registrado · variación mensual", -1), 1, 2),
+    celda(g_ranking(ctx, "afiliacion", "a", "Afiliación · variación anual", 1), 2, 1),
+    celda(g_ranking(ctx, "paro", "a", "Paro registrado · variación anual", -1), 2, 2)
+  ), filas = 2, arriba = alto_tabla + 16, abajo = 12)
+
+  # 3 · Afiliación total
   nueva("Afiliación total")
   inf_rejilla(list(
     celda(g_nivel(ctx, "afiliacion", "Afiliación media", col_afil), 1, 1),
     celda(g_var(ctx, "afiliacion", "Afiliación · variación interanual", "a", 1), 1, 2),
     celda(g_peso(ctx, "peso_mujeres_afil", "Peso de las mujeres en la afiliación", "#8E44AD"), 2, 1),
-    celda(g_peso(ctx, "peso_autonomos_afil", "Peso de autónomos/as en la afiliación", col_afil), 2, 2),
+    celda(g_grupos(ctx, c(afil_rg_sin_se = "R. General sin S.E.", afil_ctr_indef_perm = "Indef. permanentes",
+                          afil_ctr_fijo_disc = "Fijos discontinuos", afil_ctr_temporal = "Temporales", afil_ctr_otros = "Otros"),
+                   "Régimen General por tipo de contrato"), 2, 2),
     celda(g_grupos(ctx, c(afiliacion = "Total", afil_mujeres = "Mujeres", afil_hombres = "Hombres",
                           afil_general = "R. General", afil_autonomos = "Autónomos/as"),
                    "Afiliación por grupo"), 3, 1),

@@ -312,7 +312,7 @@ barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 2
   rango <- range(c(0, todos), na.rm = TRUE)
   p <- plotly::plot_ly()
   for (s in series) {
-    txt <- fmt_signo(s$v, 1, sufijo)
+    txt <- fmt_signo(s$v, if (sufijo == "") 0 else 1, sufijo)
     hov <- paste0(s$nombre, ": %{", if (movil) "x" else "y", ":,.", dec_hover, "f}", sufijo, "<extra></extra>")
     p <- if (movil)
       plotly::add_bars(p, y = factor(cats, levels = rev(cats)), x = s$v, orientation = "h", name = s$nombre,
@@ -323,11 +323,12 @@ barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 2
                        marker = list(color = s$color), text = txt, textposition = "outside", cliponaxis = FALSE,
                        hovertemplate = hov)
   }
-  p <- maquetar(p, titulo, eje_y = if (movil) "" else "%", formato_y = ",.1f")
+  fmt <- if (sufijo == "") ",.0f" else ",.1f"
+  p <- maquetar(p, titulo, eje_y = if (movil || sufijo == "") "" else "%", formato_y = fmt)
   if (movil) {
     pad <- diff(rango) * c(if (rango[1] < 0) 0.45 else 0.02, 0.35)
     plotly::layout(p, barmode = "group", hovermode = "y unified",
-                   xaxis = list(title = "", tickformat = ",.1f", range = rango + c(-1, 1) * pad, zeroline = TRUE,
+                   xaxis = list(title = "", tickformat = fmt, range = rango + c(-1, 1) * pad, zeroline = TRUE,
                                 zerolinecolor = "#9E9E9E", tickfont = list(size = 10)),
                    yaxis = list(title = "", tickformat = NULL, tickfont = list(size = 11)),
                    legend = list(orientation = "h", x = 0, y = -0.08), margin = list(t = 60, l = 105, r = 10, b = 30))

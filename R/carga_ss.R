@@ -152,6 +152,21 @@ procesar_afiliacion <- function(path, hojas) {
       out$sec <- filas_seccion(act, col_reg_act, se, "sec_total")
     }
   }
+  # Régimen General sin sistemas especiales, por tipo de contrato (tabla 9)
+  if (!is.null(hojas$contrato)) {
+    ctr <- leer_hoja_ss(path, hojas$contrato)
+    if (!is.null(ctr) && "contrato" %in% names(ctr)) {
+      out$ctr <- ctr |>
+        dplyr::mutate(c = toupper(contrato),
+                      tipo = dplyr::case_when(grepl("FIJO|DISCONT", c)              ~ "afil_ctr_fijo_disc",
+                                              grepl("^INDEFINIDO", c)               ~ "afil_ctr_indef_perm",
+                                              grepl("^TEMPORAL|APREND|FORM|PRACT", c) ~ "afil_ctr_temporal",
+                                              TRUE                                   ~ "afil_ctr_otros")) |>
+        (\(x) dplyr::bind_rows(dplyr::mutate(x, indicador = tipo), dplyr::mutate(x, indicador = "afil_rg_sin_se")))() |>
+        dplyr::group_by(periodo, cod_prov, indicador) |>
+        dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop")
+    }
+  }
   dplyr::bind_rows(out)
 }
 
