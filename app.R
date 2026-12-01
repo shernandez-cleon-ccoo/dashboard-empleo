@@ -325,13 +325,13 @@ ui <- dashboardPage(
           seccion("Por nacionalidad"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_paro_nac", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_paro_peso_ext", height = "300px"))),
-          fluidRow(caja(plotlyOutput("g_paro_origen", height = "300px"))),
+          fluidRow(caja(uiOutput("origen_ui"))),
           seccion("Variación interanual por grupo"),
           fluidRow(caja(plotlyOutput("g_paro_var_grupos", height = "320px"))),
           seccion("Por territorio"),
           ui_mapa("map_paro"),
           nota("El paro de personas extranjeras por zona de origen (país comunitario o extracomunitario) ",
-               "solo se publica por comunidad autónoma: si eliges una provincia se muestra el de su comunidad.")
+               "solo se publica por comunidad autónoma y para España, no por provincia.")
         ),
 
         # ── SECTORES ─────────────────────────────────────────────────
@@ -825,11 +825,22 @@ server <- function(input, output, session) {
   output$g_paro_nac <- renderPlotly(paneles_ind(c("paro_espanoles", "paro_extranjeros"),
                                                 c("Españoles/as", "Extranjeros/as"), c(col_afil, "#16A085")))
   output$g_paro_peso_ext <- renderPlotly(lineas_tc("peso_extranjeros_paro", "Peso de extranjeros/as en el paro (%)"))
+  output$origen_ui <- renderUI({
+    if (startsWith(terr(), "PR")) return(tags$div(
+      style = "padding:14px 16px; background:#F5F5F5; border-left:4px solid #9E9E9E; color:#555; font-size:14px;",
+      tags$b("Paro extranjero por zona de origen: "),
+      "el SEPE no lo publica por provincia, solo por comunidad autónoma y para España. ",
+      "Para verlo, elige el análisis autonómico o nacional."))
+    plotlyOutput("g_paro_origen", height = "300px")
+  })
   output$g_paro_origen <- renderPlotly({
-    id_o <- if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
+    # Solo se publica por comunidad autónoma: en una provincia no se muestra ningún dato
+    if (startsWith(terr(), "PR")) return(grafico_vacio(paste0(
+      "El SEPE no publica el paro extranjero por zona de origen por provincia,<br>solo por comunidad autónoma. ",
+      "Para verlo, elige el análisis autonómico o nacional.")))
     p <- paneles_ind(c("paro_ext_comunitario", "paro_ext_extracomunitario"),
-                     c("País comunitario", "País extracomunitario"), c("#2E86C1", "#CA6F1E"), id = id_o)
-    p |> layout(title = list(text = paste("Paro extranjero por zona de origen ·", nombre_terr(id_o)),
+                     c("País comunitario", "País extracomunitario"), c("#2E86C1", "#CA6F1E"), id = terr())
+    p |> layout(title = list(text = paste("Paro extranjero por zona de origen ·", nombre_terr(terr())),
                              x = 0.01, xanchor = "left", font = list(size = 15)),
                 margin = list(t = 70))
   })
