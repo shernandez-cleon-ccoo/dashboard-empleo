@@ -225,7 +225,13 @@ ui <- dashboardPage(
       .fila-kpi { display: flex; flex-wrap: wrap; }
       .fila-kpi > div { display: flex; flex-direction: column; }
       .fila-kpi > div > .shiny-html-output { flex: 1; display: flex; flex-direction: column; }
-      .fila-kpi .small-box { flex: 1; min-height: 172px; }
+      .fila-kpi .small-box { flex: 1; margin-bottom: 15px; }
+      .fila-kpi .small-box .inner { padding: 8px 12px 6px; }
+      .fila-kpi .small-box .inner p { margin-bottom: 0; }
+      .fila-kpi .small-box h3 { margin: 0 0 4px; }
+      /* Icono centrado en vertical */
+      .fila-kpi .small-box .icon-large, .fila-kpi .small-box .icon { top: 50% !important; transform: translateY(-50%);
+                                                                     font-size: 70px !important; }
       /* Cabecera fija con el logo de CCOO, siempre visible */
       .main-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1030; }
       .main-header { max-height: none; }
