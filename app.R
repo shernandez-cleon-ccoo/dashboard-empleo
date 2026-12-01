@@ -448,9 +448,13 @@ ui <- dashboardPage(
                    caja(ancho = 5, plotlyOutput("g_afil_peso_temporal", height = "320px"))),
           nota("Tipo de contrato: Régimen General sin los sistemas especiales agrario y de hogar. ",
                "Indefinidos permanentes = indefinidos a tiempo completo y parcial; temporales incluye formación y prácticas."),
-          fluidRow(caja(plotlyOutput("g_afil_secciones", height = "620px"))),
-          nota("Secciones de actividad: Régimen General (con los sistemas especiales) y Autónomos. Hasta 2025, CNAE-2009; ",
-               "desde 2026, CNAE-2025. No se comparan meses con clasificaciones distintas."),
+          fluidRow(caja(
+            radioButtons("afil_sec_reg", "Régimen:", inline = TRUE,
+                         choices = c("Todos" = "todos", "R. General (con S.E.)" = "general",
+                                     "R. General sin S.E." = "sin_se", "Autónomos/as" = "autonomos")),
+            plotlyOutput("g_afil_secciones", height = "620px"))),
+          nota("Secciones de actividad: el sistema especial agrario va en Agricultura y el de hogar en Hogares. ",
+               "Hasta 2025, CNAE-2009; desde 2026, CNAE-2025. No se comparan meses con clasificaciones distintas."),
           seccion("Por territorio"),
           ui_mapa("map_afil")
         ),
@@ -898,7 +902,9 @@ server <- function(input, output, session) {
   output$g_afil_secciones <- renderPlotly({
     if (is.null(secciones) || !nrow(secciones)) return(grafico_vacio("Sin datos por sección"))
     v <- sel_var("afil")
-    agrega <- function(p) secciones |> filter(id == terr(), periodo == p) |>
+    regs <- switch(input$afil_sec_reg %||% "todos", todos = c("general", "se", "autonomos"), general = c("general", "se"),
+                   sin_se = "general", autonomos = "autonomos")
+    agrega <- function(p) secciones |> filter(id == terr(), periodo == p, regimen %in% regs) |>
       group_by(seccion) |> summarise(total = sum(total, na.rm = TRUE), .groups = "drop")
     d <- agrega(per())
     if (!nrow(d)) return(grafico_vacio("Sin datos por sección para este mes (desde 2022)"))
@@ -1003,7 +1009,7 @@ server <- function(input, output, session) {
   # Secciones de actividad
   output$g_ext_secciones <- renderPlotly({
     if (is.null(secciones) || !nrow(secciones)) return(grafico_vacio("Sin datos por sección"))
-    regs <- if (input$sec_reg == "todos") c("general", "autonomos") else input$sec_reg
+    regs <- switch(input$sec_reg, todos = c("general", "se", "autonomos"), general = c("general", "se"), input$sec_reg)
     agrega <- function(p) secciones |> filter(id == terr(), periodo == p, regimen %in% regs) |>
       group_by(seccion) |> summarise(extranjera = sum(extranjera, na.rm = TRUE), total = sum(total, na.rm = TRUE), .groups = "drop")
     d <- agrega(per_ext())

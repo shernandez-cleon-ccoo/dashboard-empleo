@@ -77,7 +77,7 @@ sistemas_especiales <- function(df, col_reg) {
     dplyr::filter(!is.na(seccion)) |>
     dplyr::group_by(periodo, cod_prov, seccion) |>
     dplyr::summarise(valor = sum(saldos, na.rm = TRUE), .groups = "drop") |>
-    dplyr::mutate(regimen = "general")
+    dplyr::mutate(regimen = "se")   # sistemas especiales agrario y de hogar (dentro del R. General)
 }
 
 # Filas por sección: se marcan con indicador "sec_total" o "sec_ext" y
