@@ -80,6 +80,8 @@ jobs:
       - name: Descargar y procesar
         if: steps.comprobar.outputs.actualizar == 'true'
         run: Rscript actualizar_datos.R
+        env:
+          FORZAR: ${{ inputs.forzar || 'false' }}
 
       - name: Regenerar manifest.json para Connect Cloud
         if: steps.comprobar.outputs.actualizar == 'true'

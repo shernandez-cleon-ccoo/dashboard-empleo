@@ -35,7 +35,7 @@ panel_necesita_actualizar <- function(ruta_panel = "data/panel.rds", horas_entre
 #' Descarga lo que falte y regenera el panel.
 #' Si ya hay panel y el SEPE aún no ha publicado el mes esperado, no
 #' descarga nada (evita bajar los Excel de la TGSS para nada a primeros de mes).
-actualizar_panel <- function(ruta_panel = "data/panel.rds") {
+actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   suppressPackageStartupMessages({
     library(dplyr); library(tidyr); library(purrr); library(readxl)
     library(httr); library(lubridate); library(stringi)
@@ -48,7 +48,10 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds") {
     source(f, encoding = "UTF-8")
   }
 
-  if (file.exists(ruta_panel) && !sepe_publicado(mes_esperado())) {
+  # Si el panel se hizo con otra versión del procesado (version_cache), se rehace aunque no haya mes nuevo
+  version_panel <- if (file.exists(ruta_panel)) tryCatch(readRDS(ruta_panel)$version_cache, error = function(e) NULL)
+  rehacer <- forzar || !identical(version_panel, version_cache)
+  if (file.exists(ruta_panel) && !rehacer && !sepe_publicado(mes_esperado())) {
     message("Los datos de ", format(mes_esperado(), "%m/%Y"), " aún no están publicados. Nada que hacer.")
     return(invisible(NULL))
   }
@@ -73,7 +76,7 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds") {
   # histórico, se queda el descargado
   resultado <- construir_panel(list(ss_afil, ss_ab, sepe, hist))
   tmp <- paste0(ruta_panel, ".tmp")
-  saveRDS(c(resultado, list(actualizado = Sys.time())), tmp)
+  saveRDS(c(resultado, list(actualizado = Sys.time(), version_cache = version_cache)), tmp)
   file.rename(tmp, ruta_panel)   # la app nunca lee un fichero a medio escribir
   # Fuera las cachés de versiones anteriores (si no, el repositorio y el despliegue crecen sin necesidad)
   viejas <- list.files("data_raw", "\\.rds$", recursive = TRUE, full.names = TRUE)

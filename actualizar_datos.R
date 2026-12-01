@@ -12,9 +12,9 @@ if (!file.exists("config_fuentes.R") && requireNamespace("rstudioapi", quietly =
 }
 
 source("R/actualizacion.R", encoding = "UTF-8")
-resultado <- actualizar_panel("data/panel.rds")
+resultado <- actualizar_panel("data/panel.rds", forzar = Sys.getenv("FORZAR") == "true")
 
-print(resultado$disponibilidad |>
+if (!is.null(resultado)) print(resultado$disponibilidad |>
         dplyr::filter(indicador %in% c("afiliacion", "afil_extranjera", "afil_rg_servicios", "paro",
                                        "contratos", "altas", "prestaciones")),
       n = Inf)
