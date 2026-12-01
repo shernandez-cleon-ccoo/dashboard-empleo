@@ -183,7 +183,7 @@ ui_mapa <- function(id) tagList(
 ui <- dashboardPage(
   skin = "red", title = "Empleo y paro · CCOO Castilla y León",
   do.call(dashboardHeader, c(
-    list(title = tags$a(href = "https://www.ccoo.es/castillayleon", target = "_blank", title = "CCOO Castilla y León",
+    list(title = tags$a(href = "https://castillayleon.ccoo.es/", target = "_blank", title = "CCOO Castilla y León",
                         tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo")),
          titleWidth = 260),
     list(tags$li(class = "dropdown",
@@ -223,10 +223,14 @@ ui <- dashboardPage(
       .content-wrapper { background:#fff; }
       /* Cabecera fija con el logo de CCOO, siempre visible */
       .main-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1030; }
-      .main-header .logo { background:#fff !important; height: 76px; line-height: 76px; padding: 0;
-                           border-right: 1px solid #eee; text-align: center; }
+      .main-header { max-height: none; }
+      .main-header .logo { background:#fff !important; height: 76px !important; line-height: normal; padding: 6px 12px;
+                           border-right: 1px solid #eee; display: flex; align-items: center; justify-content: center;
+                           overflow: hidden; box-sizing: border-box; }
       .main-header .logo:hover { background:#fff !important; }
-      .main-header .logo img.logo-ccoo { height: 68px; vertical-align: middle; }
+      .main-header .logo > a { display: flex; align-items: center; justify-content: center; height: 100%; width: 100%; }
+      .main-header .logo img.logo-ccoo { display: block; max-height: 100%; max-width: 100%; height: auto; width: auto;
+                                         object-fit: contain; }
       .main-header .navbar { min-height: 76px; }
       .main-header .navbar .sidebar-toggle { padding: 27px 15px; }
       .main-header .navbar .sidebar-toggle::after { content: 'Empleo y paro'; font-family: 'Source Sans Pro', Arial, sans-serif;
