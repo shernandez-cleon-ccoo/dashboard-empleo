@@ -25,6 +25,11 @@ sector_desde_seccion <- function(s) {
 
 #' Devuelve el .rds en caché o, si no existe (o se fuerza), descarga el
 #' Excel, lo procesa con `procesar(ruta_excel)`, guarda el .rds y borra el Excel.
+#' Pestañas de un año; si el año aún no está en config_fuentes.R, las del último
+#' año configurado (la TGSS no suele cambiarlas de un año a otro)
+hojas_del_anio <- function(anio) hojas_ss[[anio]] %||% hojas_ss[[max(names(hojas_ss))]]
+if (!exists("%||%")) `%||%` <- function(a, b) if (is.null(a)) b else a
+
 con_cache <- function(url, dir_cache, nombre, ext, forzar, procesar, verificar_ssl = TRUE) {
   rds <- file.path(dir_cache, paste0(nombre, "_", version_cache, ".rds"))
   if (file.exists(rds) && !forzar) return(readRDS(rds))
@@ -196,13 +201,13 @@ cargar_ss_afiliacion <- function(dir_cache = "data_raw", forzar = character()) {
     message("▶ Seguridad Social · afiliación ", anio)
     salida[[paste0("afil_", anio)]] <- con_cache(
       urls_ss_afiliacion[[anio]], dir_cache, paste0("ss_afiliacion_", anio), ".xlsx",
-      forzar = anio %in% forzar, procesar = function(p) procesar_afiliacion(p, hojas_ss[[anio]]))
+      forzar = anio %in% forzar, procesar = function(p) procesar_afiliacion(p, hojas_del_anio(anio)))
   }
   for (anio in names(urls_ss_extranjeros)) {
     message("▶ Seguridad Social · afiliación extranjera ", anio)
     salida[[paste0("ext_", anio)]] <- con_cache(
       urls_ss_extranjeros[[anio]], dir_cache, paste0("ss_extranjeros_", anio), ".xlsx",
-      forzar = anio %in% forzar, procesar = function(p) procesar_extranjeros(p, hojas_ss[[anio]]))
+      forzar = anio %in% forzar, procesar = function(p) procesar_extranjeros(p, hojas_del_anio(anio)))
   }
   # Si un mes aparece en dos ficheros anuales, manda el más reciente
   todo <- dplyr::bind_rows(rev(salida))
