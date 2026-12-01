@@ -96,13 +96,13 @@ maquetar <- function(p, titulo = NULL, eje_y = "", fechas = NULL, formato_y = NU
   formato_y <- formato_y %||% (if (grepl("%|pp|puntos", eje_y) || grepl("\\(%\\)|%\\)", titulo %||% "")) ",.1f" else ",.0f")
   p |>
     plotly::layout(
-      title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 13 else 15)),
+      title = if (!is.null(titulo)) list(text = titulo_movil(titulo), x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 13 else 15)),
       separators = ",.",
       xaxis = if (!is.null(fechas)) eje_meses(fechas) else list(title = ""),
       yaxis = list(title = eje_y, tickformat = formato_y, zeroline = TRUE, zerolinecolor = "#BDBDBD"),
       legend = list(orientation = "h", x = 0, y = -0.18),
       hovermode = "x unified",
-      margin = if (es_movil()) list(t = if (is.null(titulo)) 20 else 45, l = 42, r = 8, b = 30)
+      margin = if (es_movil()) list(t = if (is.null(titulo)) 20 else if (grepl("<br>", titulo_movil(titulo))) 62 else 45, l = 42, r = 8, b = 30)
                else list(t = if (is.null(titulo)) 20 else 50, l = 60, r = 30, b = 40),
       font = list(family = "Arial, Helvetica, sans-serif"),
       ...
@@ -252,7 +252,7 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                       font = list(size = if (es_movil()) 10.5 else 13)))
   }
   plotly::layout(p,
-                 title = if (!is.null(titulo)) list(text = titulo, x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 12.5 else 15)),
+                 title = if (!is.null(titulo)) list(text = titulo_movil(titulo), x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 12.5 else 15)),
                  xaxis = list(visible = FALSE, fixedrange = TRUE),
                  yaxis = list(visible = FALSE, scaleanchor = "x", scaleratio = 1.25, fixedrange = TRUE),
                  annotations = anot, separators = ",.", hovermode = "closest",
@@ -296,3 +296,43 @@ script_locale_plotly <- function() htmltools::attachDependencies(htmltools::tags
   # plotly.js se carga ya con la página (y no con el primer gráfico) para que el idioma
   # esté registrado antes de dibujar nada
   c(tryCatch(list(plotly:::plotlyMainBundle()), error = function(e) list()), htmlwidgets::getDependency("plotly", "plotly")))
+
+#' En móvil, parte en dos líneas los títulos largos (por el primer « · ») para que no se corten
+titulo_movil <- function(t) {
+  if (is.null(t) || !es_movil() || nchar(t) <= 34 || !grepl(" · ", t, fixed = TRUE)) return(t)
+  sub(" · ", "<br>", t, fixed = TRUE)
+}
+
+#' Barras agrupadas por categoría: verticales en ordenador y horizontales en móvil
+#' (en pantalla estrecha los nombres de las categorías no caben debajo de las barras).
+#' series: lista de list(nombre, v, color), con v en el orden de cats.
+barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 2) {
+  movil <- es_movil()
+  todos <- unlist(lapply(series, `[[`, "v"))
+  rango <- range(c(0, todos), na.rm = TRUE)
+  p <- plotly::plot_ly()
+  for (s in series) {
+    txt <- fmt_signo(s$v, 1, sufijo)
+    hov <- paste0(s$nombre, ": %{", if (movil) "x" else "y", ":,.", dec_hover, "f}", sufijo, "<extra></extra>")
+    p <- if (movil)
+      plotly::add_bars(p, y = factor(cats, levels = rev(cats)), x = s$v, orientation = "h", name = s$nombre,
+                       marker = list(color = s$color), text = txt, textposition = "outside", cliponaxis = FALSE,
+                       textfont = list(size = 10), hovertemplate = hov)
+    else
+      plotly::add_bars(p, x = factor(cats, levels = cats), y = s$v, name = s$nombre,
+                       marker = list(color = s$color), text = txt, textposition = "outside", cliponaxis = FALSE,
+                       hovertemplate = hov)
+  }
+  p <- maquetar(p, titulo, eje_y = if (movil) "" else "%", formato_y = ",.1f")
+  if (movil) {
+    pad <- diff(rango) * c(if (rango[1] < 0) 0.45 else 0.02, 0.35)
+    plotly::layout(p, barmode = "group", hovermode = "y unified",
+                   xaxis = list(title = "", tickformat = ",.1f", range = rango + c(-1, 1) * pad, zeroline = TRUE,
+                                zerolinecolor = "#9E9E9E", tickfont = list(size = 10)),
+                   yaxis = list(title = "", tickformat = NULL, tickfont = list(size = 11)),
+                   legend = list(orientation = "h", x = 0, y = -0.08), margin = list(t = 60, l = 105, r = 10, b = 30))
+  } else {
+    plotly::layout(p, barmode = "group", hovermode = "x unified",
+                   yaxis = list(range = rango * c(if (rango[1] < 0) 2 else 1, 1.3)), margin = list(t = 70, b = 50))
+  }
+}
