@@ -39,10 +39,14 @@ en_terr     <- function(id) paste("en", nombre_terr(id))
 #'   nac  → solo España
 #'   ccaa → comunidades autónomas (con España, si incluir_es)
 #'   prov → provincias (con España y comunidades, si incluir_es)
-opciones_territorio <- function(tipo = "todo", incluir_es = FALSE) {
-  ca <- dplyr::filter(territorios, nivel == "Comunidad autónoma") |> dplyr::arrange(nombre)
-  pr <- dplyr::filter(territorios, nivel == "Provincia") |> dplyr::arrange(nombre)
-  es <- list("España" = c("España" = "ES"))
+# Opciones del selector de territorio. Para el de comparación (incluir_es = TRUE): sin el
+# territorio ya elegido (excluir) y con «Sin comparación» al principio.
+opciones_territorio <- function(tipo = "todo", incluir_es = FALSE, excluir = NULL) {
+  ca <- dplyr::filter(territorios, nivel == "Comunidad autónoma", !id %in% excluir) |> dplyr::arrange(nombre)
+  pr <- dplyr::filter(territorios, nivel == "Provincia", !id %in% excluir) |> dplyr::arrange(nombre)
+  if (incluir_es) {
+    es <- c(list(" " = c("Sin comparación" = "NINGUNO")), if (!"ES" %in% excluir) list("España" = c("España" = "ES")))
+  } else es <- list("España" = c("España" = "ES"))
   l_ca <- list("Comunidades autónomas" = stats::setNames(ca$id, ca$nombre))
   l_pr <- list("Provincias" = stats::setNames(pr$id, pr$nombre))
   switch(tipo,

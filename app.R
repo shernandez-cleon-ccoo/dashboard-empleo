@@ -319,7 +319,7 @@ ui <- dashboardPage(
                   choices = c("Nacional" = "nac", "Autonómico" = "ccaa", "Provincial" = "prov")),
       selectizeInput("territorio", "Territorio:", choices = opciones_territorio("ccaa"), selected = "CA07"),
       conditionalPanel("input.tipo != 'nac'",
-        selectizeInput("comparacion", "Comparar con:", choices = opciones_territorio("ccaa", TRUE), selected = "ES")),
+        selectizeInput("comparacion", "Comparar con:", choices = opciones_territorio("ccaa", TRUE, "CA07"), selected = "ES")),
       selectInput("ventana", "Periodo a mostrar:",
                   choices = c("13 meses" = 13, "25 meses" = 25, "5 años" = 61, "10 años" = 121, "Toda la serie" = 999),
                   selected = 25),
@@ -704,7 +704,8 @@ server <- function(input, output, session) {
   desde  <- reactive(per() %m-% months(as.integer(input$ventana) - 1))
   terr   <- reactive(req(input$territorio))
   # En el análisis nacional no hay comparación (España consigo misma)
-  comp   <- reactive(if (identical(input$tipo, "nac")) "ES" else req(input$comparacion))
+  # «Sin comparación» (NINGUNO) equivale a comparar el territorio consigo mismo: sin comparación
+  comp   <- reactive(if (identical(input$tipo, "nac") || identical(input$comparacion, "NINGUNO")) terr() else req(input$comparacion))
   ids_tc <- reactive(unique(c(terr(), comp())))
   hay_comp <- reactive(comp() != terr())
 
@@ -714,9 +715,9 @@ server <- function(input, output, session) {
   # hasta que cambies de tipo de análisis.
   ultimo <- reactiveValues(ccaa = "CA07", prov = "PR47", comp_auto = "ES", comp_manual = FALSE)
   comp_por_defecto <- function(id) { p <- territorios$padre[territorios$id == id]; if (!length(p) || is.na(p)) "ES" else p }
-  poner_comp <- function(valor, tipo) {
+  poner_comp <- function(valor, tipo, excluir = isolate(input$territorio)) {
     ultimo$comp_auto <- valor
-    updateSelectizeInput(session, "comparacion", choices = opciones_territorio(tipo, TRUE), selected = valor)
+    updateSelectizeInput(session, "comparacion", choices = opciones_territorio(tipo, TRUE, excluir), selected = valor)
   }
   observeEvent(input$tipo, {
     tipo <- input$tipo
@@ -728,14 +729,20 @@ server <- function(input, output, session) {
       prov = if (startsWith(actual, "PR")) actual else ultimo$prov)
     updateSelectizeInput(session, "territorio", choices = opciones_territorio(tipo), selected = nuevo)
     ultimo$comp_manual <- FALSE
-    if (tipo != "nac") poner_comp(comp_por_defecto(nuevo), tipo)
+    if (tipo != "nac") poner_comp(comp_por_defecto(nuevo), tipo, nuevo)
   }, ignoreInit = TRUE)
   observeEvent(input$territorio, {
     id <- input$territorio
     req(nzchar(id %||% ""), id %in% territorios$id)
     if (startsWith(id, "CA")) ultimo$ccaa <- id
     if (startsWith(id, "PR")) ultimo$prov <- id
-    if (!isolate(ultimo$comp_manual) && id != "ES") poner_comp(comp_por_defecto(id), tipo_de(id))
+    # La lista de comparación nunca incluye el territorio elegido; si la comparación se
+    # eligió a mano se mantiene (salvo que coincida con el nuevo territorio)
+    actual <- isolate(input$comparacion)
+    if (id != "ES") {
+      manual <- isolate(ultimo$comp_manual) && !identical(actual, id)
+      poner_comp(if (manual) actual else comp_por_defecto(id), tipo_de(id), id)
+    }
   }, ignoreInit = TRUE)
   observeEvent(input$comparacion, {
     if (!identical(input$comparacion, ultimo$comp_auto)) ultimo$comp_manual <- TRUE
