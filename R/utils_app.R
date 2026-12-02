@@ -87,7 +87,9 @@ eje_meses <- function(fechas, max_marcas = 15) {
   if (!length(f)) return(list(title = ""))
   paso <- max(1, ceiling(length(f) / max_marcas))
   sel <- f[seq(length(f), 1, by = -paso)]
-  list(title = "", tickvals = sel, ticktext = etiqueta_mes(sel), hoverformat = "%B %Y",   # «mayo 2026» (locale es-cyl)
+  # Marcas «ene-26» con tickformat (no ticktext: con ticktext, la etiqueta emergente de los
+  # meses que caen en una marca salía como «ene-26» y la del resto como «enero 2026»)
+  list(title = "", tickvals = sel, tickformat = "%b-%y", hoverformat = "%B %Y",   # «mayo 2026» (locale es-cyl)
        tickangle = if (length(sel) > 10) -45 else 0, tickfont = list(size = if (es_movil()) 10 else 12))
 }
 
@@ -158,10 +160,10 @@ paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", fo
                    margin = list(t = 40, l = 60, r = 20, b = 40),
                    font = list(family = "Arial, Helvetica, sans-serif")) |>
     (\(p) { # mismas marcas de mes en todos los ejes x
-      ex <- eje_meses(fechas, max_marcas = if (es_movil()) 2 else if (ncol >= 3) 5 else 7)
+      ex <- eje_meses(fechas, max_marcas = if (es_movil()) 2 else if (ncol >= 2) 4 else 7)
       ex$tickangle <- 0
       for (i in seq_along(graficos)) {
-        p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickvals", "ticktext", "tickangle", "hoverformat", "tickfont")] <- ex[c("tickvals", "ticktext", "tickangle", "hoverformat", "tickfont")]
+        p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickvals", "tickformat", "tickangle", "hoverformat", "tickfont")] <- ex[c("tickvals", "tickformat", "tickangle", "hoverformat", "tickfont")]
         if (es_movil()) p$x$layout[[if (i == 1) "yaxis" else paste0("yaxis", i)]]$tickfont <- list(size = 9.5)
       }
       p
@@ -184,8 +186,11 @@ escala_mapa <- function(v, divergente = TRUE, sentido = 1) {
   claro <- function(col) grDevices::colorRampPalette(c("#F7F7F7", col))(5)[2]
   if (divergente) {
     extremos <- if (sentido > 0) c(col_malo, col_bueno) else if (sentido < 0) c(col_bueno, col_malo) else c("#5E3C99", "#E66101")
+    # Verde o rojo según el signo de la variación (sin blanco en medio): el color
+    # dice si sube o baja y la intensidad, cuánto
     if (dominio[1] < 0 && dominio[2] > 0) {
-      cols <- c(extremos[1], "#F7F7F7", extremos[2]); pos <- c(0, -dominio[1] / diff(dominio), 1)
+      z <- -dominio[1] / diff(dominio)
+      cols <- c(extremos[1], claro(extremos[1]), claro(extremos[2]), extremos[2]); pos <- c(0, z - 1e-6, z, 1)
     } else if (dominio[1] >= 0) {
       cols <- c(claro(extremos[2]), extremos[2]); pos <- c(0, 1)
     } else {
@@ -209,7 +214,8 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
   esc <- escala_mapa(valores$v, divergente, sentido)
   dominio <- esc$dominio
   rellenos <- setNames(esc$pal(valores$v), valores$id)
-  textos <- setNames(paste0("<b>", nombre_terr(valores$id), "</b><br>", fmt_num(valores$v, dec), sufijo), valores$id)
+  textos <- setNames(paste0("<b>", nombre_terr(valores$id), "</b><br>",
+                            if (divergente) fmt_signo(valores$v, dec) else fmt_num(valores$v, dec), sufijo), valores$id)
 
   p <- plotly::plot_ly()
   for (i in unique(g$poligonos$id)) {
@@ -230,7 +236,9 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                          line = list(color = "#9E9E9E", width = 1), hoverinfo = "skip", showlegend = FALSE)
   et <- merge(g$etiquetas, valores, by = "id")
   p <- plotly::add_trace(p, data = et, x = ~x, y = ~y, type = "scatter", mode = "text",
-                         text = fmt_num(et$v, dec), hoverinfo = "skip", showlegend = FALSE,
+                         text = paste0(ifelse(et$id %in% c("CA18", "CA19"), paste0(nombre_terr(et$id), " "), ""),
+                                       if (divergente) fmt_signo(et$v, dec) else fmt_num(et$v, dec)),
+                         hoverinfo = "skip", showlegend = FALSE,
                          textfont = list(size = if (es_movil()) (if (nivel == "ccaa") 8.5 else 6.5) else if (nivel == "ccaa") 11 else 8.5,
                                          color = "#212121"))
   # Traza invisible solo para dibujar la escala de color
@@ -247,13 +255,14 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
   anot <- list()
   if (!is.null(valor_es) && !is.na(valor_es)) {
     anot <- list(list(x = 0.99, y = 0.04, xref = "paper", yref = "paper", xanchor = "right", showarrow = FALSE,
-                      text = paste0("<b>España</b><br>", fmt_num(valor_es, dec), sufijo),
+                      text = paste0("<b>España</b><br>", if (divergente) fmt_signo(valor_es, dec) else fmt_num(valor_es, dec), sufijo),
                       bgcolor = "rgba(255,255,255,0.9)", bordercolor = "#424242", borderwidth = 1,
                       font = list(size = if (es_movil()) 10.5 else 13)))
   }
   plotly::layout(p,
                  title = if (!is.null(titulo)) list(text = titulo_movil(titulo), x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 12.5 else 15)),
-                 xaxis = list(visible = FALSE, fixedrange = TRUE),
+                 xaxis = list(visible = FALSE, fixedrange = TRUE,
+                              range = range(c(g$poligonos$x, geo$caja_canarias$x), na.rm = TRUE) + c(-0.3, 0.3)),
                  yaxis = list(visible = FALSE, scaleanchor = "x", scaleratio = 1.25, fixedrange = TRUE),
                  annotations = anot, separators = ",.", hovermode = "closest",
                  margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = if (es_movil()) 45 else 0),
@@ -312,7 +321,8 @@ barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 1
   rango <- range(c(0, todos), na.rm = TRUE)
   p <- plotly::plot_ly()
   for (s in series) {
-    txt <- fmt_signo(s$v, if (sufijo == "") 0 else 1, sufijo)
+    # En la barra, el número sin «%» (ya lo dice el título): cabe mejor con media pantalla
+    txt <- fmt_signo(s$v, if (sufijo == "") 0 else 1)
     # Si la serie trae la variación en personas (s$abs), va en la etiqueta emergente
     cd <- if (!is.null(s$abs)) paste0(fmt_signo(s$v, 1, sufijo), " · ", fmt_signo(s$abs, 0), " personas") else
       fmt_signo(s$v, dec_hover, sufijo)
@@ -324,7 +334,7 @@ barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 1
     else
       plotly::add_bars(p, x = factor(cats, levels = cats), y = s$v, name = s$nombre,
                        marker = list(color = s$color), text = txt, textposition = "outside", cliponaxis = FALSE,
-                       customdata = cd, hovertemplate = hov)
+                       textfont = list(size = 10.5), customdata = cd, hovertemplate = hov)
   }
   fmt <- if (sufijo == "") ",.0f" else ",.1f"
   p <- maquetar(p, titulo, eje_y = if (movil || sufijo == "") "" else "%", formato_y = fmt)
@@ -336,7 +346,10 @@ barras_categorias <- function(cats, series, titulo, sufijo = " %", dec_hover = 1
                    yaxis = list(title = "", tickformat = NULL, tickfont = list(size = 11)),
                    legend = list(orientation = "h", x = 0, y = -0.08), margin = list(t = 60, l = 105, r = 10, b = 30))
   } else {
-    plotly::layout(p, barmode = "group", hovermode = "x unified", xaxis = list(tickangle = 0),
-                   yaxis = list(range = rango * c(if (rango[1] < 0) 2 else 1, 1.3)), margin = list(t = 70, b = 50))
+    plotly::layout(p, barmode = "group", hovermode = "x unified",
+                   xaxis = list(tickangle = 0, tickfont = list(size = if (length(cats) >= 7) 10.5 else 12)),
+                   # Hueco arriba y abajo para las etiquetas de las barras (que no pisen los nombres)
+                   yaxis = list(range = rango + diff(rango) * c(if (rango[1] < 0) -0.2 else 0, 0.18)),
+                   margin = list(t = 70, b = 50))
   }
 }
