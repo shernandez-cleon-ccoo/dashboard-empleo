@@ -91,6 +91,7 @@ periodos_disponibles <- function() {
 
 cargar_datos()
 opciones_periodo <- periodos_disponibles()
+opciones_ui <- opciones_periodo   # meses con los que se construye la interfaz
 
 logo_informe <- if (file.exists("data/logo.rds")) readRDS("data/logo.rds") else NULL
 hay_logo    <- file.exists("www/logo_ccoo.jpg")
@@ -601,16 +602,20 @@ server <- function(input, output, session) {
   # Respaldo de GitHub: al abrir la app y cada 30 minutos, mira si falta el último mes publicado
   observe({ invalidateLater(30 * 60 * 1000); comprobar_actualizacion() })
 
+  # La interfaz se construye una sola vez, al arrancar la app, con los meses que había entonces.
+  # Cada sesión compara con lo que le enseñó su propia interfaz: así, quien entra después de una
+  # actualización (hecha por otra sesión o por GitHub) ve directamente el último mes.
+  opciones_sesion <- opciones_ui
   observeEvent(version_datos(), {
     nuevas <- periodos_disponibles()
+    if (identical(nuevas, opciones_sesion)) return()
     actual <- isolate(input$periodo)
-    sel <- if (is.null(actual) || !actual %in% nuevas || actual == opciones_periodo[1]) nuevas[1] else actual
-    if (!identical(nuevas, opciones_periodo)) {
-      opciones_periodo <<- nuevas
-      updateSelectInput(session, "periodo", choices = nuevas, selected = sel)
-      showNotification(paste("Datos actualizados hasta", names(nuevas)[1]), type = "message", duration = 8)
-    }
-  }, ignoreInit = TRUE)
+    sel <- if (is.null(actual) || !actual %in% nuevas || actual == opciones_sesion[1]) nuevas[1] else actual
+    aviso <- !is.null(actual)   # al abrir la página no hace falta avisar
+    opciones_sesion <<- nuevas
+    updateSelectInput(session, "periodo", choices = nuevas, selected = sel)
+    if (aviso) showNotification(paste("Datos actualizados hasta", names(nuevas)[1]), type = "message", duration = 8)
+  })
 
   output$aviso_actualizacion <- renderUI({
     if (estado() != "en_curso") return(NULL)
