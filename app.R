@@ -322,11 +322,9 @@ ui <- page_navbar(
   sidebar = sidebar(
     width = 260, open = "desktop", class = "lateral",
     selectInput("periodo", "Mes de referencia", choices = opciones_periodo, selected = opciones_periodo[1]),
-    selectInput("tipo", "Tipo de análisis", selected = "ccaa",
-                choices = c("Nacional" = "nac", "Autonómico" = "ccaa", "Provincial" = "prov")),
-    selectizeInput("territorio", "Territorio", choices = opciones_territorio("ccaa"), selected = "CA07"),
-    conditionalPanel("input.tipo != 'nac'",
-      selectizeInput("comparacion", "Comparar con", choices = opciones_territorio("ccaa", TRUE, "CA07"), selected = "NINGUNO")),
+    selectizeInput("territorio", "Territorio", choices = opciones_territorio("todo"), selected = "CA07"),
+    selectInput("desglose", "Desglose", choices = opciones_desglose("CA07")),
+    selectizeInput("comparacion", "Comparar con", choices = opciones_territorio("todo", TRUE, "CA07"), selected = "NINGUNO"),
     selectInput("ventana", "Periodo a mostrar",
                 choices = c("13 meses" = 13, "25 meses" = 25, "5 años" = 61, "10 años" = 121, "Toda la serie" = 999),
                 selected = 25),
@@ -651,44 +649,27 @@ server <- function(input, output, session) {
   terr   <- reactive(req(input$territorio))
   # En el análisis nacional no hay comparación (España consigo misma)
   # «Sin comparación» (NINGUNO) equivale a comparar el territorio consigo mismo: sin comparación
-  comp   <- reactive(if (identical(input$tipo, "nac") || identical(input$comparacion, "NINGUNO")) terr() else req(input$comparacion))
+  comp   <- reactive(if (identical(input$comparacion, "NINGUNO")) terr() else req(input$comparacion))
+  # Desglose de mapas, rankings y dispersión según el territorio
+  desg   <- reactive(vista_desglose(terr(), input$desglose))
   ids_tc <- reactive(unique(c(terr(), comp())))
   hay_comp <- reactive(comp() != terr())
 
-  # ── Tipo de análisis → opciones de territorio y de comparación ──
-  # Por defecto, sin comparación. Si eliges una a mano, se respeta al cambiar de
-  # territorio hasta que cambies de tipo de análisis.
-  ultimo <- reactiveValues(ccaa = "CA07", prov = "PR47", comp_auto = "NINGUNO", comp_manual = FALSE)
-  comp_por_defecto <- function(id) { p <- territorios$padre[territorios$id == id]; if (!length(p) || is.na(p)) "ES" else p }
-  comp_inicial <- "NINGUNO"
-  poner_comp <- function(valor, tipo, excluir = isolate(input$territorio)) {
+  # ── Territorio → opciones de desglose y de comparación ──
+  # Por defecto, sin comparación. Si eliges una a mano, se respeta al cambiar de territorio
+  # (salvo que coincida con el nuevo). El desglose vuelve a su primera opción.
+  ultimo <- reactiveValues(comp_auto = "NINGUNO", comp_manual = FALSE)
+  poner_comp <- function(valor, excluir) {
     ultimo$comp_auto <- valor
-    updateSelectizeInput(session, "comparacion", choices = opciones_territorio(tipo, TRUE, excluir), selected = valor)
+    updateSelectizeInput(session, "comparacion", choices = opciones_territorio("todo", TRUE, excluir), selected = valor)
   }
-  observeEvent(input$tipo, {
-    tipo <- input$tipo
-    req(tipo %in% c("nac", "ccaa", "prov"))
-    actual <- isolate(input$territorio) %||% "CA07"
-    nuevo <- switch(tipo,
-      nac  = "ES",
-      ccaa = if (startsWith(actual, "CA")) actual else if (startsWith(actual, "PR")) comp_por_defecto(actual) else ultimo$ccaa,
-      prov = if (startsWith(actual, "PR")) actual else ultimo$prov)
-    updateSelectizeInput(session, "territorio", choices = opciones_territorio(tipo), selected = nuevo)
-    ultimo$comp_manual <- FALSE
-    if (tipo != "nac") poner_comp(comp_inicial, tipo, nuevo)
-  }, ignoreInit = TRUE)
   observeEvent(input$territorio, {
     id <- input$territorio
     req(nzchar(id %||% ""), id %in% territorios$id)
-    if (startsWith(id, "CA")) ultimo$ccaa <- id
-    if (startsWith(id, "PR")) ultimo$prov <- id
-    # La lista de comparación nunca incluye el territorio elegido; si la comparación se
-    # eligió a mano se mantiene (salvo que coincida con el nuevo territorio)
+    updateSelectInput(session, "desglose", choices = opciones_desglose(id))
     actual <- isolate(input$comparacion)
-    if (id != "ES") {
-      manual <- isolate(ultimo$comp_manual) && !identical(actual, id)
-      poner_comp(if (manual) actual else comp_inicial, tipo_de(id), id)
-    }
+    manual <- isolate(ultimo$comp_manual) && !identical(actual, id)
+    poner_comp(if (manual) actual else "NINGUNO", id)
   }, ignoreInit = TRUE)
   observeEvent(input$comparacion, {
     if (!identical(input$comparacion, ultimo$comp_auto)) ultimo$comp_manual <- TRUE
@@ -704,7 +685,7 @@ server <- function(input, output, session) {
         generar_informe(file, list(
           panel = panel, secciones = secciones, geo = geo, logo = logo_informe,
           terr = terr(), comp = comp(), per = per(), per_ext = per_ext(), desde = desde(),
-          nivel_mapa = if (identical(input$tipo, "prov")) "prov" else "ccaa",
+          desglose = desg(),
           lectura = frases_lectura(terr(), comp(), per())))
       })
     })
@@ -879,18 +860,17 @@ server <- function(input, output, session) {
     x <- sub("^Principado de ", "", x); x
   }
   dispersion_af_paro <- function(tp) {
-    prov <- identical(input$tipo, "prov")
-    ids <- territorios$id[territorios$nivel == if (prov) "Provincia" else "Comunidad autónoma"]
+    ds <- desg(); prov <- ds$des == "prov"   # las 52 provincias: el resto en gris claro
     cp <- paste0("var_", tp, "_pct"); ca <- paste0("var_", tp, "_abs")
-    d <- panel |> filter(id %in% c(ids, "ES"), periodo == per(), indicador %in% c("afiliacion", "paro")) |>
+    d <- panel |> filter(id %in% c(ds$ids, ds$refs), periodo == per(), indicador %in% c("afiliacion", "paro")) |>
       select(id, indicador, pct = all_of(cp), abs = all_of(ca)) |>
       tidyr::pivot_wider(names_from = indicador, values_from = c(pct, abs)) |>
       filter(!is.na(pct_afiliacion), !is.na(pct_paro))
     if (nrow(d) < 3) return(grafico_vacio(paste("Sin datos de", mes_largo(per()))))
-    ccaa_sel <- if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
+    ccaa_sel <- ccaa_de(terr())
     d <- d |> mutate(
       nombre = nombre_terr(id),
-      grupo = dplyr::case_when(id == terr() ~ "sel", id == "ES" ~ "es",
+      grupo = dplyr::case_when(id %in% ds$marcar ~ "sel", id %in% ds$refs ~ "es",
                                prov & territorios$padre[match(id, territorios$id)] %in% ccaa_sel ~ "suya", TRUE ~ "resto"),
       etiqueta = dplyr::case_when(grupo %in% c("sel", "es") ~ toupper(nombre_corto(nombre)),
                                   !prov | grupo == "suya" ~ nombre_corto(nombre), TRUE ~ ""),
@@ -940,26 +920,20 @@ server <- function(input, output, session) {
   srv_mapa <- function(id, per_f = per) {
     datos_m <- reactive({
       op <- opciones_mapa[[id]][[req(input[[paste0(id, "_ind")]])]]
-      nivel <- if (identical(input$tipo, "prov")) "prov" else "ccaa"; ind <- op[1]; med <- op[2]; ratio <- es_ratio(ind)
+      ds <- desg(); nivel <- ds$nivel; ind <- op[1]; med <- op[2]; ratio <- es_ratio(ind)
       col <- switch(med, v = "valor", a = if (ratio) "var_a_abs" else "var_a_pct", m = if (ratio) "var_m_abs" else "var_m_pct")
-      ccaa <- if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
-      ids <- if (nivel == "ccaa") territorios$id[territorios$nivel == "Comunidad autónoma"]
-             else territorios$id[territorios$nivel == "Provincia"]
-      d <- panel |> filter(id %in% c(ids, "ES"), indicador == ind, periodo == per_f()) |> transmute(id, v = .data[[col]])
-      en_ranking <- if (nivel == "prov" && terr() != "ES")
-        territorios$id[territorios$padre %in% ccaa & territorios$nivel == "Provincia"] else ids
-      list(d = filter(d, id != "ES"), es = d$v[d$id == "ES"][1], col = col, nivel = nivel, ccaa = ccaa, ind = ind,
-           en_ranking = en_ranking, sufijo = if (col != "valor" && ratio) " pp" else " %",
+      d <- panel |> filter(id %in% c(ds$ids, ds$refs), indicador == ind, periodo == per_f()) |> transmute(id, v = .data[[col]])
+      list(d = filter(d, id %in% ds$ids), refs_v = filter(d, id %in% ds$refs), es = d$v[d$id == "ES"][1], col = col,
+           nivel = nivel, ds = ds, ind = ind, en_ranking = ds$ids, sufijo = if (col != "valor" && ratio) " pp" else " %",
            divergente = col != "valor", sentido = info_ind(ind)$sentido,
            titulo = paste0(input[[paste0(id, "_ind")]], if (ratio && col != "valor") " (pp)" else " (%)",
                            " · ", etiqueta_mes(per_f())))
     })
     output[[paste0("g_", id)]] <- renderPlotly({
       m <- datos_m()
-      resaltar <- if (terr() == "ES") NULL else if (m$nivel == "ccaa") m$ccaa else terr()
       mapa_territorios(geo, m$nivel, m$d, sentido = m$sentido, divergente = m$divergente,
-                       dec = 1, sufijo = m$sufijo,
-                       resaltar = resaltar, valor_es = m$es, titulo = m$titulo)
+                       dec = 1, sufijo = m$sufijo, resaltar = m$ds$marcar, valor_es = m$es, titulo = m$titulo,
+                       solo = if (!is.null(m$ds$ambito)) m$ds$ids)
     })
     output[[paste0("r_", id, "_ui")]] <- renderUI({
       m <- datos_m()
@@ -967,19 +941,16 @@ server <- function(input, output, session) {
     })
     output[[paste0("r_", id)]] <- renderPlotly({
       m <- datos_m()
-      ambito <- if (m$nivel == "prov" && terr() != "ES") m$ccaa else "ES"
-      v_amb <- if (ambito == "ES") m$es else
-        (panel |> filter(id == ambito, periodo == per_f(), indicador == m$ind) |> pull(m$col))[1]
-      # En provincial: las provincias de la comunidad, el total de la comunidad y España
-      refs <- unique(c(ambito, "ES"))
-      d <- bind_rows(filter(m$d, id %in% m$en_ranking), tibble(id = ambito, v = v_amb),
-                     if (ambito != "ES") tibble(id = "ES", v = m$es)) |> filter(!is.na(v)) |>
+      ambito <- m$ds$ambito %||% "ES"
+      # Los territorios del desglose y, en gris, las referencias (la comunidad y España)
+      refs <- m$ds$refs
+      d <- bind_rows(m$d, m$refs_v) |> filter(!is.na(v)) |>
         mutate(nombre = ifelse(id %in% refs, toupper(nombre_terr(id)), nombre_terr(id))) |> arrange(v)
-      # Puesto del territorio elegido entre todos los de su nivel (de mayor a menor)
-      puesto <- if (terr() != "ES" && terr() %in% m$d$id) {
+      # Puesto del territorio destacado entre los del desglose (de mayor a menor)
+      sel <- if (length(m$ds$marcar) == 1) m$ds$marcar else character()
+      puesto <- if (length(sel) && sel %in% m$d$id) {
         todos <- m$d |> filter(!is.na(v)) |> arrange(desc(v))
-        paste0(nombre_terr(terr()), ": puesto ", match(terr(), todos$id), " de ", nrow(todos),
-               if (m$nivel == "prov") " provincias" else " comunidades", " (de mayor a menor)")
+        paste0(nombre_terr(sel), ": puesto ", match(sel, todos$id), " de ", nrow(todos), " ", m$ds$texto, " (de mayor a menor)")
       }
       if (!nrow(d)) return(grafico_vacio())
       # Mismos colores que el mapa; referencias (España, la comunidad) en gris y el
@@ -987,7 +958,7 @@ server <- function(input, output, session) {
       esc <- escala_mapa(m$d$v, m$divergente, m$sentido)
       colores <- esc$pal(d$v)
       colores[d$id %in% refs] <- "#9E9E9E"
-      bordes <- ifelse(d$id == terr(), 2.5, 0)
+      bordes <- ifelse(d$id %in% m$ds$marcar, 2.5, 0)
       peq <- nrow(d) > 20
       plot_ly(d, x = ~v, y = ~factor(nombre, levels = nombre), type = "bar", orientation = "h",
               marker = list(color = colores, line = list(color = "#212121", width = bordes)),

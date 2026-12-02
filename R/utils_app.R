@@ -58,6 +58,32 @@ opciones_territorio <- function(tipo = "todo", incluir_es = FALSE, excluir = NUL
 }
 tipo_de <- function(id) if (id == "ES") "nac" else if (startsWith(id, "CA")) "ccaa" else "prov"
 
+# ── Desglose: qué territorios salen en mapas, rankings y dispersión ──
+ccaa_de <- function(id) if (startsWith(id, "PR")) territorios$padre[territorios$id == id] else if (startsWith(id, "CA")) id else NA_character_
+provincias_de <- function(ca) territorios$id[territorios$padre %in% ca & territorios$nivel == "Provincia"]
+# Opciones según el territorio (la primera, por defecto)
+opciones_desglose <- function(id) {
+  ca <- ccaa_de(id); varias <- !is.na(ca) && length(provincias_de(ca)) > 1
+  pc <- if (varias) stats::setNames("prov_ca", paste("Provincias de", nombre_terr(ca)))
+  if (id == "ES") c("Comunidades autónomas" = "ccaa", "Provincias" = "prov")
+  else if (startsWith(id, "CA")) c(pc, "Comunidades autónomas" = "ccaa", if (!varias) c("Todas las provincias de España" = "prov"))
+  else c(pc, "Todas las provincias de España" = "prov", if (!varias) c("Comunidades autónomas" = "ccaa"))
+}
+# ids: territorios que se muestran; refs: referencias en gris (la comunidad y España);
+# marcar: lo que se destaca (el territorio elegido o, por comunidades, su comunidad)
+vista_desglose <- function(id, des = NULL) {
+  ops <- opciones_desglose(id); if (is.null(des) || !des %in% ops) des <- unname(ops[1])
+  ca <- ccaa_de(id)
+  switch(des,
+    ccaa = list(des = des, nivel = "ccaa", ids = territorios$id[territorios$nivel == "Comunidad autónoma"], refs = "ES",
+                ambito = NULL, marcar = if (id == "ES") character() else ca, texto = "comunidades"),
+    prov = list(des = des, nivel = "prov", ids = territorios$id[territorios$nivel == "Provincia"], refs = "ES", ambito = NULL,
+                marcar = if (startsWith(id, "PR")) id else if (startsWith(id, "CA")) provincias_de(ca) else character(),
+                texto = "provincias"),
+    prov_ca = list(des = des, nivel = "prov", ids = provincias_de(ca), refs = c(ca, "ES"), ambito = ca,
+                   marcar = if (startsWith(id, "PR")) id else character(), texto = paste("provincias de", nombre_terr(ca))))
+}
+
 opciones_indicadores <- function(ids = catalogo_indicadores$id) {
   cat <- dplyr::filter(catalogo_indicadores, id %in% ids)
   split(stats::setNames(cat$id, cat$etiqueta), factor(cat$grupo, levels = unique(cat$grupo)))
@@ -212,9 +238,16 @@ escala_mapa <- function(v, divergente = TRUE, sentido = 1) {
 }
 
 mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE, dec = 1, sufijo = " %",
-                             resaltar = NULL, valor_es = NULL, titulo = NULL) {
+                             resaltar = NULL, valor_es = NULL, titulo = NULL, solo = NULL) {
   if (is.null(geo)) return(grafico_vacio("Faltan los contornos de los mapas (data/geo.rds)"))
   g <- geo[[nivel]]
+  # Solo una parte (las provincias de una comunidad): el mapa se amplía a esa zona
+  if (!is.null(solo)) {
+    g$poligonos <- g$poligonos[g$poligonos$id %in% solo, ]
+    g$etiquetas <- g$etiquetas[g$etiquetas$id %in% solo, ]
+    if (!is.null(g$rejilla)) g$rejilla <- g$rejilla[g$rejilla$id %in% solo, ]
+    valores <- valores[valores$id %in% solo, ]
+  }
   valores <- valores[!is.na(valores$v), ]
   if (!nrow(valores)) return(grafico_vacio())
 
@@ -232,8 +265,8 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                            line = list(color = "white", width = 0.7),
                            hoverinfo = "skip", showlegend = FALSE)
   }
-  if (!is.null(resaltar) && resaltar %in% g$poligonos$id) {
-    d <- g$poligonos[g$poligonos$id == resaltar, ]
+  for (r in intersect(resaltar, g$poligonos$id)) {
+    d <- g$poligonos[g$poligonos$id == r, ]
     p <- plotly::add_trace(p, x = d$x, y = d$y, type = "scatter", mode = "lines",
                            line = list(color = "#212121", width = 2.2), hoverinfo = "skip", showlegend = FALSE)
   }
@@ -246,14 +279,17 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                            hovertemplate = "%{text}<extra></extra>", showlegend = FALSE)
   }
   caja <- geo$caja_canarias
-  p <- plotly::add_trace(p, x = caja$x, y = caja$y, type = "scatter", mode = "lines",
+  if (is.null(solo)) p <- plotly::add_trace(p, x = caja$x, y = caja$y, type = "scatter", mode = "lines",
                          line = list(color = "#9E9E9E", width = 1), hoverinfo = "skip", showlegend = FALSE)
   et <- merge(g$etiquetas, valores, by = "id")
   p <- plotly::add_trace(p, data = et, x = ~x, y = ~y, type = "scatter", mode = "text",
-                         text = paste0(ifelse(et$id %in% c("CA18", "CA19"), paste0(nombre_terr(et$id), " "), ""),
-                                       if (divergente) fmt_signo(et$v, dec) else fmt_num(et$v, dec)),
+                         # En el mapa ampliado de una comunidad, nombre de la provincia y dato, más grandes
+                         text = if (!is.null(solo)) paste0("<b>", nombre_terr(et$id), "</b><br>", if (divergente) fmt_signo(et$v, dec) else fmt_num(et$v, dec))
+                                else paste0(ifelse(et$id %in% c("CA18", "CA19"), paste0(nombre_terr(et$id), " "), ""),
+                                            if (divergente) fmt_signo(et$v, dec) else fmt_num(et$v, dec)),
                          hoverinfo = "skip", showlegend = FALSE,
-                         textfont = list(size = if (es_movil()) (if (nivel == "ccaa") 8.5 else 6.5) else if (nivel == "ccaa") 11 else 8.5,
+                         textfont = list(size = if (!is.null(solo)) (if (es_movil()) 9.5 else 12.5)
+                                                else if (es_movil()) (if (nivel == "ccaa") 8.5 else 6.5) else if (nivel == "ccaa") 11 else 8.5,
                                          color = "#212121"))
   # Traza invisible solo para dibujar la escala de color
   p <- plotly::add_trace(p, x = et$x[1], y = et$y[1], type = "scatter", mode = "markers", hoverinfo = "skip",
@@ -270,15 +306,17 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
   anot <- list()
   if (!is.null(valor_es) && !is.na(valor_es)) {
     # Junto al mapa, en el Mediterráneo (al sur de Baleares), en coordenadas del propio mapa
-    anot <- list(list(x = 2.6, y = 37.6, xref = "x", yref = "y", xanchor = "center", yanchor = "middle", showarrow = FALSE,
+    anot <- list(c(if (is.null(solo)) list(x = 2.6, y = 37.6, xref = "x", yref = "y", xanchor = "center", yanchor = "middle")
+                   else list(x = 0.99, y = 0.99, xref = "paper", yref = "paper", xanchor = "right", yanchor = "top"),
+                   list(showarrow = FALSE,
                       text = paste0("<b>España</b><br>", if (divergente) fmt_signo(valor_es, dec) else fmt_num(valor_es, dec), sufijo),
                       bgcolor = "rgba(255,255,255,0.9)", bordercolor = "#424242", borderwidth = 1,
-                      font = list(size = if (es_movil()) 10.5 else 13)))
+                      font = list(size = if (es_movil()) 10.5 else 13))))
   }
   plotly::layout(p,
                  title = if (!is.null(titulo)) list(text = titulo_movil(titulo), x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 12.5 else 15)),
                  xaxis = list(visible = FALSE, fixedrange = TRUE,
-                              range = range(c(g$poligonos$x, geo$caja_canarias$x), na.rm = TRUE) + c(-0.3, 0.3)),
+                              range = range(c(g$poligonos$x, if (is.null(solo)) geo$caja_canarias$x), na.rm = TRUE) + c(-0.3, 0.3)),
                  yaxis = list(visible = FALSE, scaleanchor = "x", scaleratio = 1.25, fixedrange = TRUE),
                  annotations = anot, separators = ",.", hovermode = "closest", hoverdistance = 10,
                  margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = 45),

@@ -185,27 +185,27 @@ g_prest_estructura <- function(ctx) {
 # de análisis (con el territorio elegido remarcado)
 g_mapa <- function(ctx, ind, titulo, sentido = 1, p = ctx$per) {
   if (is.null(ctx$geo)) return(inf_vacio(titulo, "Faltan los contornos de los mapas"))
-  nivel <- ctx$nivel_mapa %||% "prov"
+  ds <- ctx$desglose %||% vista_desglose(ctx$terr)
+  nivel <- ds$nivel
   pol <- ctx$geo[[nivel]]$poligonos
+  pol <- pol[pol$id %in% ds$ids | is.na(pol$id), ]
   pol$grupo <- paste(pol$id, cumsum(is.na(pol$x)))
   pol <- pol[!is.na(pol$x), ]
-  v <- ctx$panel |> dplyr::filter(indicador == ind, periodo == p, startsWith(id, if (nivel == "prov") "PR" else "CA")) |> dplyr::select(id, v = var_a_pct)
+  v <- ctx$panel |> dplyr::filter(indicador == ind, periodo == p, id %in% ds$ids) |> dplyr::select(id, v = var_a_pct)
   if (!nrow(v) || all(is.na(v$v))) return(inf_vacio(titulo))
   pol <- dplyr::left_join(pol, v, by = "id")
   esc <- escala_mapa(v$v, TRUE, sentido)
-  marcar <- if (ctx$terr == "ES") character() else if (nivel == "ccaa" && startsWith(ctx$terr, "PR"))
-    territorios$padre[territorios$id == ctx$terr] else ctx$terr
+  marcar <- ds$marcar
   ggplot(pol, aes(x, y, group = grupo)) +
     geom_polygon(aes(fill = v), colour = "white", linewidth = 0.15) +
     geom_polygon(data = pol[pol$id %in% marcar, ], fill = NA, colour = "#212121", linewidth = 0.45) +
-    geom_path(data = transform(ctx$geo$caja_canarias, grupo = "caja"), colour = "#999999", linewidth = 0.3) +
+    (if (is.null(ds$ambito)) geom_path(data = transform(ctx$geo$caja_canarias, grupo = "caja"), colour = "#999999", linewidth = 0.3)) +
     scale_fill_gradientn(colours = esc$cols, values = esc$pos, limits = esc$dominio,
                          breaks = if (length(esc$marcas) > 5) esc$marcas[seq(1, length(esc$marcas), by = 2)] else esc$marcas,
                          labels = function(x) paste0(fmt_num(x, if (all(x == round(x), na.rm = TRUE)) 0 else 1), " %"),
                          na.value = "#E0E0E0") +
     coord_quickmap() +
-    labs(title = titulo, subtitle = paste("Variación interanual por", if (nivel == "prov") "provincia" else "comunidad autónoma",
-                                          "·", etiqueta_mes(p))) +
+    labs(title = titulo, subtitle = paste("Variación interanual ·", ds$texto, "·", etiqueta_mes(p))) +
     theme_void(base_size = 8.5, base_family = "sans") +
     theme(plot.title = element_text(size = 9.5, face = "bold", colour = "#333333"),
           plot.subtitle = element_text(size = 7.5, colour = "#666666"),
@@ -308,15 +308,13 @@ inf_tabla <- function(ctx, y) {
 # comunidad y España como referencia (como en la nota de coyuntura)
 g_ranking <- function(ctx, ind, tipo, titulo, sentido) {
   col <- paste0("var_", tipo, "_pct")
-  ccaa <- if (startsWith(ctx$terr, "PR")) territorios$padre[territorios$id == ctx$terr] else ctx$terr
-  ids <- if (ctx$terr == "ES") territorios$id[territorios$nivel == "Comunidad autónoma"]
-         else c(territorios$id[territorios$padre %in% ccaa & territorios$nivel == "Provincia"], ccaa)
-  d <- ctx$panel |> dplyr::filter(id %in% c(ids, "ES"), indicador == ind, periodo == ctx$per) |>
+  ds <- ctx$desglose %||% vista_desglose(ctx$terr)
+  ids <- ds$ids; refs <- ds$refs
+  d <- ctx$panel |> dplyr::filter(id %in% c(ids, refs), indicador == ind, periodo == ctx$per) |>
     dplyr::transmute(id, v = .data[[col]]) |> dplyr::filter(!is.na(v))
   if (!nrow(d)) return(inf_vacio(titulo))
-  d <- d |> dplyr::mutate(nombre = ifelse(id %in% c("ES", ccaa) & ctx$terr != "ES" | id == "ES",
-                                          toupper(nombre_terr(id)), nombre_terr(id)),
-                          tipo_b = ifelse(id == ctx$terr, "sel", ifelse(id %in% c("ES", ccaa), "ref",
+  d <- d |> dplyr::mutate(nombre = ifelse(id %in% refs, toupper(nombre_terr(id)), nombre_terr(id)),
+                          tipo_b = ifelse(id %in% ds$marcar, "sel", ifelse(id %in% refs, "ref",
                                           ifelse(v * sentido >= 0, "f", "d")))) |>
     dplyr::arrange(v) |> dplyr::mutate(nombre = factor(nombre, levels = nombre))
   ggplot(d, aes(v, nombre, fill = tipo_b)) + geom_col(width = 0.72, show.legend = FALSE) +
