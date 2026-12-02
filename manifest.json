@@ -2393,7 +2393,7 @@
       }
     },
     "stringi": {
-      "Source": "RSPM",
+      "Source": "CRAN",
       "Repository": "https://packagemanager.posit.co/cran/latest",
       "description": {
         "Package": "stringi",
@@ -2420,9 +2420,9 @@
         "Repository": "https://packagemanager.posit.co/cran/latest",
         "Date/Publication": "2026-08-04 16:30:03 UTC",
         "Built": "R 4.6.0; x86_64-pc-linux-gnu; 2026-08-12 20:24:48 UTC; unix",
-        "RemoteType": "standard",
-        "RemotePkgRef": "stringi",
-        "RemoteRef": "stringi",
+        "RemoteType": "any",
+        "RemotePkgRef": "any::stringi",
+        "RemoteRef": "any::stringi",
         "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/resolute/latest",
         "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-26.04",
         "RemoteSha": "1.8.9"
@@ -2864,31 +2864,29 @@
         "Package": "xfun",
         "Type": "Package",
         "Title": "Supporting Functions for Packages Maintained by 'Yihui Xie'",
-        "Version": "0.62",
+        "Version": "0.63",
         "Authors@R": "c(\n  person(\"Yihui\", \"Xie\", role = c(\"aut\", \"cre\", \"cph\"), email = \"xie@yihui.name\", comment = c(ORCID = \"0000-0003-0645-5666\", URL = \"https://yihui.org\")),\n  person(\"Wush\", \"Wu\", role = \"ctb\"),\n  person(\"Daijiang\", \"Li\", role = \"ctb\"),\n  person(\"Xianying\", \"Tan\", role = \"ctb\"),\n  person(\"Salim\", \"Brüggemann\", role = \"ctb\", email = \"salim-b@pm.me\", comment = c(ORCID = \"0000-0002-5329-5987\")),\n  person(\"Christophe\", \"Dervieux\", role = \"ctb\"),\n  person()\n  )",
         "Description": "Miscellaneous functions commonly used in other packages maintained by 'Yihui Xie'.",
         "Depends": "R (>= 3.2.0)",
-        "Imports": "grDevices, stats, tools",
-        "Suggests": "testit, parallel, codetools, methods, rstudioapi, tinytex (>=\n0.30), mime, litedown (>= 0.6), knitr (>= 1.50), remotes, pak,\ncurl, xml2, jsonlite, magick, yaml, data.table, qs2",
+        "Suggests": "testit (>= 1.3), parallel, codetools, methods, rstudioapi,\ntinytex (>= 0.30), mime, litedown (>= 0.6), knitr (>= 1.50),\nremotes, pak, curl, xml2, jsonlite, magick, yaml, data.table,\nqs2",
         "License": "MIT + file LICENSE",
         "URL": "https://github.com/yihui/xfun",
         "BugReports": "https://github.com/yihui/xfun/issues",
         "Encoding": "UTF-8",
-        "VignetteBuilder": "litedown",
         "Config/roxygen2/version": "8.1.1",
         "NeedsCompilation": "yes",
-        "Packaged": "2026-10-16 01:24:19 UTC; yihui",
+        "Packaged": "2026-11-30 03:56:56 UTC; yihui",
         "Author": "Yihui Xie [aut, cre, cph] (ORCID:\n    <https://orcid.org/0000-0003-0645-5666>, URL: https://yihui.org),\n  Wush Wu [ctb],\n  Daijiang Li [ctb],\n  Xianying Tan [ctb],\n  Salim Brüggemann [ctb] (ORCID: <https://orcid.org/0000-0002-5329-5987>),\n  Christophe Dervieux [ctb]",
         "Maintainer": "Yihui Xie <xie@yihui.name>",
         "Repository": "https://packagemanager.posit.co/cran/latest",
-        "Date/Publication": "2026-10-16 03:30:02 UTC",
-        "Built": "R 4.6.0; x86_64-pc-linux-gnu; 2026-10-17 04:55:20 UTC; unix",
+        "Date/Publication": "2026-11-30 04:50:02 UTC",
+        "Built": "R 4.6.0; x86_64-pc-linux-gnu; 2026-12-01 16:19:34 UTC; unix",
         "RemoteType": "standard",
         "RemotePkgRef": "xfun",
         "RemoteRef": "xfun",
         "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/resolute/latest",
         "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-26.04",
-        "RemoteSha": "0.62"
+        "RemoteSha": "0.63"
       }
     },
     "xtable": {
@@ -3499,6 +3497,9 @@
     "data_raw/sepe/Av_sispe_2610_v6.rds": {
       "checksum": "cfe6c3d33019373785e805a2769fa009"
     },
+    "data_raw/sepe/Av_sispe_2611_v6.rds": {
+      "checksum": "0ac9fbbd3ff8a533965d93c9d12e5c3e"
+    },
     "data_raw/ss_afiliacion_2022_v6.rds": {
       "checksum": "46447ca7b319f734b8b6e5b39727c8e7"
     },
@@ -3512,7 +3513,7 @@
       "checksum": "04acf148293bfdb90f84168f1e34b79e"
     },
     "data_raw/ss_afiliacion_2026_v6.rds": {
-      "checksum": "bd25454bacb1bc152419b3e5e24380b8"
+      "checksum": "ff6d1e7d9ec517fb7be44ef0645b1e7f"
     },
     "data_raw/ss_altas_bajas_2022_v6.rds": {
       "checksum": "fa04c13f9057c6d3d8b4cd115a8be78f"
@@ -3554,10 +3555,10 @@
       "checksum": "aea7b4e2ef9665917d848e5114f8c5f9"
     },
     "data/panel.rds": {
-      "checksum": "e933239f154aca05097d4cd05fe3c7db"
+      "checksum": "6ec2a389bd616cecb9c1e167d53c4f95"
     },
     "data/ultimos_meses.txt": {
-      "checksum": "8a5ac865113d2b375bd7d968fbddb9fc"
+      "checksum": "6871202324a17bd56e4feca420fd570f"
     },
     "R/actualizacion.R": {
       "checksum": "07ea2a17bc2eb7fb5959383363ca35a1"
