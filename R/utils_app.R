@@ -267,8 +267,8 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                                                        tickformat = paste0(",.", dec, "f"))))
   anot <- list()
   if (!is.null(valor_es) && !is.na(valor_es)) {
-    anot <- list(list(x = 0.99, y = if (es_movil()) 0.04 else 0.99, xref = "paper", yref = "paper", xanchor = "right",
-                      yanchor = if (es_movil()) "bottom" else "top", showarrow = FALSE,
+    # Junto al mapa, en el Mediterráneo (al sur de Baleares), en coordenadas del propio mapa
+    anot <- list(list(x = 2.6, y = 37.6, xref = "x", yref = "y", xanchor = "center", yanchor = "middle", showarrow = FALSE,
                       text = paste0("<b>España</b><br>", if (divergente) fmt_signo(valor_es, dec) else fmt_num(valor_es, dec), sufijo),
                       bgcolor = "rgba(255,255,255,0.9)", bordercolor = "#424242", borderwidth = 1,
                       font = list(size = if (es_movil()) 10.5 else 13)))

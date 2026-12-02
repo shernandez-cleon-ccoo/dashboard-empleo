@@ -1111,9 +1111,10 @@ server <- function(input, output, session) {
     con_datos <- as.Date(unique(xs[grepl("^\\d{4}-\\d{2}-\\d{2}", xs)]))
     if (!length(con_datos)) return(p)
     ex <- eje_meses(c(con_datos, pendientes))
-    ini <- format(min(pendientes) - 15); fin <- format(max(pendientes) + 25)
+    # Franja centrada en el mes sin publicar (medio mes a cada lado), como una barra más
+    ini <- format(min(pendientes) - 14); fin <- format(max(pendientes) + 14)
     p |> layout(
-      xaxis = c(ex, list(range = c(format(min(con_datos) - 20), fin))),
+      xaxis = c(ex, list(range = c(format(min(con_datos) - 20), format(max(pendientes) + 20)))),
       shapes = list(list(type = "rect", xref = "x", yref = "paper", x0 = ini, x1 = fin, y0 = 0, y1 = 1,
                          fillcolor = "rgba(243,156,18,0.18)", line = list(color = "rgba(243,156,18,0.9)", dash = "dot"))),
       annotations = list(
