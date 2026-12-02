@@ -320,7 +320,7 @@ ui <- page_navbar(
                  tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo"),
                  tags$span(class = "nombre-app", "Empleo y paro")),
   sidebar = sidebar(
-    width = 260, open = "desktop", class = "lateral",
+    width = 290, open = "desktop", class = "lateral",
     selectInput("periodo", "Mes de referencia", choices = opciones_periodo, selected = opciones_periodo[1]),
     selectizeInput("territorio", "Territorio", choices = opciones_territorio("todo"), selected = "CA07"),
     selectInput("desglose", "Desglose", choices = opciones_desglose("CA07")),
@@ -370,7 +370,11 @@ ui <- page_navbar(
       .bslib-sidebar-layout > .sidebar { background: #fff; border-right: 1px solid #E3E7EB; }
       .lateral .control-label { font-size: 12.5px; color: #5D6973; font-weight: 500; margin-bottom: 3px; }
       .lateral .form-group, .lateral .shiny-input-container { margin-bottom: 4px; }
-      .lateral .form-check-label, .lateral .checkbox label { font-size: 13px; }
+      .lateral .form-check-label, .lateral .checkbox label { font-size: 12.5px; white-space: nowrap; }
+      /* Opciones largas (p. ej. «Provincias de Castilla-La Mancha») en una sola línea */
+      .lateral .selectize-input > .item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                                          max-width: calc(100% - 14px); display: inline-block; vertical-align: middle; }
+      .lateral #desglose + .selectize-control .selectize-input { font-size: 12.5px; padding-right: 26px; }
       .pie-lateral { margin-top: 18px; padding-top: 12px; border-top: 1px solid #E3E7EB; font-size: 12px; color: #5D6973;
                      line-height: 1.55; }
       .pie-lateral .enlace-x { color: #141A1F; font-size: 13px; text-decoration: none; display: inline-block; margin-top: 4px;
