@@ -2958,7 +2958,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "01ee9894e2518326b630bd2a8ec2f698"
+      "checksum": "2e85d05df20bbdf7e6872a3be891fdea"
     },
     "config_fuentes.R": {
       "checksum": "13294525dcc0259c3009746b575b0de3"
@@ -3546,7 +3546,7 @@
       "checksum": "cbe9fe44ad791e45ab141a056048ce12"
     },
     "data/geo.rds": {
-      "checksum": "efc6129ebe5fa8a8625b5c313b98daa3"
+      "checksum": "b40bc9b14c7e1fc33e54edc8efa58003"
     },
     "data/historico_afiliacion.csv": {
       "checksum": "43210d2d8a3304f60c472f0103f476d6"
@@ -3585,7 +3585,7 @@
       "checksum": "4b6ec7a3b666beb0db8d929d4c6a8c42"
     },
     "R/utils_app.R": {
-      "checksum": "5ff020782db91c172d1abcb5e1b74ec2"
+      "checksum": "fe2d1e458ab271e22f57caf196038699"
     },
     "www/logo_ccoo.png": {
       "checksum": "ad1a730ab89c9630dd42a86578924f17"
