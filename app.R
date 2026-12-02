@@ -893,15 +893,31 @@ server <- function(input, output, session) {
                    "<br>Paro: ", fmt_signo(pct_paro, 1, " %"), " · ", fmt_signo(abs_paro), " personas"))
     estilo <- list(sel = list("#141A1F", 13), es = list("#9E9E9E", 11), suya = list("#1F5A96", 9),
                    resto = list(if (prov) "#C9D3DC" else "#1F5A96", if (prov) 7 else 9))
-    rx <- range(c(0, d$pct_afiliacion)); ry <- range(c(0, d$pct_paro))
+    # Escala ajustada a la mayoría: un territorio muy alejado (p. ej. Baleares en fin de temporada)
+    # no aplasta al resto. Se dibuja en el borde con un triángulo hacia donde está y su dato real.
+    limites <- function(v) {
+      q <- stats::quantile(v, c(.25, .75), na.rm = TRUE); r <- 3 * max(diff(q), 0.3)
+      c(min(0, q[1] - r), max(0, q[2] + r))
+    }
+    lx <- limites(d$pct_afiliacion); ly <- limites(d$pct_paro)
+    d <- d |> mutate(
+      fuera_x = pct_afiliacion < lx[1] | pct_afiliacion > lx[2], fuera_y = pct_paro < ly[1] | pct_paro > ly[2],
+      fuera = fuera_x | fuera_y,
+      x = pmin(pmax(pct_afiliacion, lx[1]), lx[2]), y = pmin(pmax(pct_paro, ly[1]), ly[2]),
+      simbolo = dplyr::case_when(!fuera ~ "circle",
+                                 fuera_x & !fuera_y ~ ifelse(pct_afiliacion < lx[1], "triangle-left", "triangle-right"),
+                                 TRUE ~ ifelse(pct_paro > ly[2], "triangle-up", "triangle-down")),
+      etiqueta = ifelse(fuera, paste0(nombre_corto(nombre), " (", fmt_signo(pct_afiliacion, 1), " ; ", fmt_signo(pct_paro, 1), ")"), etiqueta))
+    rx <- range(c(0, d$x)); ry <- range(c(0, d$y))
     px <- diff(rx) * 0.12 + 0.05; py <- diff(ry) * 0.12 + 0.05
     rx <- rx + c(-px, px); ry <- ry + c(-py, py)
     movil <- es_movil()
     p <- plot_ly()
     for (g in c("resto", "suya", "es", "sel")) {
       dd <- d[d$grupo == g, ]; if (!nrow(dd)) next
-      p <- p |> add_trace(data = dd, x = ~pct_afiliacion, y = ~pct_paro, type = "scatter", mode = "markers+text",
-                          marker = list(color = estilo[[g]][[1]], size = estilo[[g]][[2]], line = list(color = "#fff", width = 1)),
+      p <- p |> add_trace(data = dd, x = ~x, y = ~y, type = "scatter", mode = "markers+text",
+                          marker = list(color = estilo[[g]][[1]], size = estilo[[g]][[2]] + 3 * dd$fuera, symbol = dd$simbolo,
+                                        line = list(color = "#fff", width = 1)),
                           text = ~etiqueta, textposition = "top center", cliponaxis = FALSE,
                           textfont = list(size = if (movil) 9 else 10.5, color = if (g == "resto") "#5D6973" else "#141A1F"),
                           hovertext = ~txt, hoverinfo = "text", showlegend = FALSE)
