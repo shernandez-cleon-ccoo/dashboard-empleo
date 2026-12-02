@@ -404,7 +404,11 @@ ui <- dashboardPage(
         min-height: 0; padding: clamp(3px, 0.6vh, 7px) 10px; font-size: 13px; line-height: 18px; }
       .main-sidebar .selectize-control.single .selectize-input:after { margin-top: -3px; }
       .main-sidebar .checkbox { margin: clamp(4px, 0.8vh, 10px) 14px 0; }
-      .main-sidebar .checkbox label { font-size: 12.5px; }
+      .main-sidebar .checkbox label { font-size: 12.5px; white-space: nowrap; }
+      /* Opciones largas del menú lateral (p. ej. «Provincias de Castilla-La Mancha») en una sola línea */
+      .main-sidebar .selectize-input > .item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                                               max-width: calc(100% - 14px); display: inline-block; vertical-align: middle; }
+      .main-sidebar #desglose + .selectize-control .selectize-input { font-size: 12.5px; }
       .main-sidebar .sidebar-menu > li > a { padding: clamp(5px, 1.05vh, 12px) 15px clamp(5px, 1.05vh, 12px) 15px;
                                             font-size: 13.5px; }
       .main-sidebar .sidebar-menu { margin-top: clamp(4px, 1vh, 12px); }
