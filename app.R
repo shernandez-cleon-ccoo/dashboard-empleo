@@ -9,7 +9,7 @@
 
 suppressPackageStartupMessages({
   library(shiny)
-  library(shinydashboard)
+  library(bslib)
   library(plotly)
   library(dplyr)
   library(tidyr)
@@ -46,7 +46,7 @@ titulo_jerarquico <- function(p) {
 sin_zoom <- function(p) {
   p <- plotly::plotly_build(p)
   # Misma letra que el resto del dashboard
-  p$x$layout$font$family <- "'Source Sans Pro', 'Helvetica Neue', Arial, sans-serif"
+  p$x$layout$font$family <- "Inter, 'Helvetica Neue', Arial, sans-serif"
   p <- titulo_jerarquico(p)
   ejes <- grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)
   for (e in union(ejes, c("xaxis", "yaxis"))) p$x$layout[[e]]$fixedrange <- TRUE
@@ -257,14 +257,23 @@ frases_lectura <- function(t, cmp, m) {
 #  UI
 # ══════════════════════════════════════════════════════════════════════
 
-caja <- function(..., titulo = NULL, ancho = 12) {
-  box(width = ancho, title = titulo, solidHeader = FALSE, status = "danger", ...)
+# Tarjeta de gráfico. ancho: columnas de 12 en pantallas medianas; clase: columnas a medida
+caja <- function(..., titulo = NULL, ancho = 12, clase = NULL) {
+  div(class = if (is.null(clase)) paste0("col-12 col-md-", ancho) else clase,
+      card(class = "caja", if (!is.null(titulo)) card_header(titulo), card_body(...)))
 }
+# Hueco de una caja de dato (se rellena desde el servidor)
+valueBoxOutput <- function(id, ancho = NULL) div(class = "kpi-celda", uiOutput(id))
 nota <- function(...) fluidRow(column(12, p(class = "nota", ...)))
 seccion <- function(txt) fluidRow(column(12, h4(class = "seccion", txt)))
 # Variación mensual a la izquierda e interanual a la derecha (en el móvil, una debajo de otra)
 par_var <- function(id_m, id_a, alto) fluidRow(caja(ancho = 6, plotlyOutput(id_m, height = alto)),
                                                caja(ancho = 6, plotlyOutput(id_a, height = alto)))
+# Bloque de Resumen: nivel, variación mensual e interanual en una fila (en pantallas grandes)
+trio <- function(id_n, id_m, id_a, alto = "290px") fluidRow(
+  caja(clase = "col-12 col-xl-4", plotlyOutput(id_n, height = alto)),
+  caja(clase = "col-12 col-md-6 col-xl-4", plotlyOutput(id_m, height = alto)),
+  caja(clase = "col-12 col-md-6 col-xl-4", plotlyOutput(id_a, height = alto)))
 
 # Selector de variación: mensual o interanual (las barras van en %; las personas, en la etiqueta emergente)
 selector_var <- function(id, interanual_primero = TRUE) fluidRow(column(12, div(class = "selector-var",
@@ -298,48 +307,32 @@ ui_mapa <- function(id) tagList(
            caja(ancho = 5, uiOutput(paste0("r_", id, "_ui"))))
 )
 
-ui <- dashboardPage(
-  skin = "red", title = "Empleo y paro · CCOO Castilla y León",
-  do.call(dashboardHeader, c(
-    list(title = tags$a(href = "https://castillayleon.ccoo.es/", target = "_blank", title = "CCOO Castilla y León",
-                        tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo")),
-         titleWidth = 260),
-    list(tags$li(class = "dropdown",
-                 downloadButton("btn_informe", tagList(tags$span(class = "txt-pdf-largo", "Descargar informe PDF"),
-                                                      tags$span(class = "txt-pdf-corto", "Informe PDF")), icon = icon("file-pdf"),
-                                style = "margin:6px 14px 0 0; background:#fff; color:#DD4B39; font-weight:600; border:none;")))
-  )),
-
-  dashboardSidebar(
-    width = 260,
-    sidebarMenu(
-      id = "tabs",
-      selectInput("periodo", "Mes de referencia:", choices = opciones_periodo, selected = opciones_periodo[1]),
-      selectInput("tipo", "Tipo de análisis:", selected = "ccaa",
-                  choices = c("Nacional" = "nac", "Autonómico" = "ccaa", "Provincial" = "prov")),
-      selectizeInput("territorio", "Territorio:", choices = opciones_territorio("ccaa"), selected = "CA07"),
-      conditionalPanel("input.tipo != 'nac'",
-        selectizeInput("comparacion", "Comparar con:", choices = opciones_territorio("ccaa", TRUE), selected = "ES")),
-      selectInput("ventana", "Periodo a mostrar:",
-                  choices = c("13 meses" = 13, "25 meses" = 25, "5 años" = 61, "10 años" = 121, "Toda la serie" = 999),
-                  selected = 25),
-      checkboxInput("mismo_mes", "Solo el mismo mes de cada año", FALSE),
-      menuItem("Resumen",               tabName = "resumen",      icon = icon("gauge")),
-      menuItem("Afiliación total",      tabName = "afiliacion",   icon = icon("id-card")),
-      menuItem("Afiliación extranjera", tabName = "extranjera",   icon = icon("earth-europe")),
-      menuItem("Perfil del paro",       tabName = "perfil",       icon = icon("users")),
-      menuItem("Sectores",              tabName = "sectores",     icon = icon("industry")),
-      menuItem("Contratación",          tabName = "contratos",    icon = icon("file-contract")),
-      menuItem("Prestaciones",          tabName = "prestaciones", icon = icon("hand-holding-heart"))
-    ),
+ui <- page_navbar(
+  id = "tabs", window_title = "Empleo y paro · CCOO Castilla y León", fillable = FALSE, bg = "#FFFFFF", inverse = FALSE,
+  theme = bs_theme(version = 5, primary = "#C8102E", bg = "#F6F7F9", fg = "#141A1F",
+                   base_font = font_google("Inter", local = FALSE), "border-radius" = "0.75rem"),
+  title = tags$a(href = "https://castillayleon.ccoo.es/", target = "_blank", title = "CCOO Castilla y León", class = "marca",
+                 tags$img(src = "logo_ccoo.png", alt = "CCOO Castilla y León", class = "logo-ccoo"),
+                 tags$span(class = "nombre-app", "Empleo y paro")),
+  sidebar = sidebar(
+    width = 260, open = "desktop", class = "lateral",
+    selectInput("periodo", "Mes de referencia", choices = opciones_periodo, selected = opciones_periodo[1]),
+    selectInput("tipo", "Tipo de análisis", selected = "ccaa",
+                choices = c("Nacional" = "nac", "Autonómico" = "ccaa", "Provincial" = "prov")),
+    selectizeInput("territorio", "Territorio", choices = opciones_territorio("ccaa"), selected = "CA07"),
+    conditionalPanel("input.tipo != 'nac'",
+      selectizeInput("comparacion", "Comparar con", choices = opciones_territorio("ccaa", TRUE), selected = "ES")),
+    selectInput("ventana", "Periodo a mostrar",
+                choices = c("13 meses" = 13, "25 meses" = 25, "5 años" = 61, "10 años" = 121, "Toda la serie" = 999),
+                selected = 25),
+    checkboxInput("mismo_mes", "Solo el mismo mes de cada año", FALSE),
     tags$div(class = "pie-lateral",
              tags$div("Fuentes: TGSS y SEPE"),
              tags$div(uiOutput("fecha_datos", inline = TRUE)),
              tags$a(href = "https://x.com/serherval", target = "_blank", rel = "noopener", class = "enlace-x",
                     icon("x-twitter"), " @serherval"))
   ),
-
-  dashboardBody(
+  header = tagList(
     script_locale_plotly(),
     # Avisa al servidor de si la pantalla es de móvil (solo cuando cambia), para adaptar los gráficos
     tags$script(HTML("
@@ -355,119 +348,92 @@ ui <- dashboardPage(
     # Latido cada 25 s: evita que los proxies corten la conexión por inactividad
     tags$script(HTML("setInterval(function(){ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue('latido', Date.now()); }, 25000);")),
     tags$head(tags$style(HTML("
-      .content-wrapper { background:#fff; }
+      body { background: #F6F7F9; }
+      /* Barra superior blanca: logo, nombre y pestañas */
+      .navbar { background: #fff !important; border-bottom: 1px solid #E3E7EB; padding-top: 6px; padding-bottom: 6px;
+                position: sticky; top: 0; z-index: 1030; }
+      .navbar .marca { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #141A1F; }
+      .navbar .logo-ccoo { height: 42px; width: auto; display: block; }
+      .navbar .nombre-app { font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
+      .navbar .nav-link { font-size: 14px; color: #4B5863 !important; padding: 8px 10px !important; border-radius: 8px; }
+      .navbar .nav-link:hover { background: #F1F3F5; }
+      .navbar .nav-link.active { color: #141A1F !important; font-weight: 600; background: #F1F3F5; }
+      .navbar .nav-link .fa, .navbar .nav-link svg { margin-right: 4px; opacity: .75; }
+      .btn-informe { background: #C8102E; color: #fff; border: 0; border-radius: 10px; font-weight: 600; font-size: 14px;
+                     padding: 7px 14px; margin-left: 6px; white-space: nowrap; }
+      .btn-informe:hover { background: #A50D26; color: #fff; }
+      .txt-pdf-corto { display: none; }
+      /* Panel lateral: selectores */
+      .bslib-sidebar-layout > .sidebar { background: #fff; border-right: 1px solid #E3E7EB; }
+      .lateral .control-label { font-size: 12.5px; color: #5D6973; font-weight: 500; margin-bottom: 3px; }
+      .lateral .form-group, .lateral .shiny-input-container { margin-bottom: 4px; }
+      .lateral .form-check-label, .lateral .checkbox label { font-size: 13px; }
+      .pie-lateral { margin-top: 18px; padding-top: 12px; border-top: 1px solid #E3E7EB; font-size: 12px; color: #5D6973;
+                     line-height: 1.55; }
+      .pie-lateral .enlace-x { color: #141A1F; font-size: 13px; text-decoration: none; display: inline-block; margin-top: 4px;
+                               font-weight: 500; }
+      .pie-lateral .enlace-x:hover { color: #C8102E; }
+      .cabecera-pagina { padding: 18px 24px 0; }
+      .bslib-page-navbar .tab-content, .main .tab-content { padding: 0 8px 24px; }
+      .titulo-app { font-size: clamp(22px, 2.4vw, 32px); font-weight: 700; letter-spacing: -.015em; color: #141A1F;
+                    margin: 0 0 12px; line-height: 1.15; }
+      /* Tarjetas de los gráficos */
+      .caja { margin-bottom: 16px; border: 1px solid #E3E7EB; border-radius: 14px; box-shadow: none; }
+      .caja > .card-body { padding: 12px 12px 4px; }
+      .caja > .card-header { background: transparent; border-bottom: 0; font-weight: 600; }
+      h4.seccion { margin: 18px 4px 10px; font-weight: 700; font-size: 18px; color: #141A1F; letter-spacing: -.01em; }
+      .nota { color: #5D6973; font-size: 12.5px; padding: 0 4px; }
       .selector-var { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 2px 0 6px; }
-      .selector-var .form-group { margin-bottom: 0; }
-      /* Cajas de datos clave: todas las de una fila con la misma altura */
-      /* Rejilla: todas las cajas de la pestaña con el mismo ancho y la misma altura
-         (también entre filas), con una altura mínima común a todas las pestañas */
-      .fila-kpi { display: grid; grid-auto-rows: 1fr; column-gap: 0; margin: 0 -15px; }
-      .fila-kpi::before, .fila-kpi::after { display: none; }
+      .selector-var .form-group, .selector-var .shiny-input-container { margin-bottom: 0; }
+      .shiny-input-radiogroup .shiny-options-group { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+      /* Avisos */
+      .alert-warning { background: #FFF7EA; color: #5A4210; border: 1px solid #F6E2BD; border-left: 4px solid #F0A020;
+                       border-radius: 10px; font-size: 14px; }
+      .alert-warning b { color: #3F2E08; }
+      .alert-info { background: #EEF5FB; color: #1F4766; border: 1px solid #D5E6F4; border-left: 4px solid #3C8DBC;
+                    border-radius: 10px; }
+      /* Cajas de datos: rejilla con todas del mismo ancho y alto */
+      .fila-kpi { display: grid; grid-auto-rows: 1fr; gap: 12px; margin: 0 0 8px; }
       .kpi-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .kpi-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .kpi-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
       @media (max-width: 1250px) { .kpi-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-      .fila-kpi > div { display: flex; flex-direction: column; width: auto; float: none; }
-      .fila-kpi > div > .shiny-html-output { flex: 1; display: flex; flex-direction: column; }
-      .fila-kpi .small-box { flex: 1; margin-bottom: 15px; min-height: 122px; overflow: hidden; container-type: inline-size; }
-      .fila-kpi .small-box .inner { padding: 8px 12px 6px; }
-      .fila-kpi .small-box .inner p { margin-bottom: 0; }
-      /* Cajas de dato: blancas; el color va en los recuadros de mes y año */
-      .fila-kpi .small-box.bg-black { background: #fff !important; color: #263238 !important; border: 1px solid #E0E5EA;
-                                     border-radius: 10px; box-shadow: none; }
-      .fila-kpi .small-box:has(.kpi-pendiente) { border: 2px solid #F39C12; }
-      .fila-kpi .small-box .icon, .fila-kpi .small-box .small-box-footer { display: none; }
-      .fila-kpi .small-box h3 { font-weight: 600; color: #1C2B33; }
-      .kpi-lab { display: block; font-size: 13px; font-weight: 400; color: #5F6B73; margin-bottom: 2px; white-space: normal; }
-      .kpi-pendiente { display: inline-block; font-size: 11.5px; font-weight: 600; color: #8A5300; background: #FDF0DA;
-                       padding: 1px 7px; border-radius: 4px; margin-bottom: 4px; }
-      .kpi-vars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
-      .kpi-chip { border-radius: 7px; padding: 4px 8px 5px; line-height: 1.3; min-width: 0; }
-      .kpi-chip.buena  { background: #E4F3EA; color: #1D6B3E; }
-      .kpi-chip.mala   { background: #FBE7E4; color: #A8362A; }
-      .kpi-chip.neutra { background: #EEF1F4; color: #46555F; }
+      @media (max-width: 1100px) { .kpi-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .kpi-celda, .kpi-celda > .shiny-html-output { display: flex; flex-direction: column; height: 100%; }
+      .kpi { flex: 1; background: #fff; border: 1px solid #E3E7EB; border-radius: 14px; padding: 12px 14px 11px;
+             display: flex; flex-direction: column; gap: 6px; }
+      .kpi.pendiente { border: 2px solid #F0A020; }
+      .kpi-lab { font-size: 13px; color: #5D6973; display: flex; justify-content: space-between; gap: 6px; }
+      .kpi-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+      .kpi-valor { font-size: clamp(22px, 1.4vw + 10px, 30px); font-weight: 700; letter-spacing: -.02em; line-height: 1.05;
+                   color: #141A1F; white-space: nowrap; }
+      .kpi-spark { width: 84px; height: 30px; flex: none; }
+      .kpi-pendiente { font-size: 11px; font-weight: 600; color: #8A5300; background: #FDF0DA; padding: 0 6px;
+                       border-radius: 5px; white-space: nowrap; height: fit-content; }
+      .kpi-vars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .kpi-chip { border-radius: 9px; padding: 5px 8px; line-height: 1.25; min-width: 0; }
+      .kpi-chip.buena  { background: #E5F4EC; color: #1B7F4F; }
+      .kpi-chip.mala   { background: #FBE8E5; color: #C23B2C; }
+      .kpi-chip.neutra { background: #EEF1F4; color: #4B5863; }
       .kpi-t { display: block; font-size: 11px; opacity: .8; }
-      .kpi-p { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; }
+      .kpi-p { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; }
       .kpi-a { display: block; font-size: 12px; white-space: nowrap; }
-      .kpi-extra { margin-top: 6px; font-size: 12.5px; color: #5F6B73; }
-      .fila-kpi .small-box h3 { margin: 0 0 4px; }
-      /* Menú lateral compacto: entra entero en pantalla y se ajusta a su altura
-         (las medidas en vh se encogen en pantallas bajas). Solo si no cabe ni así, scroll. */
-      .main-sidebar .sidebar { display: flex; flex-direction: column; min-height: calc(100vh - 76px); padding-bottom: 0; }
-      .main-sidebar .shiny-input-container { padding: clamp(2px, 0.7vh, 10px) 14px 0 !important; margin: 0 !important; }
-      .main-sidebar .control-label { font-size: 12.5px; margin: 0 0 clamp(1px, 0.3vh, 4px);
-                                     padding: 0 !important; }
-      .main-sidebar .selectize-input, .main-sidebar select.form-control {
-        min-height: 0; padding: clamp(3px, 0.6vh, 7px) 10px; font-size: 13px; line-height: 18px; }
-      .main-sidebar .selectize-control.single .selectize-input:after { margin-top: -3px; }
-      .main-sidebar .checkbox { margin: clamp(4px, 0.8vh, 10px) 14px 0; }
-      .main-sidebar .checkbox label { font-size: 12.5px; }
-      .main-sidebar .sidebar-menu > li > a { padding: clamp(5px, 1.05vh, 12px) 15px clamp(5px, 1.05vh, 12px) 15px;
-                                            font-size: 13.5px; }
-      .main-sidebar .sidebar-menu { margin-top: clamp(4px, 1vh, 12px); }
-      .pie-lateral { margin-top: auto; padding: clamp(6px, 1.2vh, 14px) 15px; font-size: 11.5px; color: #bbb; line-height: 1.5; }
-      .pie-lateral .enlace-x { color: #fff; font-size: 13px; text-decoration: none; display: block; margin-top: 3px; }
-      .pie-lateral .enlace-x:hover { color: #DD4B39; }
-      /* Cabecera fija con el logo de CCOO, siempre visible */
-      .main-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1030; }
-      .main-header { max-height: none; }
-      .main-header .logo { background:#fff !important; height: 76px !important; line-height: normal; padding: 6px 12px;
-                           border-right: 1px solid #eee; display: flex; align-items: center; justify-content: center;
-                           overflow: hidden; box-sizing: border-box; }
-      .main-header .logo:hover { background:#fff !important; }
-      .main-header .logo > a { display: flex; align-items: center; justify-content: center; height: 100%; width: 100%; }
-      .main-header .logo img.logo-ccoo { display: block; max-height: 100%; max-width: 100%; height: auto; width: auto;
-                                         object-fit: contain; }
-      .main-header .navbar { min-height: 76px; }
-      .main-header .navbar .sidebar-toggle { padding: 27px 15px; }
-      .main-header .navbar .sidebar-toggle::after { content: 'Empleo y paro'; font-family: 'Source Sans Pro', Arial, sans-serif;
-                                                    font-size: 20px; font-weight: 600; margin-left: 14px; }
-      .main-header .navbar-custom-menu { margin-top: 13px; }
-      .main-sidebar { position: fixed; padding-top: 76px; height: 100vh; overflow-y: auto; }
-      .content-wrapper, .right-side { padding-top: 76px; }
-      /* Pantallas bajas (portátiles): cabecera algo más estrecha y pie del menú en dos líneas */
-      @media (min-width: 768px) and (max-height: 720px) {
-        .main-header .logo { height: 60px !important; padding: 4px 12px; }
-        .main-header .navbar { min-height: 60px; }
-        .main-header .navbar .sidebar-toggle { padding: 19px 15px; }
-        .main-header .navbar-custom-menu { margin-top: 5px; }
-        .main-sidebar { padding-top: 60px; }
-        .content-wrapper, .right-side { padding-top: 60px; }
-        .main-sidebar .sidebar { min-height: calc(100vh - 60px); }
-        .pie-lateral > div { display: inline; }
-        .pie-lateral > div:first-child:after { content: ' · '; }
-        .main-sidebar .sidebar-menu > li > a { padding-top: 4px; padding-bottom: 4px; }
-      }
-      @media (min-width: 768px) and (max-height: 620px) {
-        .main-sidebar .sidebar-menu > li > a { padding-top: 3px; padding-bottom: 3px; font-size: 13px; }
-        .main-sidebar .shiny-input-container { padding-top: 1px !important; }
-        .pie-lateral { padding-top: 4px; padding-bottom: 4px; }
-      }
-      /* Móvil: cabecera compacta, cajas de dos en dos, títulos más pequeños */
+      .kpi-extra { font-size: 12.5px; color: #5D6973; }
+      /* Pantallas medianas: pestañas más juntas */
+      @media (max-width: 1400px) { .navbar .nav-link { font-size: 13px; padding: 7px 7px !important; }
+                                   .navbar .nav-link .fa, .navbar .nav-link svg { display: none; } }
+      /* Móvil */
       @media (max-width: 767px) {
-        .main-header .logo { height: 54px !important; padding: 3px 12px; }
-        .main-header .navbar { min-height: 50px; }
-        .main-header .navbar .sidebar-toggle { padding: 15px 15px; }
-        .main-header .navbar .sidebar-toggle::after { font-size: 17px; margin-left: 10px; }
-        .main-header .navbar-custom-menu { margin-top: 0; }
-        .main-header .navbar-custom-menu .btn { margin: 8px 8px 0 0 !important; padding: 5px 10px; font-size: 13px; }
-        .txt-pdf-largo { display: none; }
-        .main-sidebar { padding-top: 104px; }
-        .main-sidebar .sidebar { min-height: calc(100vh - 104px); }
-        .content-wrapper, .right-side { padding-top: 104px; }
-        .content { padding: 10px 8px; }
-        .titulo-app { font-size: 17px; min-height: 0; }
-        .fila-kpi { margin: 0 -4px; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-        .fila-kpi > div { padding: 0 4px; }
-        .fila-kpi .small-box { margin-bottom: 8px; text-align: left; min-height: 100px; }
-        .fila-kpi .small-box .icon, .fila-kpi .small-box .icon-large { display: none; }
-        .fila-kpi .small-box h3 { font-size: 21px; }
-        .fila-kpi .small-box p { font-size: 11.5px; line-height: 1.3; }
-        .fila-kpi .small-box .inner { padding: 7px 8px 6px; }
-        .kpi-vars { gap: 4px; } .kpi-chip { padding: 3px 5px 4px; }
-        .kpi-p { font-size: 13px; } .kpi-a { font-size: 11px; } .kpi-lab { font-size: 11.5px; }
-        .lectura p { font-size: 14px; }
-        h4.seccion { font-size: 15.5px; }
+        .navbar .logo-ccoo { height: 34px; } .navbar .nombre-app { font-size: 16px; }
+        .txt-pdf-largo { display: none; } .txt-pdf-corto { display: inline; }
+        .cabecera-pagina { padding: 12px 12px 0; }
+        .bslib-page-navbar .tab-content, .main .tab-content { padding: 0 0 16px; }
+        .fila-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+        .kpi { padding: 10px 10px 9px; } .kpi-spark { display: none; }
+        .kpi-valor { font-size: 21px; } .kpi-p { font-size: 13.5px; } .kpi-a { font-size: 11px; }
+        .kpi-lab { font-size: 12px; } .kpi-chip { padding: 4px 6px; } .kpi-vars { gap: 4px; }
+        h4.seccion { font-size: 16px; }
+        .caja > .card-body { padding: 8px 6px 2px; }
         [id^='g_map_'] { height: 420px !important; }
         #g_ext_secciones { height: 900px !important; }
         #g_sect_paro { height: 560px !important; }
@@ -475,57 +441,29 @@ ui <- dashboardPage(
         #g_sect_var, #g_sect_var_m { height: 400px !important; }
         #g_afil_secciones { height: 1050px !important; }
         #g_afil_contrato, #g_afil_contrato_m { height: 400px !important; }
-        .radio-inline, .checkbox-inline { margin-left: 0 !important; margin-right: 12px; }
       }
-      @media (min-width: 768px) { .txt-pdf-corto { display: none; } }
-      .small-box h3 { font-size: clamp(22px, 1.6vw + 10px, 34px); }
-      .small-box p  { font-size: 13px; line-height: 1.35; }
-      .lectura p    { font-size: 15.5px; line-height: 1.6; margin-bottom: 10px; }
-      .nota         { color:#666; font-size:12.5px; }
-      /* Estilo sobrio: el rojo queda para la cabecera, el logo y los datos que lo significan */
-      h4.seccion    { margin: 22px 0 8px 2px; font-weight: 600; font-size: 17px; color: #1C2B33;
-                      border-bottom: 1px solid #E3E7EB; padding-bottom: 6px; }
-      .content-wrapper .box { border: 1px solid #E6EAEE; border-top: 1px solid #E6EAEE !important; border-radius: 10px;
-                              box-shadow: none; }
-      .content-wrapper .box.box-danger { border-top-color: #E6EAEE !important; }
-      .alert-warning { background: #FFF7EA !important; color: #5A4210 !important; border: 1px solid #F6E2BD !important;
-                       border-left: 4px solid #F39C12 !important; border-radius: 6px; font-size: 14px !important; }
-      .alert-warning b { color: #3F2E08; }
-      .alert-info { background: #EEF5FB !important; color: #1F4766 !important; border: 1px solid #D5E6F4 !important;
-                    border-left: 4px solid #3C8DBC !important; border-radius: 6px; }
-      .titulo-app { color: #1C2B33; }
-      /* Menú lateral con más aire entre selectores y pestañas */
-      .main-sidebar .sidebar-menu { margin-top: clamp(8px, 2.2vh, 26px); border-top: 1px solid rgba(255,255,255,.08);
-                                    padding-top: clamp(4px, 1vh, 10px); }
-      .main-sidebar .sidebar-menu > li > a { font-size: 14.5px; padding-top: clamp(6px, 1.3vh, 13px) !important;
-                                            padding-bottom: clamp(6px, 1.3vh, 13px) !important; }
-      .main-sidebar .sidebar-menu > li > a > .fa, .main-sidebar .sidebar-menu > li > a > .fas { width: 22px; }
-      .main-sidebar .shiny-input-container { padding-top: clamp(3px, 1.1vh, 12px) !important; }
-      .titulo-app   { font-size: 22px; font-weight: 700; margin: 0 0 12px 0; position: relative; min-height: 48px; }
     "))),
-    tags$div(
-      id = "cuerpo_app", style = "padding: 10px 15px; background:#fff;",
-      uiOutput("aviso_actualizacion"),
-      uiOutput("titulo"),
-      tabItems(
+    tags$div(class = "cabecera-pagina", uiOutput("aviso_actualizacion"), uiOutput("titulo"))
+  ),
+
 
         # ── RESUMEN ──────────────────────────────────────────────────
-        tabItem("resumen",
+        nav_panel("Resumen", value = "resumen", icon = icon("gauge"),
           uiOutput("aviso_resumen"),
-          fluidRow(class = "fila-kpi kpi-4", valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
+          div(class = "fila-kpi kpi-4", valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
                    valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_contratos", 3),
                    valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
                    valueBoxOutput("kpi_paro_ext", 3), valueBoxOutput("kpi_prest", 3)),
-          fluidRow(caja(ancho = 6, plotlyOutput("g_res_afil", height = "300px")),
-                   caja(ancho = 6, plotlyOutput("g_res_paro", height = "300px"))),
-          par_var("g_res_vm_afil", "g_res_va_afil", "300px"),
-          par_var("g_res_vm_paro", "g_res_va_paro", "300px"),
+          seccion("Afiliación a la Seguridad Social"),
+          trio("g_res_afil", "g_res_vm_afil", "g_res_va_afil"),
+          seccion("Paro registrado"),
+          trio("g_res_paro", "g_res_vm_paro", "g_res_va_paro"),
           nota("Barras: territorio elegido. Línea de puntos: territorio de comparación (solo en %). ",
                "Con «Solo el mismo mes de cada año» y «Toda la serie» se comparan, por ejemplo, todos los octubres.")
         ),
 
         # ── AFILIACIÓN ───────────────────────────────────────────────
-        tabItem("afiliacion",
+        nav_panel("Afiliación total", value = "afiliacion", icon = icon("id-card"),
           seccion("Por sexo"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_afil_sexo", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_afil_peso_mujeres", height = "300px"))),
@@ -557,9 +495,9 @@ ui <- dashboardPage(
         ),
 
         # ── AFILIACIÓN EXTRANJERA ────────────────────────────────────
-        tabItem("extranjera",
+        nav_panel("Afiliación extranjera", value = "extranjera", icon = icon("earth-europe"),
           uiOutput("aviso_ext"),
-          fluidRow(class = "fila-kpi kpi-4", valueBoxOutput("kpi_ext_afil", 3), valueBoxOutput("kpi_ext_peso", 3),
+          div(class = "fila-kpi kpi-4", valueBoxOutput("kpi_ext_afil", 3), valueBoxOutput("kpi_ext_peso", 3),
                    valueBoxOutput("kpi_ext_ue", 3), valueBoxOutput("kpi_ext_no_ue", 3)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_ext_serie", height = "320px")),
                    caja(ancho = 6, plotlyOutput("g_ext_va", height = "320px"))),
@@ -584,7 +522,7 @@ ui <- dashboardPage(
         ),
 
         # ── PERFIL DEL PARO ──────────────────────────────────────────
-        tabItem("perfil",
+        nav_panel("Perfil del paro", value = "perfil", icon = icon("users"),
           seccion("Por sexo"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_paro_sexo", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_paro_peso_mujeres", height = "300px"))),
@@ -604,7 +542,7 @@ ui <- dashboardPage(
         ),
 
         # ── SECTORES ─────────────────────────────────────────────────
-        tabItem("sectores",
+        nav_panel("Sectores", value = "sectores", icon = icon("industry"),
           par_var("g_sect_var_m", "g_sect_var", "340px"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_sect_cuota_afil", height = "340px")),
                    caja(ancho = 6, plotlyOutput("g_sect_cuota", height = "340px"))),
@@ -620,8 +558,8 @@ ui <- dashboardPage(
         ),
 
         # ── CONTRATOS ────────────────────────────────────────────────
-        tabItem("contratos",
-          fluidRow(class = "fila-kpi kpi-3", valueBoxOutput("kpi_contr_total", 4), valueBoxOutput("kpi_contr_indef", 4),
+        nav_panel("Contratación", value = "contratos", icon = icon("file-contract"),
+          div(class = "fila-kpi kpi-3", valueBoxOutput("kpi_contr_total", 4), valueBoxOutput("kpi_contr_indef", 4),
                    valueBoxOutput("kpi_contr_temp", 4)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_contratos", height = "330px")),
                    caja(ancho = 6, plotlyOutput("g_peso_indef", height = "330px"))),
@@ -630,10 +568,10 @@ ui <- dashboardPage(
         ),
 
         # ── PRESTACIONES ─────────────────────────────────────────────
-        tabItem("prestaciones",
+        nav_panel("Prestaciones", value = "prestaciones", icon = icon("hand-holding-heart"),
           fluidRow(column(4, radioButtons("prest_modo", "Mostrar las cifras como:", inline = FALSE,
                                           choices = c("Personas beneficiarias", "% sobre el total de prestaciones")))),
-          fluidRow(class = "fila-kpi kpi-5", valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
+          div(class = "fila-kpi kpi-5", valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
                    valueBoxOutput("kpi_prest_subs", 2), valueBoxOutput("kpi_prest_rai", 2),
                    valueBoxOutput("kpi_prest_agr", 2)),
           fluidRow(caja(ancho = 6, plotlyOutput("g_prest_estructura", height = "320px")),
@@ -642,10 +580,11 @@ ui <- dashboardPage(
           fluidRow(caja(plotlyOutput("g_prest_paneles", height = "420px"))),
           seccion("Por territorio"),
           ui_mapa("map_pre")
-        )
-      )
-    )
-  )
+        ),
+  nav_spacer(),
+  nav_item(downloadButton("btn_informe", tagList(tags$span(class = "txt-pdf-largo", "Informe PDF"),
+                                                tags$span(class = "txt-pdf-corto", "PDF")),
+                          icon = icon("file-pdf"), class = "btn-informe"))
 )
 
 # ══════════════════════════════════════════════════════════════════════
@@ -836,10 +775,23 @@ server <- function(input, output, session) {
   # Caja de dato: título y valor arriba; debajo, la variación del mes (izquierda) y del
   # año (derecha) en recuadros verdes o rojos según sea buena o mala para el indicador
   # (grises si no se valora). Con el dato atrasado, borde amarillo y «⏳ Datos de …».
-  caja_kpi <- function(valor, etiqueta, cuerpo = "", pendiente = NULL) {
-    valueBox(HTML(paste0(if (!is.null(pendiente)) paste0("<span class='kpi-pendiente'>⏳ Datos de ", pendiente, "</span>"),
-                         "<span class='kpi-lab'>", etiqueta, "</span>", valor)),
-             HTML(cuerpo), color = "black")
+  caja_kpi <- function(valor, etiqueta, cuerpo = "", pendiente = NULL, spark = "") {
+    HTML(paste0("<div class='kpi", if (!is.null(pendiente)) " pendiente", "'>",
+                "<div class='kpi-lab'><span>", etiqueta, "</span>",
+                if (!is.null(pendiente)) paste0("<span class='kpi-pendiente'>⏳ ", pendiente, "</span>"), "</div>",
+                "<div class='kpi-top'><div class='kpi-valor'>", valor, "</div>", spark, "</div>", cuerpo, "</div>"))
+  }
+  # Mini-evolución de los últimos 13 meses: verde o roja según la tendencia sea buena o mala
+  mini_serie <- function(ind, id, hasta, sentido) {
+    v <- panel |> filter(id == !!id, indicador == ind, periodo <= hasta, periodo > hasta %m-% months(13), !is.na(valor)) |>
+      arrange(periodo) |> pull(valor)
+    if (length(v) < 3) return("")
+    W <- 84; H <- 30; r <- range(v); y <- if (diff(r) == 0) rep(H / 2, length(v)) else H - 3 - (H - 6) * (v - r[1]) / diff(r)
+    x <- seq(0, W, length.out = length(v))
+    col <- if (sentido == 0) "#4B5863" else if ((tail(v, 1) - v[1]) * sentido >= 0) "#1B7F4F" else "#C23B2C"
+    paste0("<svg class='kpi-spark' viewBox='0 0 ", W, " ", H, "' aria-hidden='true'><polyline fill='none' stroke='", col,
+           "' stroke-width='1.8' stroke-linejoin='round' points='", paste(sprintf("%.1f,%.1f", x, y), collapse = " "),
+           "'/><circle cx='", W, "' cy='", sprintf("%.1f", tail(y, 1)), "' r='2.6' fill='", col, "'/></svg>")
   }
   kpi <- function(ind, icono = NULL, etiqueta = NULL, extra = NULL, id = terr()) {
     cat <- info_ind(ind)
@@ -864,7 +816,8 @@ server <- function(input, output, session) {
     cuerpo <- paste0("<div class='kpi-vars'>", bloque("Mes", r$var_m_abs, r$var_m_pct),
                      bloque("Año", r$var_a_abs, r$var_a_pct), "</div>",
                      if (length(extra)) paste0("<div class='kpi-extra'>", paste(extra, collapse = "<br>"), "</div>"))
-    caja_kpi(valor, etiqueta, cuerpo, if (pendiente) mes_corto_ref(r$periodo, per()))
+    caja_kpi(valor, etiqueta, cuerpo, if (pendiente) mes_corto_ref(r$periodo, per()),
+             spark = mini_serie(ind, id, r$periodo, cat$sentido))
   }
   extra_pct <- function(ind, texto) {
     d <- dato(terr(), ind, per()) %||% dato_ult(terr(), ind, per())
@@ -872,18 +825,18 @@ server <- function(input, output, session) {
                                      if (d$periodo < per()) paste0(" (", str_mes(d$periodo), ")"))
   }
 
-  output$kpi_afil      <- renderValueBox(kpi("afiliacion", "users", "Afiliación media"))
-  output$kpi_paro      <- renderValueBox(kpi("paro", "user-minus", "Paro registrado"))
-  output$kpi_paro_muj  <- renderValueBox(kpi("paro_mujeres", "venus", "Paro registrado · Mujeres",
+  output$kpi_afil      <- renderUI(kpi("afiliacion", "users", "Afiliación media"))
+  output$kpi_paro      <- renderUI(kpi("paro", "user-minus", "Paro registrado"))
+  output$kpi_paro_muj  <- renderUI(kpi("paro_mujeres", "venus", "Paro registrado · Mujeres",
                                              extra = extra_pct("peso_mujeres_paro", "Peso en el paro: ")))
-  output$kpi_contratos <- renderValueBox(kpi("contratos", "file-signature", extra = extra_pct("temporalidad", "Temporales: ")))
-  output$kpi_afil_ext  <- renderValueBox(kpi("afil_extranjera", "globe",
+  output$kpi_contratos <- renderUI(kpi("contratos", "file-signature", extra = extra_pct("temporalidad", "Temporales: ")))
+  output$kpi_afil_ext  <- renderUI(kpi("afil_extranjera", "globe",
                                              extra = extra_pct("peso_extranjeros_afil", "Peso en la afiliación: ")))
-  output$kpi_paro_ext  <- renderValueBox(kpi("paro_extranjeros", "globe", "Paro registrado · Extranjeros/as",
+  output$kpi_paro_ext  <- renderUI(kpi("paro_extranjeros", "globe", "Paro registrado · Extranjeros/as",
                                              extra = extra_pct("peso_extranjeros_paro", "Peso en el paro: ")))
-  output$kpi_afil_muj  <- renderValueBox(kpi("afil_mujeres", "venus", "Afiliación · Mujeres",
+  output$kpi_afil_muj  <- renderUI(kpi("afil_mujeres", "venus", "Afiliación · Mujeres",
                                              extra = extra_pct("peso_mujeres_afil", "Peso en la afiliación: ")))
-  output$kpi_prest     <- renderValueBox(kpi("prestaciones", "hand-holding-heart",
+  output$kpi_prest     <- renderUI(kpi("prestaciones", "hand-holding-heart",
                                              extra = extra_pct("peso_contributiva", "Contributivas: ")))
 
   # ── RESUMEN: gráficos ────────────────────────────────────────────
@@ -1089,10 +1042,10 @@ server <- function(input, output, session) {
                          mes_largo(per_ext()), "</b>.")))
   })
 
-  output$kpi_ext_afil  <- renderValueBox(kpi("afil_extranjera", "earth-europe", "Afiliación extranjera"))
-  output$kpi_ext_peso  <- renderValueBox(kpi("peso_extranjeros_afil", "percent", "Peso sobre la afiliación total"))
-  output$kpi_ext_ue    <- renderValueBox(kpi("afil_ext_ue", "flag", "Unión Europea"))
-  output$kpi_ext_no_ue <- renderValueBox(kpi("afil_ext_no_ue", "globe", "Fuera de la UE"))
+  output$kpi_ext_afil  <- renderUI(kpi("afil_extranjera", "earth-europe", "Afiliación extranjera"))
+  output$kpi_ext_peso  <- renderUI(kpi("peso_extranjeros_afil", "percent", "Peso sobre la afiliación total"))
+  output$kpi_ext_ue    <- renderUI(kpi("afil_ext_ue", "flag", "Unión Europea"))
+  output$kpi_ext_no_ue <- renderUI(kpi("afil_ext_no_ue", "globe", "Fuera de la UE"))
 
   # Si el último dato es anterior al mes elegido, el eje llega hasta ese mes
   # y una franja lo marca como «sin publicar»
@@ -1294,10 +1247,10 @@ server <- function(input, output, session) {
                                                  unname(col_sector[sectores$sector[1:4]]), ncol = 2) |> marca_cnae())
 
   # ── CONTRATOS ────────────────────────────────────────────────────
-  output$kpi_contr_total <- renderValueBox(kpi("contratos", "file-signature", "Contratos registrados"))
-  output$kpi_contr_indef <- renderValueBox(kpi("contratos_indefinidos", "file-contract",
+  output$kpi_contr_total <- renderUI(kpi("contratos", "file-signature", "Contratos registrados"))
+  output$kpi_contr_indef <- renderUI(kpi("contratos_indefinidos", "file-contract",
                                                extra = extra_pct("peso_indefinidos", "Sobre el total: ")))
-  output$kpi_contr_temp  <- renderValueBox(kpi("contratos_temporales", "file-lines",
+  output$kpi_contr_temp  <- renderUI(kpi("contratos_temporales", "file-lines",
                                                extra = extra_pct("temporalidad", "Sobre el total: ")))
   output$g_contratos <- renderPlotly({
     di <- s1(terr(), "contratos_indefinidos"); dt <- s1(terr(), "contratos_temporales")
@@ -1320,11 +1273,11 @@ server <- function(input, output, session) {
     if (is.null(r) || is.null(den)) return(caja_kpi("s/d", etiqueta))
     caja_kpi(paste0(fmt_num(100 * r$valor / den$valor, 1), " %"), etiqueta, paste0("<div class='kpi-extra'>", modo, "</div>"))
   }
-  output$kpi_prest_total <- renderValueBox(kpi_prest("prestaciones", "Total personas beneficiarias", "hand-holding-heart"))
-  output$kpi_prest_contr <- renderValueBox(kpi_prest("prest_contributiva", "Contributiva", "coins"))
-  output$kpi_prest_subs  <- renderValueBox(kpi_prest("prest_subsidio", "Subsidio", "hand-holding-dollar"))
-  output$kpi_prest_rai   <- renderValueBox(kpi_prest("prest_rai", "RAI", "life-ring"))
-  output$kpi_prest_agr   <- renderValueBox(kpi_prest("prest_agraria", "Subsidio agrario", "wheat-awn"))
+  output$kpi_prest_total <- renderUI(kpi_prest("prestaciones", "Total personas beneficiarias", "hand-holding-heart"))
+  output$kpi_prest_contr <- renderUI(kpi_prest("prest_contributiva", "Contributiva", "coins"))
+  output$kpi_prest_subs  <- renderUI(kpi_prest("prest_subsidio", "Subsidio", "hand-holding-dollar"))
+  output$kpi_prest_rai   <- renderUI(kpi_prest("prest_rai", "RAI", "life-ring"))
+  output$kpi_prest_agr   <- renderUI(kpi_prest("prest_agraria", "Subsidio agrario", "wheat-awn"))
 
   output$g_prest_estructura <- renderPlotly({
     d <- serie_v(terr(), c(names(tipos_prest), "prestaciones"))

@@ -34,7 +34,7 @@ de la cabecera genera un informe con el territorio, la comparación, el mes y el
 ## Primer uso
 
 ```r
-install.packages(c("shiny", "shinydashboard", "plotly", "dplyr", "tidyr", "purrr",
+install.packages(c("shiny", "bslib", "plotly", "dplyr", "tidyr", "purrr",
                    "readxl", "httr", "lubridate", "stringi", "janitor", "ggplot2",
                    "callr", "rsconnect"))
 
