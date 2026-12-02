@@ -51,13 +51,38 @@ centro_visual <- function(x, y, ry = 1.25, n = 60) {
   c(x = mejor[1], y = mejor[2] / ry)
 }
 
-preparar <- function(g, ids, tolerancia) {
+# Rejilla de puntos dentro de cada territorio (par-impar sobre todos sus anillos),
+# para que la etiqueta emergente salga en cualquier punto del área.
+rejilla_territorios <- function(pol, paso) {
+  do.call(rbind, lapply(unique(pol$id), function(i) {
+    d <- pol[pol$id == i, ]
+    corte <- cumsum(is.na(d$x)); ok <- !is.na(d$x)
+    anillos <- split(data.frame(x = d$x[ok], y = d$y[ok]), corte[ok])
+    g <- expand.grid(x = seq(floor(min(d$x, na.rm = TRUE) / paso) * paso, max(d$x, na.rm = TRUE), by = paso),
+                     y = seq(floor(min(d$y, na.rm = TRUE) / paso) * paso, max(d$y, na.rm = TRUE), by = paso))
+    dentro <- logical(nrow(g))
+    for (a in anillos) {
+      n <- nrow(a); j <- c(n, seq_len(n - 1))
+      for (k in seq_len(n)) {
+        xi <- a$x[k]; yi <- a$y[k]; xj <- a$x[j[k]]; yj <- a$y[j[k]]
+        dentro <- xor(dentro, ((yi > g$y) != (yj > g$y)) & (g$x < (xj - xi) * (g$y - yi) / (yj - yi + 1e-12) + xi))
+      }
+    }
+    g <- g[dentro, , drop = FALSE]
+    # Territorios muy pequeños (Ceuta, Melilla): al menos su centro
+    if (!nrow(g)) g <- data.frame(x = mean(d$x, na.rm = TRUE), y = mean(d$y, na.rm = TRUE))
+    data.frame(id = i, x = g$x, y = g$y)
+  }))
+}
+
+preparar <- function(g, ids, tolerancia, paso_rejilla) {
   g <- sf::st_transform(g, 3857) |> sf::st_simplify(preserveTopology = TRUE, dTolerance = tolerancia) |>
     sf::st_transform(4326)
   pol <- a_tabla(g, ids)
   pts <- t(sapply(ids, function(i) { d <- pol[pol$id == i, ]; centro_visual(d$x, d$y) }))
   list(poligonos = pol,
-       etiquetas = data.frame(id = ids, x = pts[, 1], y = pts[, 2]))
+       etiquetas = data.frame(id = ids, x = pts[, 1], y = pts[, 2]),
+       rejilla = rejilla_territorios(pol, paso_rejilla))
 }
 
 ccaa <- esp_get_ccaa(moveCAN = TRUE, epsg = 4326)
@@ -65,8 +90,8 @@ prov <- esp_get_prov(moveCAN = TRUE, epsg = 4326)
 caja <- sf::st_coordinates(esp_get_can_box(moveCAN = TRUE, epsg = 4326))[, 1:2]
 
 geo <- list(
-  ccaa = preparar(ccaa, paste0("CA", ccaa$codauto), 1500),
-  prov = preparar(prov, sprintf("PR%02d", as.integer(prov$cpro)), 1000),
+  ccaa = preparar(ccaa, paste0("CA", ccaa$codauto), 1500, 0.1),
+  prov = preparar(prov, sprintf("PR%02d", as.integer(prov$cpro)), 1000, 0.07),
   caja_canarias = data.frame(x = caja[, 1], y = caja[, 2])
 )
 saveRDS(geo, "data/geo.rds")

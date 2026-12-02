@@ -223,13 +223,20 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
     p <- plotly::add_trace(p, x = d$x, y = d$y, type = "scatter", mode = "lines", fill = "toself",
                            fillcolor = if (is.na(rellenos[i])) "#E0E0E0" else rellenos[[i]],
                            line = list(color = "white", width = 0.7),
-                           text = if (is.na(textos[i])) nombre_terr(i) else textos[[i]],
-                           hoveron = "fills", hoverinfo = "text", showlegend = FALSE)
+                           hoverinfo = "skip", showlegend = FALSE)
   }
   if (!is.null(resaltar) && resaltar %in% g$poligonos$id) {
     d <- g$poligonos[g$poligonos$id == resaltar, ]
     p <- plotly::add_trace(p, x = d$x, y = d$y, type = "scatter", mode = "lines",
                            line = list(color = "#212121", width = 2.2), hoverinfo = "skip", showlegend = FALSE)
+  }
+  # Etiqueta emergente en cualquier punto del territorio: rejilla de puntos invisibles
+  # dentro de cada uno (el «hover» sobre rellenos de plotly solo salta en algunas zonas)
+  if (!is.null(g$rejilla)) {
+    r <- g$rejilla[g$rejilla$id %in% names(textos), ]
+    p <- plotly::add_trace(p, x = r$x, y = r$y, type = "scatter", mode = "markers",
+                           marker = list(size = 6, color = "rgba(0,0,0,0)"), text = unname(textos[r$id]),
+                           hovertemplate = "%{text}<extra></extra>", showlegend = FALSE)
   }
   caja <- geo$caja_canarias
   p <- plotly::add_trace(p, x = caja$x, y = caja$y, type = "scatter", mode = "lines",
@@ -264,7 +271,7 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                  xaxis = list(visible = FALSE, fixedrange = TRUE,
                               range = range(c(g$poligonos$x, geo$caja_canarias$x), na.rm = TRUE) + c(-0.3, 0.3)),
                  yaxis = list(visible = FALSE, scaleanchor = "x", scaleratio = 1.25, fixedrange = TRUE),
-                 annotations = anot, separators = ",.", hovermode = "closest",
+                 annotations = anot, separators = ",.", hovermode = "closest", hoverdistance = 10,
                  margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = if (es_movil()) 45 else 0),
                  plot_bgcolor = "white", paper_bgcolor = "white") |>
     plotly::config(displayModeBar = FALSE)

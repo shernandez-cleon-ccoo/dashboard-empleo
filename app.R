@@ -344,6 +344,16 @@ ui <- dashboardPage(
       .fila-kpi .small-box { flex: 1; margin-bottom: 15px; min-height: 122px; overflow: hidden; container-type: inline-size; }
       .fila-kpi .small-box .inner { padding: 8px 12px 6px; }
       .fila-kpi .small-box .inner p { margin-bottom: 0; }
+      /* Cajas neutras: el color va en las flechas de la variación */
+      .fila-kpi .small-box.bg-black { background: #F3F5F7 !important; color: #263238 !important; border: 1px solid #DCE2E7; }
+      .fila-kpi .small-box.bg-black .icon { color: rgba(38,50,56,.09); }
+      .kpi-vars { display: flex; gap: 10px; margin-top: 3px; }
+      .kpi-col { flex: 1 1 0; min-width: 0; line-height: 1.3; }
+      .kpi-tit { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .65; }
+      .kpi-buena { color: #00A65A; } .kpi-mala { color: #DD4B39; } .kpi-neutra { color: #78909C; }
+      .bg-yellow .kpi-buena, .bg-yellow .kpi-mala, .bg-yellow .kpi-neutra { color: inherit; }
+      .kpi-extra { margin-top: 3px; }
+      .kpi-pendiente { background: rgba(0,0,0,.18); padding: 1px 6px; border-radius: 3px; }
       .fila-kpi .small-box h3 { margin: 0 0 4px; }
       /* Icono centrado en vertical */
       .fila-kpi .small-box .icon-large, .fila-kpi .small-box .icon { top: 50% !important; transform: translateY(-50%);
@@ -790,23 +800,28 @@ server <- function(input, output, session) {
     }
     if (is.null(r)) {
       return(valueBox("s/d", HTML(paste0("<b>", etiqueta, "</b><br>Sin dato para ", mes_largo(per()))),
-                      icon = icon(icono), color = "light-blue"))
+                      icon = icon(icono), color = "black"))
     }
     ratio <- cat$tipo == "ratio"
-    linea_var <- function(abs, pct) {
-      if (ratio) fmt_signo(abs, 1, "\u00a0pp")
-      else if (cat$tipo == "saldo") fmt_signo(abs, 0)
-      else paste0(fmt_signo(abs, 0), " · ", fmt_signo(pct, 1, "\u00a0%"))
+    # Mes a la izquierda y año a la derecha; triángulo verde o rojo según si la
+    # variación es buena o mala para ese indicador (sentido), gris si no se valora
+    columna_var <- function(titulo, abs, pct) {
+      flecha <- if (is.na(abs) || abs == 0) "" else if (abs > 0) "▲" else "▼"
+      clase <- if (is.na(abs) || abs == 0 || cat$sentido == 0) "kpi-neutra" else if (abs * cat$sentido > 0) "kpi-buena" else "kpi-mala"
+      cifras <- if (ratio) fmt_signo(abs, 1, "\u00a0pp") else if (cat$tipo == "saldo") fmt_signo(abs, 0) else
+        paste0(fmt_signo(abs, 0), "<br>", fmt_signo(pct, 1, "\u00a0%"))
+      paste0("<div class='kpi-col'><span class='kpi-tit'>", titulo, "</span><span class='", clase, "'>",
+             flecha, "</span> ", cifras, "</div>")
     }
     valor <- paste0(fmt_num(r$valor, cat$dec), if (ratio && grepl("%", cat$etiqueta)) " %" else "")
-    sub <- paste0(if (pendiente) paste0("<span style='background:rgba(0,0,0,.18);padding:1px 6px;border-radius:3px;'><b>⏳ Datos de ",
+    sub <- paste0(if (pendiente) paste0("<span class='kpi-pendiente'><b>⏳ Datos de ",
                                         mes_corto_ref(r$periodo, per()), "</b></span><br>"),
-                  "<b>", etiqueta, "</b><br>Mes: ", linea_var(r$var_m_abs, r$var_m_pct),
-                  "<br>Año: ", linea_var(r$var_a_abs, r$var_a_pct),
-                  if (length(extra)) paste0("<br>", paste(extra, collapse = "<br>")))
-    ref <- if (cat$tipo == "saldo") r$valor else r$var_a_abs
-    color <- if (pendiente) "yellow" else if (cat$sentido == 0 || is.na(ref)) "light-blue" else if (ref * cat$sentido >= 0) "green" else "red"
-    valueBox(valor, HTML(sub), icon = icon(if (pendiente) "hourglass-half" else icono), color = color)
+                  "<b>", etiqueta, "</b>",
+                  "<div class='kpi-vars'>", columna_var("Mes", r$var_m_abs, r$var_m_pct),
+                  columna_var("Año", r$var_a_abs, r$var_a_pct), "</div>",
+                  if (length(extra)) paste0("<div class='kpi-extra'>", paste(extra, collapse = "<br>"), "</div>"))
+    valueBox(valor, HTML(sub), icon = icon(if (pendiente) "hourglass-half" else icono),
+             color = if (pendiente) "yellow" else "black")
   }
   extra_pct <- function(ind, texto) {
     d <- dato(terr(), ind, per()) %||% dato_ult(terr(), ind, per())
@@ -1250,9 +1265,9 @@ server <- function(input, output, session) {
     if (modo == "Personas beneficiarias") return(kpi(ind, icono, etiqueta))
     r <- dato(terr(), ind, per())
     den <- dato(terr(), "prestaciones", per())
-    if (is.null(r) || is.null(den)) return(valueBox("s/d", etiqueta, icon = icon(icono), color = "light-blue"))
+    if (is.null(r) || is.null(den)) return(valueBox("s/d", etiqueta, icon = icon(icono), color = "black"))
     valueBox(paste0(fmt_num(100 * r$valor / den$valor, 1), " %"),
-             HTML(paste0("<b>", etiqueta, "</b><br>", modo)), icon = icon(icono), color = "light-blue")
+             HTML(paste0("<b>", etiqueta, "</b><br>", modo)), icon = icon(icono), color = "black")
   }
   output$kpi_prest_total <- renderValueBox(kpi_prest("prestaciones", "Total personas beneficiarias", "hand-holding-heart"))
   output$kpi_prest_contr <- renderValueBox(kpi_prest("prest_contributiva", "Contributiva", "coins"))
