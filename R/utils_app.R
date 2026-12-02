@@ -64,7 +64,9 @@ provincias_de <- function(ca) territorios$id[territorios$padre %in% ca & territo
 # Opciones según el territorio (la primera, por defecto)
 opciones_desglose <- function(id) {
   ca <- ccaa_de(id); varias <- !is.na(ca) && length(provincias_de(ca)) > 1
-  pc <- if (varias) stats::setNames("prov_ca", paste("Provincias de", nombre_terr(ca)))
+  # Nombres abreviados para que la opción quepa en una línea del menú lateral
+  corto <- c(CA08 = "C.-La Mancha", CA10 = "C. Valenciana")
+  pc <- if (varias) stats::setNames("prov_ca", paste("Provincias de", if (ca %in% names(corto)) corto[[ca]] else nombre_terr(ca)))
   if (id == "ES") c("Comunidades autónomas" = "ccaa", "Provincias" = "prov")
   else if (startsWith(id, "CA")) c(pc, "Comunidades autónomas" = "ccaa", if (!varias) c("Todas las provincias de España" = "prov"))
   else c(pc, "Todas las provincias de España" = "prov", if (!varias) c("Comunidades autónomas" = "ccaa"))
