@@ -52,16 +52,7 @@ g_nivel <- function(ctx, ind, titulo, color, hasta = ctx$per) {
   d <- inf_serie(ctx, ctx$terr, ind, hasta = hasta)
   if (!nrow(d)) return(inf_vacio(titulo))
   g <- ggplot(d, aes(periodo, y)) + geom_line(colour = color, linewidth = 0.8)
-  sub <- nombre_terr(ctx$terr)
-  if (hay_cmp(ctx)) {
-    dc <- inf_serie(ctx, ctx$comp, ind, hasta = hasta)
-    if (nrow(dc) > 1 && diff(range(dc$y)) > 0 && diff(range(d$y)) > 0) {
-      b <- diff(range(d$y)) / diff(range(dc$y)); a <- min(d$y) - b * min(dc$y)
-      g <- g + geom_line(data = dc, aes(y = a + b * y), colour = col_comp, linetype = "22", linewidth = 0.6) +
-        scale_y_continuous(labels = inf_num, sec.axis = sec_axis(~ (. - a) / b, labels = inf_num))
-      sub <- paste0(sub, " (línea, eje izquierdo) · ", nombre_terr(ctx$comp), " (puntos, eje derecho)")
-    }
-  }
+  sub <- nombre_terr(ctx$terr)   # sin doble eje: la comparación va en los gráficos de variación
   if (is.null(g$scales$get_scales("y"))) g <- g + scale_y_continuous(labels = inf_num)
   g + inf_eje_meses(d$periodo) + labs(title = titulo, subtitle = sub) + inf_tema()
 }

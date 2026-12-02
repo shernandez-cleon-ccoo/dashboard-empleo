@@ -266,7 +266,7 @@ opciones_mapa <- list(
 )
 ui_mapa <- function(id) tagList(
   fluidRow(column(12, radioButtons(paste0(id, "_ind"), NULL, inline = TRUE, choices = names(opciones_mapa[[id]])))),
-  fluidRow(caja(ancho = 7, plotlyOutput(paste0("g_", id), height = "560px")),
+  fluidRow(caja(ancho = 7, plotlyOutput(paste0("g_", id), height = "520px")),
            caja(ancho = 5, uiOutput(paste0("r_", id, "_ui"))))
 )
 
@@ -560,7 +560,8 @@ ui <- dashboardPage(
         # ── SECTORES ─────────────────────────────────────────────────
         tabItem("sectores",
           par_var("g_sect_var_m", "g_sect_var", "340px"),
-          fluidRow(caja(plotlyOutput("g_sect_cuota", height = "320px"))),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_sect_cuota_afil", height = "340px")),
+                   caja(ancho = 6, plotlyOutput("g_sect_cuota", height = "340px"))),
           seccion("Paro registrado por sector"),
           fluidRow(caja(plotlyOutput("g_sect_paro", height = "440px"))),
           seccion("Afiliación por sector"),
@@ -732,20 +733,13 @@ server <- function(input, output, session) {
   }
   # Volúmenes: el territorio en el eje izquierdo y la comparación (puntos) en el
   # derecho, cada uno con su escala, para que ninguna serie parezca plana
+  # Nivel: solo el territorio elegido. Con dos ejes, cómo se cruzan las líneas dependería
+  # de las escalas y no de los datos; la comparación va en los gráficos de variación.
   nivel_tc <- function(ind, titulo, color = col_afil) {
     d <- s1(terr(), ind); if (!nrow(d)) return(grafico_vacio())
-    p <- plot_ly() |> linea(d, nombre_terr(terr()), color)
-    con_comp <- hay_comp()
-    if (con_comp) p <- p |> linea(s1(comp(), ind), nombre_terr(comp()), col_comp, dash = "dot", eje = "y2")
-    movil <- es_movil()
-    p <- maquetar(p, titulo, fechas = d$periodo,
-                  eje_y = if (con_comp && !movil) nombre_terr(terr()) else "")
-    if (con_comp) p <- p |> layout(
-      yaxis = list(tickfont = list(size = if (movil) 9.5 else 12)),
-      yaxis2 = list(overlaying = "y", side = "right", title = if (movil) "" else nombre_terr(comp()), tickformat = ",.0f",
-                    showgrid = FALSE, zeroline = FALSE, tickfont = list(size = if (movil) 9.5 else 12)),
-      margin = if (movil) list(t = 45, l = 52, r = 58, b = 30) else list(t = 50, l = 70, r = 70, b = 40))
-    p
+    plot_ly() |> linea(d, nombre_terr(terr()), color) |>
+      maquetar(paste(titulo, "·", nombre_terr(terr())), fechas = d$periodo) |>
+      layout(showlegend = FALSE)
   }
   # Barras de variación del territorio + línea de puntos de la comparación
   barras_var <- function(ind, tipo = c("a", "m"), titulo, unidad = "pct") {
@@ -892,7 +886,7 @@ server <- function(input, output, session) {
     })
     output[[paste0("r_", id, "_ui")]] <- renderUI({
       m <- datos_m()
-      plotlyOutput(paste0("r_", id), height = if (length(m$en_ranking) > 20) "980px" else "560px")
+      plotlyOutput(paste0("r_", id), height = if (length(m$en_ranking) > 20) "980px" else "520px")
     })
     output[[paste0("r_", id)]] <- renderPlotly({
       m <- datos_m()
@@ -911,15 +905,18 @@ server <- function(input, output, session) {
                if (m$nivel == "prov") " provincias" else " comunidades", " (de mayor a menor)")
       }
       if (!nrow(d)) return(grafico_vacio())
-      colores <- if (m$divergente) color_variacion(d$v, m$sentido) else rep(col_afil, nrow(d))
+      # Mismos colores que el mapa; referencias (España, la comunidad) en gris y el
+      # territorio elegido con borde negro
+      esc <- escala_mapa(m$d$v, m$divergente, m$sentido)
+      colores <- esc$pal(d$v)
       colores[d$id %in% refs] <- "#9E9E9E"
-      colores[d$id == terr()] <- "#212121"
+      bordes <- ifelse(d$id == terr(), 2.5, 0)
       peq <- nrow(d) > 20
       plot_ly(d, x = ~v, y = ~factor(nombre, levels = nombre), type = "bar", orientation = "h",
-              marker = list(color = colores),
+              marker = list(color = colores, line = list(color = "#212121", width = bordes)),
               # Positivos: la cifra al final de la barra. Negativos: a la derecha del cero (ver
               # anotaciones), para que no pise el nombre del territorio
-              text = ifelse(d$v >= 0, paste0(fmt_num(d$v, 1), m$sufijo), ""),
+              text = ifelse(d$v >= 0, paste0(if (m$divergente) fmt_signo(d$v, 1) else fmt_num(d$v, 1), m$sufijo), ""),
               textposition = "outside",
               cliponaxis = FALSE, textfont = list(size = if (peq) 9 else 11),
               hovertemplate = paste0("%{y}: %{x:,.1f}", m$sufijo, "<extra></extra>")) |>
@@ -928,7 +925,7 @@ server <- function(input, output, session) {
         layout(yaxis = list(title = "", tickfont = list(size = if (peq) 9 else 11)),
                annotations = lapply(which(d$v < 0), function(k) list(
                  x = 0, y = d$nombre[k], xref = "x", yref = "y", xanchor = "left", xshift = 4, showarrow = FALSE,
-                 text = paste0(fmt_num(d$v[k], if (m$col == "valor") 1 else 2), m$sufijo),
+                 text = paste0(fmt_signo(d$v[k], 1), m$sufijo),
                  font = list(size = if (peq) 9 else 11, color = "#444"))),
                xaxis = list(title = "", tickformat = ",.1f", range = range(c(0, d$v)) + c(-0.05, if (es_movil()) 0.45 else 0.3) * diff(range(c(0, d$v))) +
                               c(0, if (max(d$v) <= 0) 0.25 * diff(range(c(0, d$v))) else 0),
@@ -1128,7 +1125,7 @@ server <- function(input, output, session) {
                   "Variación interanual (personas)" = "var_abs")
     suf <- if (col %in% c("extranjera", "var_abs")) "" else " %"; dec <- if (suf == "") 0 else 1
     d <- d |> filter(!is.na(.data[[col]]), is.finite(.data[[col]])) |> arrange(.data[[col]])
-    colores <- if (col %in% c("var_a", "var_abs")) color_variacion(d[[col]], 1) else rep(if (col == "peso") "#16A085" else col_paro, nrow(d))
+    colores <- if (col %in% c("var_a", "var_abs")) color_variacion(d[[col]], 1) else rep(if (col == "peso") "#16A085" else "#1F5A96", nrow(d))
     es_var <- col %in% c("var_a", "var_abs")
     titulo <- switch(col, extranjera = "Personas extranjeras afiliadas por sección",
                      var_abs = if (base == per_ext() %m-% months(12)) "Variación interanual de la afiliación extranjera por sección (personas)"
@@ -1220,25 +1217,31 @@ server <- function(input, output, session) {
                                      list(nombre = "Paro registrado", v = s$v_paro, abs = s$a_paro, color = col_paro)),
                       paste0(titulo_var, etiqueta_mes(per())))
   }
-  output$g_sect_cuota <- renderPlotly({
-    d <- panel |> filter(id %in% ids_tc(), periodo == per(), indicador %in% c(sectores$paro, "paro"))
+  # Reparto por sector (% del total) del paro y de la afiliación, territorio y comparación
+  reparto_sector <- function(inds, cats, total = NULL, titulo, color) {
+    d <- panel |> filter(id %in% ids_tc(), periodo == per(), indicador %in% c(inds, total))
     if (!nrow(d)) return(grafico_vacio())
-    tot <- d |> filter(indicador == "paro") |> select(id, total = valor)
-    d <- d |> filter(indicador != "paro") |> left_join(tot, by = "id") |>
-      mutate(cuota = 100 * valor / total, sector = sectores$sector[match(indicador, sectores$paro)])
+    tot <- if (!is.null(total)) d |> filter(indicador == total) |> select(id, total = valor) else
+      d |> filter(indicador %in% inds) |> group_by(id) |> summarise(total = sum(valor), .groups = "drop")
+    d <- d |> filter(indicador %in% inds) |> left_join(tot, by = "id") |>
+      mutate(cuota = 100 * valor / total, sector = cats[match(indicador, inds)])
     p <- plot_ly()
     for (i in ids_tc()) {
       dd <- d |> filter(id == i)
-      p <- p |> add_bars(data = dd, y = ~factor(sector, levels = rev(sectores$sector)), x = ~cuota, orientation = "h",
-                         name = nombre_terr(i), marker = list(color = if (i == terr()) col_paro else "#BDBDBD"),
+      p <- p |> add_bars(data = dd, y = ~factor(sector, levels = rev(cats)), x = ~cuota, orientation = "h",
+                         name = nombre_terr(i), marker = list(color = if (i == terr()) color else "#BDBDBD"),
                          text = paste0(fmt_num(dd$cuota, 1), " %"), textposition = "outside", cliponaxis = FALSE,
                          customdata = paste0(fmt_num(dd$cuota, 1), " % · ", fmt_num(dd$valor), " personas"),
                          hovertemplate = paste0(nombre_terr(i), ": %{customdata}<extra></extra>"))
     }
-    maquetar(p, "Reparto del paro por sector (% del total)") |>
-      layout(barmode = "group", yaxis = list(title = ""), xaxis = list(title = "", tickformat = ",.1f"),
-             hovermode = "closest", margin = list(l = 130, r = 50))
-  })
+    maquetar(p, titulo) |>
+      layout(barmode = "group", yaxis = list(title = ""), xaxis = list(title = "", tickformat = ",.0f"),
+             hovermode = "closest", margin = list(l = 130, r = 50), legend = list(orientation = "h", x = 0, y = -0.12))
+  }
+  output$g_sect_cuota_afil <- renderPlotly(reparto_sector(na.omit(sectores$afil), sectores$sector[1:4], NULL,
+                                                          "Reparto de la afiliación por sector (%)", col_afil))
+  output$g_sect_cuota <- renderPlotly(reparto_sector(sectores$paro, sectores$sector, "paro",
+                                                     "Reparto del paro por sector (%)", col_paro))
   output$g_sect_paro <- renderPlotly(paneles_ind(sectores$paro, sectores$sector,
                                                  unname(col_sector[sectores$sector]), ncol = 3) |> marca_cnae())
   output$g_sect_afil <- renderPlotly(paneles_ind(na.omit(sectores$afil), sectores$sector[1:4],

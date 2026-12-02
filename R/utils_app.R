@@ -179,6 +179,8 @@ paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", fo
 #' el blanco queda en el 0 (verde = favorable, rojo = desfavorable); si todos los
 #' valores tienen el mismo signo, el color va de claro a intenso.
 escala_mapa <- function(v, divergente = TRUE, sentido = 1) {
+  # Sin sentido bueno/malo (contratos, prestaciones), la misma escala azul que los pesos
+  if (isTRUE(sentido == 0)) divergente <- FALSE
   v <- v[is.finite(v)]
   marcas <- pretty(v, n = 5)
   dominio <- range(marcas)
@@ -257,11 +259,13 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                                        colorbar = if (es_movil()) list(title = "", ticksuffix = sufijo, orientation = "h", x = 0.5, xanchor = "center",
                                                                         y = -0.02, yanchor = "top", len = 0.9, thickness = 9, tickvals = esc$marcas,
                                                                         tickfont = list(size = 9.5), tickformat = paste0(",.", dec, "f")) else
-                                                  list(title = "", ticksuffix = sufijo, len = 0.6, thickness = 12, tickvals = esc$marcas,
+                                                  list(title = "", ticksuffix = sufijo, orientation = "h", x = 0.5, xanchor = "center",
+                                                       y = 0, yanchor = "top", len = 0.7, thickness = 11, tickvals = esc$marcas,
                                                        tickformat = paste0(",.", dec, "f"))))
   anot <- list()
   if (!is.null(valor_es) && !is.na(valor_es)) {
-    anot <- list(list(x = 0.99, y = 0.04, xref = "paper", yref = "paper", xanchor = "right", showarrow = FALSE,
+    anot <- list(list(x = 0.99, y = if (es_movil()) 0.04 else 0.99, xref = "paper", yref = "paper", xanchor = "right",
+                      yanchor = if (es_movil()) "bottom" else "top", showarrow = FALSE,
                       text = paste0("<b>España</b><br>", if (divergente) fmt_signo(valor_es, dec) else fmt_num(valor_es, dec), sufijo),
                       bgcolor = "rgba(255,255,255,0.9)", bordercolor = "#424242", borderwidth = 1,
                       font = list(size = if (es_movil()) 10.5 else 13)))
@@ -272,7 +276,7 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
                               range = range(c(g$poligonos$x, geo$caja_canarias$x), na.rm = TRUE) + c(-0.3, 0.3)),
                  yaxis = list(visible = FALSE, scaleanchor = "x", scaleratio = 1.25, fixedrange = TRUE),
                  annotations = anot, separators = ",.", hovermode = "closest", hoverdistance = 10,
-                 margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = if (es_movil()) 45 else 0),
+                 margin = list(l = 0, r = 0, t = if (is.null(titulo)) 10 else 45, b = 45),
                  plot_bgcolor = "white", paper_bgcolor = "white") |>
     plotly::config(displayModeBar = FALSE)
 }
