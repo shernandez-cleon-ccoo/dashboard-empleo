@@ -16,10 +16,38 @@ suppressPackageStartupMessages({
   library(lubridate)
 })
 
+# Títulos de los gráficos: lo que se mide, en oscuro; debajo, en gris y pequeño, el
+# territorio y el mes («Afiliación media» / «Castilla y León · nov-26»)
+titulo_jerarquico <- function(p) {
+  t <- p$x$layout$title
+  txt <- if (is.list(t)) t$text else t
+  if (is.null(txt) || !nzchar(txt) || grepl("<span", txt, fixed = TRUE)) return(p)
+  partes <- trimws(strsplit(gsub("<br>", " · ", txt, fixed = TRUE), " · ", fixed = TRUE)[[1]])
+  es_sub <- grepl("^[a-z]{3}-\\d{2}$", partes) | partes %in% territorios$nombre
+  if (!any(es_sub) || all(es_sub)) {
+    principal <- paste(partes, collapse = " · "); sub <- NULL
+  } else {
+    principal <- paste(partes[!es_sub], collapse = " · "); sub <- paste(partes[es_sub], collapse = " · ")
+  }
+  movil <- isTRUE(shiny::getDefaultReactiveDomain()$input$movil)
+  if (movil) principal <- titulo_movil(principal)
+  p$x$layout$title <- list(
+    text = paste0("<b>", principal, "</b>",
+                  if (!is.null(sub)) paste0("<br><span style='font-size:", if (movil) 11.5 else 12.5, "px;color:#6B7780'>", sub, "</span>")),
+    x = 0.01, xanchor = "left",
+    font = list(size = if (movil) 13.5 else 15, color = "#1C2B33"))
+  lineas <- 1 + lengths(regmatches(principal, gregexpr("<br>", principal))) + !is.null(sub)
+  p$x$layout$margin$t <- max(p$x$layout$margin$t %||% 0, 24 + 22 * lineas)
+  p
+}
+
 # Gráficos fijos: sin zoom ni arrastre (ratón, rueda, doble clic ni gesto táctil).
 # Se aplica a todos los gráficos envolviendo renderPlotly.
 sin_zoom <- function(p) {
   p <- plotly::plotly_build(p)
+  # Misma letra que el resto del dashboard
+  p$x$layout$font$family <- "'Source Sans Pro', 'Helvetica Neue', Arial, sans-serif"
+  p <- titulo_jerarquico(p)
   ejes <- grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)
   for (e in union(ejes, c("xaxis", "yaxis"))) p$x$layout[[e]]$fixedrange <- TRUE
   p$x$layout$dragmode <- FALSE
@@ -454,7 +482,25 @@ ui <- dashboardPage(
       .small-box p  { font-size: 13px; line-height: 1.35; }
       .lectura p    { font-size: 15.5px; line-height: 1.6; margin-bottom: 10px; }
       .nota         { color:#666; font-size:12.5px; }
-      h4.seccion    { margin: 18px 0 4px 2px; font-weight: 700; color:#424242; border-bottom: 2px solid #dd4b39; padding-bottom: 4px; }
+      /* Estilo sobrio: el rojo queda para la cabecera, el logo y los datos que lo significan */
+      h4.seccion    { margin: 22px 0 8px 2px; font-weight: 600; font-size: 17px; color: #1C2B33;
+                      border-bottom: 1px solid #E3E7EB; padding-bottom: 6px; }
+      .content-wrapper .box { border: 1px solid #E6EAEE; border-top: 1px solid #E6EAEE !important; border-radius: 10px;
+                              box-shadow: none; }
+      .content-wrapper .box.box-danger { border-top-color: #E6EAEE !important; }
+      .alert-warning { background: #FFF7EA !important; color: #5A4210 !important; border: 1px solid #F6E2BD !important;
+                       border-left: 4px solid #F39C12 !important; border-radius: 6px; font-size: 14px !important; }
+      .alert-warning b { color: #3F2E08; }
+      .alert-info { background: #EEF5FB !important; color: #1F4766 !important; border: 1px solid #D5E6F4 !important;
+                    border-left: 4px solid #3C8DBC !important; border-radius: 6px; }
+      .titulo-app { color: #1C2B33; }
+      /* Menú lateral con más aire entre selectores y pestañas */
+      .main-sidebar .sidebar-menu { margin-top: clamp(8px, 2.2vh, 26px); border-top: 1px solid rgba(255,255,255,.08);
+                                    padding-top: clamp(4px, 1vh, 10px); }
+      .main-sidebar .sidebar-menu > li > a { font-size: 14.5px; padding-top: clamp(6px, 1.3vh, 13px) !important;
+                                            padding-bottom: clamp(6px, 1.3vh, 13px) !important; }
+      .main-sidebar .sidebar-menu > li > a > .fa, .main-sidebar .sidebar-menu > li > a > .fas { width: 22px; }
+      .main-sidebar .shiny-input-container { padding-top: clamp(3px, 1.1vh, 12px) !important; }
       .titulo-app   { font-size: 22px; font-weight: 700; margin: 0 0 12px 0; position: relative; min-height: 48px; }
     "))),
     tags$div(
