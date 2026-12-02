@@ -52,8 +52,11 @@ sin_zoom <- function(p) {
   ejes <- grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)
   # Solo los gráficos que lo piden (la dispersión) permiten ampliar arrastrando; doble clic vuelve
   for (e in union(ejes, c("xaxis", "yaxis"))) p$x$layout[[e]]$fixedrange <- !zoom
-  p$x$layout$dragmode <- if (zoom) "zoom" else FALSE
-  p$x$config$scrollZoom <- FALSE
+  # En ordenador: rueda del ratón para ampliar y arrastrar para moverse; en el móvil,
+  # recuadro con el dedo (la rueda no existe y el gesto de pellizcar no lo admite el gráfico)
+  movil <- isTRUE(shiny::getDefaultReactiveDomain()$input$movil)
+  p$x$layout$dragmode <- if (zoom) (if (movil) "zoom" else "pan") else FALSE
+  p$x$config$scrollZoom <- zoom && !movil
   p$x$config$doubleClick <- if (zoom) "reset" else FALSE
   p$x$config$displayModeBar <- FALSE
   p
@@ -918,13 +921,14 @@ server <- function(input, output, session) {
       layout(xaxis = list(title = "Afiliación", range = rx, tickformat = ",.1f", zeroline = TRUE,
                           zerolinecolor = "#9E9E9E", type = "linear"),
              yaxis = list(title = "Paro", range = ry, tickformat = ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E"),
-             shapes = list(zona(0, rx[2], ry[1], 0, "rgba(46,139,87,0.08)"), zona(rx[1], 0, 0, ry[2], "rgba(194,59,44,0.07)")),
+             # Cuadrantes extendidos más allá de la vista, para que sigan al moverse o ampliar
+             shapes = list(zona(0, 1e3, -1e3, 0, "rgba(46,139,87,0.08)"), zona(-1e3, 0, 0, 1e3, "rgba(194,59,44,0.07)")),
              annotations = list(nota_esq(1, 0, "right", "bottom", "Más empleo, menos paro"),
                                 nota_esq(0, 1, "left", "top", "Menos empleo, más paro"),
                                 list(x = 1, y = 1.02, xref = "paper", yref = "paper", xanchor = "right", yanchor = "bottom",
                                      showarrow = FALSE, font = list(size = 11, color = "#8A949C"),
                                      text = if (movil) "Arrastra para ampliar · doble toque para volver"
-                                            else "Arrastra para ampliar · doble clic para volver")),
+                                            else "Rueda del ratón para ampliar · arrastra para moverte · doble clic para volver")),
              hovermode = "closest", margin = list(l = 60, r = 20, b = 55)) |>
       (\(q) { q$x$permitir_zoom <- TRUE; q })()
   }
