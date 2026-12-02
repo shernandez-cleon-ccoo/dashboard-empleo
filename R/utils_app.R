@@ -42,8 +42,10 @@ en_terr     <- function(id) paste("en", nombre_terr(id))
 # Opciones del selector de territorio. Para el de comparación (incluir_es = TRUE): sin el
 # territorio ya elegido (excluir) y con «Sin comparación» al principio.
 opciones_territorio <- function(tipo = "todo", incluir_es = FALSE, excluir = NULL) {
-  ca <- dplyr::filter(territorios, nivel == "Comunidad autónoma", !id %in% excluir) |> dplyr::arrange(nombre)
-  pr <- dplyr::filter(territorios, nivel == "Provincia", !id %in% excluir) |> dplyr::arrange(nombre)
+  # Orden alfabético español (Ávila con la A, no al final)
+  alfa <- function(d) d[stringi::stri_order(d$nombre, opts_collator = stringi::stri_opts_collator(locale = "es")), ]
+  ca <- dplyr::filter(territorios, nivel == "Comunidad autónoma", !id %in% excluir) |> alfa()
+  pr <- dplyr::filter(territorios, nivel == "Provincia", !id %in% excluir) |> alfa()
   # «Sin comparación» y «España» como opciones sueltas, sin encabezado de grupo
   es <- c(if (incluir_es) list("Sin comparación" = "NINGUNO"), if (!"ES" %in% excluir) list("España" = "ES"))
   l_ca <- list("Comunidades autónomas" = stats::setNames(ca$id, ca$nombre))
