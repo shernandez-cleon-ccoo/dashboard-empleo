@@ -29,7 +29,17 @@ panel_necesita_actualizar <- function(ruta_panel = "data/panel.rds", horas_entre
   marca <- file.path(dirname(ruta_panel), "ultimo_intento.txt")
   if (!file.exists(marca)) return(TRUE)
   horas <- as.numeric(difftime(Sys.time(), file.mtime(marca), units = "hours"))
+  # En la ventana de publicación se reintenta cada 2 minutos: así un intento de
+  # las 8:55 no bloquea el de las 9:01.
+  if (ventana_publicacion()) horas_entre_intentos <- 2 / 60
   horas >= horas_entre_intentos
+}
+
+#' TRUE los días de publicación (2 a 7 de cada mes) de 9:00 a 10:30, hora de Madrid
+ventana_publicacion <- function(ahora = Sys.time()) {
+  t <- as.POSIXlt(ahora, tz = "Europe/Madrid")
+  minuto <- t$hour * 60 + t$min
+  t$mday %in% 2:7 && minuto >= 9 * 60 && minuto <= 10 * 60 + 30
 }
 
 #' Descarga lo que falte y regenera el panel.

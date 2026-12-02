@@ -12,11 +12,14 @@
 #   · cada ejecución comprueba primero, en segundos y sin instalar R, si
 #     hace falta hacer algo.
 #  Horas en UTC: 07:23 UTC = 08:23 en invierno / 09:23 en verano (Madrid).
+#  El de las 7:04 y 8:04 UTC busca los datos nada más publicarse (9:04 en
+#  verano / 9:04 en invierno), aunque GitHub puede retrasarlo.
 # ══════════════════════════════════════════════════════════════════════
 name: Actualizar datos
 
 on:
   schedule:
+    - cron: "4 7,8 2-7 * *"
     - cron: "23 7,8,9,10,11,13,16 2-7 * *"
     - cron: "37 9,14 10-20 * *"
     - cron: "47 6 * * *"

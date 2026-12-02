@@ -600,7 +600,8 @@ server <- function(input, output, session) {
   )
   estado <- reactive({ invalidateLater(3000); estado_bg() })
   # Respaldo de GitHub: al abrir la app y cada 30 minutos, mira si falta el último mes publicado
-  observe({ invalidateLater(30 * 60 * 1000); comprobar_actualizacion() })
+  # (cada 2 minutos en la ventana de publicación, los días 2 a 7 de 9:00 a 10:30)
+  observe({ invalidateLater(if (ventana_publicacion()) 2 * 60 * 1000 else 30 * 60 * 1000); comprobar_actualizacion() })
 
   # La interfaz se construye una sola vez, al arrancar la app, con los meses que había entonces.
   # Cada sesión compara con lo que le enseñó su propia interfaz: así, quien entra después de una
