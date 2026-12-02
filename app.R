@@ -44,15 +44,17 @@ titulo_jerarquico <- function(p) {
 # Gráficos fijos: sin zoom ni arrastre (ratón, rueda, doble clic ni gesto táctil).
 # Se aplica a todos los gráficos envolviendo renderPlotly.
 sin_zoom <- function(p) {
+  zoom <- isTRUE(p$x$permitir_zoom)
   p <- plotly::plotly_build(p)
   # Misma letra que el resto del dashboard
   p$x$layout$font$family <- "Inter, 'Helvetica Neue', Arial, sans-serif"
   p <- titulo_jerarquico(p)
   ejes <- grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)
-  for (e in union(ejes, c("xaxis", "yaxis"))) p$x$layout[[e]]$fixedrange <- TRUE
-  p$x$layout$dragmode <- FALSE
+  # Solo los gráficos que lo piden (la dispersión) permiten ampliar arrastrando; doble clic vuelve
+  for (e in union(ejes, c("xaxis", "yaxis"))) p$x$layout[[e]]$fixedrange <- !zoom
+  p$x$layout$dragmode <- if (zoom) "zoom" else FALSE
   p$x$config$scrollZoom <- FALSE
-  p$x$config$doubleClick <- FALSE
+  p$x$config$doubleClick <- if (zoom) "reset" else FALSE
   p$x$config$displayModeBar <- FALSE
   p
 }
@@ -893,21 +895,8 @@ server <- function(input, output, session) {
                    "<br>Paro: ", fmt_signo(pct_paro, 1, " %"), " · ", fmt_signo(abs_paro), " personas"))
     estilo <- list(sel = list("#141A1F", 13), es = list("#9E9E9E", 11), suya = list("#1F5A96", 9),
                    resto = list(if (prov) "#C9D3DC" else "#1F5A96", if (prov) 7 else 9))
-    # Escala ajustada a la mayoría: un territorio muy alejado (p. ej. Baleares en fin de temporada)
-    # no aplasta al resto. Se dibuja en el borde con un triángulo hacia donde está y su dato real.
-    limites <- function(v) {
-      q <- stats::quantile(v, c(.25, .75), na.rm = TRUE); r <- 3 * max(diff(q), 0.3)
-      c(min(0, q[1] - r), max(0, q[2] + r))
-    }
-    lx <- limites(d$pct_afiliacion); ly <- limites(d$pct_paro)
-    d <- d |> mutate(
-      fuera_x = pct_afiliacion < lx[1] | pct_afiliacion > lx[2], fuera_y = pct_paro < ly[1] | pct_paro > ly[2],
-      fuera = fuera_x | fuera_y,
-      x = pmin(pmax(pct_afiliacion, lx[1]), lx[2]), y = pmin(pmax(pct_paro, ly[1]), ly[2]),
-      simbolo = dplyr::case_when(!fuera ~ "circle",
-                                 fuera_x & !fuera_y ~ ifelse(pct_afiliacion < lx[1], "triangle-left", "triangle-right"),
-                                 TRUE ~ ifelse(pct_paro > ly[2], "triangle-up", "triangle-down")),
-      etiqueta = ifelse(fuera, paste0(nombre_corto(nombre), " (", fmt_signo(pct_afiliacion, 1), " ; ", fmt_signo(pct_paro, 1), ")"), etiqueta))
+    # Escala completa; para ver de cerca los territorios agrupados, zoom con el ratón o el dedo
+    d <- d |> mutate(x = pct_afiliacion, y = pct_paro)
     rx <- range(c(0, d$x)); ry <- range(c(0, d$y))
     px <- diff(rx) * 0.12 + 0.05; py <- diff(ry) * 0.12 + 0.05
     rx <- rx + c(-px, px); ry <- ry + c(-py, py)
@@ -916,8 +905,7 @@ server <- function(input, output, session) {
     for (g in c("resto", "suya", "es", "sel")) {
       dd <- d[d$grupo == g, ]; if (!nrow(dd)) next
       p <- p |> add_trace(data = dd, x = ~x, y = ~y, type = "scatter", mode = "markers+text",
-                          marker = list(color = estilo[[g]][[1]], size = estilo[[g]][[2]] + 3 * dd$fuera, symbol = dd$simbolo,
-                                        line = list(color = "#fff", width = 1)),
+                          marker = list(color = estilo[[g]][[1]], size = estilo[[g]][[2]], line = list(color = "#fff", width = 1)),
                           text = ~etiqueta, textposition = "top center", cliponaxis = FALSE,
                           textfont = list(size = if (movil) 9 else 10.5, color = if (g == "resto") "#5D6973" else "#141A1F"),
                           hovertext = ~txt, hoverinfo = "text", showlegend = FALSE)
@@ -927,13 +915,18 @@ server <- function(input, output, session) {
     nota_esq <- function(x, y, xa, ya, t) list(x = x, y = y, xref = "paper", yref = "paper", xanchor = xa, yanchor = ya,
                                                showarrow = FALSE, text = t, font = list(size = if (movil) 9.5 else 11, color = "#6B7780"))
     maquetar(p, paste("Afiliación y paro ·", txt_var(tp), "·", etiqueta_mes(per()))) |>
-      layout(xaxis = list(title = "Variación de la afiliación (%)", range = rx, tickformat = ",.1f", zeroline = TRUE,
+      layout(xaxis = list(title = "Afiliación", range = rx, tickformat = ",.1f", zeroline = TRUE,
                           zerolinecolor = "#9E9E9E", type = "linear"),
-             yaxis = list(title = "Variación del paro (%)", range = ry, tickformat = ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E"),
+             yaxis = list(title = "Paro", range = ry, tickformat = ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E"),
              shapes = list(zona(0, rx[2], ry[1], 0, "rgba(46,139,87,0.08)"), zona(rx[1], 0, 0, ry[2], "rgba(194,59,44,0.07)")),
              annotations = list(nota_esq(1, 0, "right", "bottom", "Más empleo, menos paro"),
-                                nota_esq(0, 1, "left", "top", "Menos empleo, más paro")),
-             hovermode = "closest", margin = list(l = 60, r = 20, b = 55))
+                                nota_esq(0, 1, "left", "top", "Menos empleo, más paro"),
+                                list(x = 1, y = 1.02, xref = "paper", yref = "paper", xanchor = "right", yanchor = "bottom",
+                                     showarrow = FALSE, font = list(size = 11, color = "#8A949C"),
+                                     text = if (movil) "Arrastra para ampliar · doble toque para volver"
+                                            else "Arrastra para ampliar · doble clic para volver")),
+             hovermode = "closest", margin = list(l = 60, r = 20, b = 55)) |>
+      (\(q) { q$x$permitir_zoom <- TRUE; q })()
   }
 
   # ── MAPAS Y RANKINGS DE CADA PESTAÑA ─────────────────────────────
