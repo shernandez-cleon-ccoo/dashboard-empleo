@@ -458,6 +458,8 @@ ui <- page_navbar(
           trio("g_res_afil", "g_res_vm_afil", "g_res_va_afil"),
           seccion("Paro registrado"),
           trio("g_res_paro", "g_res_vm_paro", "g_res_va_paro"),
+          seccion("Afiliación y paro por territorio"),
+          par_var("g_res_disp_m", "g_res_disp_a", "440px"),
           nota("Barras: territorio elegido. Línea de puntos: territorio de comparación (solo en %). ",
                "Con «Solo el mismo mes de cada año» y «Toda la serie» se comparan, por ejemplo, todos los octubres.")
         ),
@@ -860,7 +862,63 @@ server <- function(input, output, session) {
     tp <- tp
     output[[paste0("g_res_v", tp, "_afil")]] <- renderPlotly(barras_var("afiliacion", tp, paste("Afiliación ·", txt_var(tp))))
     output[[paste0("g_res_v", tp, "_paro")]] <- renderPlotly(barras_var("paro", tp, paste("Paro registrado ·", txt_var(tp))))
+    output[[paste0("g_res_disp_", tp)]] <- renderPlotly(dispersion_af_paro(tp))
   })
+
+  # Dispersión: variación de la afiliación (eje x) frente a la del paro (eje y) de cada
+  # comunidad (o provincia, en el análisis provincial). Abajo a la derecha, más empleo y
+  # menos paro; arriba a la izquierda, lo contrario. Solo variaciones oficiales.
+  nombre_corto <- function(x) {
+    x <- sub("^Comunidad Foral de ", "", x); x <- sub("^Comunidad de ", "", x); x <- sub("^Región de ", "", x)
+    x <- sub("^Comunitat Valenciana$", "C. Valenciana", x); x <- sub("^Castilla-La Mancha$", "C.-La Mancha", x)
+    x <- sub("^Principado de ", "", x); x
+  }
+  dispersion_af_paro <- function(tp) {
+    prov <- identical(input$tipo, "prov")
+    ids <- territorios$id[territorios$nivel == if (prov) "Provincia" else "Comunidad autónoma"]
+    cp <- paste0("var_", tp, "_pct"); ca <- paste0("var_", tp, "_abs")
+    d <- panel |> filter(id %in% c(ids, "ES"), periodo == per(), indicador %in% c("afiliacion", "paro")) |>
+      select(id, indicador, pct = all_of(cp), abs = all_of(ca)) |>
+      tidyr::pivot_wider(names_from = indicador, values_from = c(pct, abs)) |>
+      filter(!is.na(pct_afiliacion), !is.na(pct_paro))
+    if (nrow(d) < 3) return(grafico_vacio(paste("Sin datos de", mes_largo(per()))))
+    ccaa_sel <- if (startsWith(terr(), "PR")) territorios$padre[territorios$id == terr()] else terr()
+    d <- d |> mutate(
+      nombre = nombre_terr(id),
+      grupo = dplyr::case_when(id == terr() ~ "sel", id == "ES" ~ "es",
+                               prov & territorios$padre[match(id, territorios$id)] %in% ccaa_sel ~ "suya", TRUE ~ "resto"),
+      etiqueta = dplyr::case_when(grupo %in% c("sel", "es") ~ toupper(nombre_corto(nombre)),
+                                  !prov | grupo == "suya" ~ nombre_corto(nombre), TRUE ~ ""),
+      txt = paste0("<b>", nombre, "</b><br>Afiliación: ", fmt_signo(pct_afiliacion, 1, " %"), " · ", fmt_signo(abs_afiliacion), " personas",
+                   "<br>Paro: ", fmt_signo(pct_paro, 1, " %"), " · ", fmt_signo(abs_paro), " personas"))
+    estilo <- list(sel = list("#141A1F", 13), es = list("#9E9E9E", 11), suya = list("#1F5A96", 9),
+                   resto = list(if (prov) "#C9D3DC" else "#1F5A96", if (prov) 7 else 9))
+    rx <- range(c(0, d$pct_afiliacion)); ry <- range(c(0, d$pct_paro))
+    px <- diff(rx) * 0.12 + 0.05; py <- diff(ry) * 0.12 + 0.05
+    rx <- rx + c(-px, px); ry <- ry + c(-py, py)
+    movil <- es_movil()
+    p <- plot_ly()
+    for (g in c("resto", "suya", "es", "sel")) {
+      dd <- d[d$grupo == g, ]; if (!nrow(dd)) next
+      p <- p |> add_trace(data = dd, x = ~pct_afiliacion, y = ~pct_paro, type = "scatter", mode = "markers+text",
+                          marker = list(color = estilo[[g]][[1]], size = estilo[[g]][[2]], line = list(color = "#fff", width = 1)),
+                          text = ~etiqueta, textposition = "top center", cliponaxis = FALSE,
+                          textfont = list(size = if (movil) 9 else 10.5, color = if (g == "resto") "#5D6973" else "#141A1F"),
+                          hovertext = ~txt, hoverinfo = "text", showlegend = FALSE)
+    }
+    zona <- function(x0, x1, y0, y1, col) list(type = "rect", xref = "x", yref = "y", x0 = x0, x1 = x1, y0 = y0, y1 = y1,
+                                               fillcolor = col, line = list(width = 0), layer = "below")
+    nota_esq <- function(x, y, xa, ya, t) list(x = x, y = y, xref = "paper", yref = "paper", xanchor = xa, yanchor = ya,
+                                               showarrow = FALSE, text = t, font = list(size = if (movil) 9.5 else 11, color = "#6B7780"))
+    maquetar(p, paste("Afiliación y paro ·", txt_var(tp), "·", etiqueta_mes(per()))) |>
+      layout(xaxis = list(title = "Variación de la afiliación (%)", range = rx, tickformat = ",.1f", zeroline = TRUE,
+                          zerolinecolor = "#9E9E9E", type = "linear"),
+             yaxis = list(title = "Variación del paro (%)", range = ry, tickformat = ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E"),
+             shapes = list(zona(0, rx[2], ry[1], 0, "rgba(46,139,87,0.08)"), zona(rx[1], 0, 0, ry[2], "rgba(194,59,44,0.07)")),
+             annotations = list(nota_esq(1, 0, "right", "bottom", "Más empleo, menos paro"),
+                                nota_esq(0, 1, "left", "top", "Menos empleo, más paro")),
+             hovermode = "closest", margin = list(l = 60, r = 20, b = 55))
+  }
 
   # ── MAPAS Y RANKINGS DE CADA PESTAÑA ─────────────────────────────
   # Mapas y rankings según el tipo de análisis: nacional y autonómico → comunidades
