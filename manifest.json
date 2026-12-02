@@ -2958,7 +2958,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "e0b2292e82d581d90d6dc6b8c6c40f43"
+      "checksum": "2ae7712055b83100b63687be024f08da"
     },
     "config_fuentes.R": {
       "checksum": "13294525dcc0259c3009746b575b0de3"
@@ -3561,7 +3561,7 @@
       "checksum": "6871202324a17bd56e4feca420fd570f"
     },
     "R/actualizacion.R": {
-      "checksum": "07ea2a17bc2eb7fb5959383363ca35a1"
+      "checksum": "377af1e9b3093effc7da75cf9a10d69a"
     },
     "R/carga_historico.R": {
       "checksum": "ee3b0fcf61b51fe341eb2b9275dad1d7"
