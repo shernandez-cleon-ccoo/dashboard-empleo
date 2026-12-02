@@ -24,10 +24,11 @@ dashboard_empleo/
 ```
 
 Pestañas: Resumen, Afiliación total, Afiliación extranjera, Perfil del paro, Sectores, Contratación y Prestaciones.
-El «Tipo de análisis» (nacional, autonómico o provincial) decide qué territorios se pueden elegir, con qué se compara
-por defecto (la comunidad de la provincia; España para una comunidad) y el nivel de mapas y rankings (en provincial,
-mapa de todas las provincias y ranking con las de su comunidad). Cada pestaña tiene su mapa y su ranking con un
-selector corto. Las variaciones se muestran sin selector: la mensual a la izquierda y la interanual a la derecha
+«Territorio» admite España, cualquier comunidad o cualquier provincia. «Desglose» decide qué territorios salen en
+mapas, rankings y dispersión, con opciones según el territorio: para una comunidad, «Provincias de …» (mapa ampliado
+de la comunidad) o «Comunidades autónomas»; para una provincia, las de su comunidad o todas las de España; para España,
+comunidades o provincias. «Comparar con» es «Sin comparación» por defecto. Cada pestaña tiene su mapa y su ranking con
+un selector corto. Las variaciones se muestran sin selector: la mensual a la izquierda y la interanual a la derecha
 (en el móvil, una debajo de otra); solo las secciones de actividad tienen selector de periodo y unidad. El botón «Descargar informe PDF»
 de la cabecera genera un informe con el territorio, la comparación, el mes y el periodo elegidos.
 
