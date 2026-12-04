@@ -591,19 +591,70 @@ lectura_mes <- function(t, m) {
   if (length(extra)) txt_sec <- c(txt_sec, paste0("Además, ", paste(extra, collapse = " y "), "."))
   if (length(txt_sec)) bloques$sect <- list(et = "Por sectores", txt = txt_sec)
 
-  # ── Colectivos en el paro y en la afiliación
-  par <- function(i1, n1, i2, n2) { v1 <- vm(i1); v2 <- vm(i2); if (is.na(v1) || is.na(v2)) NULL else
-    paste0(n1, " ", fmt_signo(v1), " y ", n2, " ", fmt_signo(v2)) }
-  col_p <- c(par("paro_mujeres", "mujeres", "paro_hombres", "hombres"),
-             par("paro_menores25", "menores de 25 años", "paro_25ymas", "25 años y más"),
-             par("paro_espanoles", "españoles/as", "paro_extranjeros", "extranjeros/as"))
-  col_a <- c(par("afil_mujeres", "mujeres", "afil_hombres", "hombres"))
+  # ── Colectivos: quién explica el movimiento, en relación con su peso
+  # Para cada par de grupos que suman el total: si van en sentidos opuestos se dice;
+  # si van en el mismo, se señala el grupo que pesa en la variación bastante más (≥10 pp)
+  # que en el total. Si todo es proporcional, una sola frase.
+  pct <- function(x) paste0(fmt_num(100 * x, 0), " %")
+  # n: nombre del grupo; pl: TRUE si es plural (para concordar el verbo)
+  colectivo <- function(i1, n1, pl1, i2, n2, pl2, sube, baja, que, del) {
+    v1 <- vm(i1); v2 <- vm(i2)
+    if (is.na(v1) || is.na(v2)) return(NULL)
+    s1 <- dato(t, i1, m)$valor; s2 <- dato(t, i2, m)$valor
+    tot <- v1 + v2; if (abs(tot) < 1) return(NULL)
+    verbo <- function(v) if (v >= 0) sube else baja
+    mov <- if (tot > 0) "subida" else "bajada"
+    if (sign(v1) != sign(v2) && v1 != 0 && v2 != 0) {
+      if (min(abs(v1), abs(v2)) >= 0.15 * max(abs(v1), abs(v2)))
+        return(list(tipo = "opuesto", txt = paste0(verbo(v1), " entre ", n1, " (", fmt_signo(v1), ") y ", verbo(v2),
+                                                    " entre ", n2, " (", fmt_signo(v2), ")")))
+      dom <- if (abs(v1) > abs(v2)) n1 else n2
+      return(list(tipo = "desp", txt = paste0("la ", mov, " se concentra en ", dom)))
+    }
+    c1 <- v1 / tot; w1 <- s1 / (s1 + s2)
+    if (abs(c1 - w1) < 0.10) return(list(tipo = "prop", que = que))
+    g <- if (c1 > w1) list(n = n1, pl = pl1, c = c1, w = w1) else list(n = n2, pl = pl2, c = 1 - c1, w = 1 - w1)
+    list(tipo = "desp", txt = paste0(g$n, " ", if (g$pl) "suponen" else "supone", " el ", pct(g$c), " de la ", mov,
+                                     ", aunque ", if (g$pl) "son" else "es", " el ", pct(g$w), " ", del))
+  }
+  frases_col <- function(nombre, sujeto, lista) {
+    lista <- Filter(Negate(is.null), lista); if (!length(lista)) return(NULL)
+    no_prop <- Filter(function(x) x$tipo != "prop", lista)
+    tx <- vapply(seq_along(no_prop), function(k) {
+      x <- no_prop[[k]]
+      # Tras la primera frase, las de «sube entre… y baja entre…» necesitan el sujeto
+      if (k > 1 && x$tipo == "opuesto" && nzchar(sujeto)) paste(sujeto, x$txt) else x$txt }, "")
+    props <- vapply(Filter(function(x) x$tipo == "prop", lista), `[[`, "", "que")
+    may <- function(x) paste0(toupper(substr(x, 1, 1)), substr(x, 2, nchar(x)))
+    out <- if (length(tx)) paste0(may(nombre), ", ", tx[1], ".", if (length(tx) > 1) paste0(" ", may(tx[-1]), ".", collapse = ""))
+    if (length(props)) out <- paste0(out, if (length(out)) " ", "Por ", paste(props, collapse = " y por "), ", ",
+                                     if (length(out)) "la variación se reparte" else paste(nombre, "la variación se reparte"),
+                                     " en proporción al peso de cada grupo.")
+    out
+  }
+  fp <- frases_col("en el paro", "el paro", list(
+    colectivo("paro_mujeres", "las mujeres", TRUE, "paro_hombres", "los hombres", TRUE, "sube", "baja", "sexo", "del paro"),
+    colectivo("paro_menores25", "las personas menores de 25 años", TRUE, "paro_25ymas", "las personas de 25 años y más", TRUE, "sube", "baja", "edad", "del paro"),
+    colectivo("paro_extranjeros", "la población extranjera", FALSE, "paro_espanoles", "la española", FALSE, "sube", "baja", "nacionalidad", "del paro")))
+  # Afiliación extranjera frente al resto (solo si ya está publicada para este mes)
   ae <- dato(t, "afil_extranjera", m)
-  if (!is.null(ae) && !is.na(ae$var_m_abs)) col_a <- c(col_a, paste0("afiliación extranjera ", fmt_signo(ae$var_m_abs)))
-  if (length(col_p) || length(col_a))
-    bloques$col <- list(et = "Por colectivos", txt = c(
-      if (length(col_p)) paste0("Paro: ", paste(col_p, collapse = "; "), "."),
-      if (length(col_a)) paste0("Afiliación: ", paste(col_a, collapse = "; "), ".")))
+  col_ext <- NULL
+  if (!is.null(ae) && !is.na(ae$var_m_abs)) {
+    resto_v <- a$var_m_abs - ae$var_m_abs; resto_s <- a$valor - ae$valor
+    if (sign(ae$var_m_abs) != sign(resto_v) && ae$var_m_abs != 0)
+      col_ext <- list(tipo = "opuesto", txt = paste0(if (ae$var_m_abs > 0) "crece" else "cae", " la afiliación extranjera (",
+                                                      fmt_signo(ae$var_m_abs), ") y ", if (resto_v > 0) "crece" else "cae",
+                                                      " la del resto (", fmt_signo(resto_v), ")"))
+    else if (abs(a$var_m_abs) >= 1) {
+      c1 <- ae$var_m_abs / a$var_m_abs; w1 <- ae$valor / a$valor
+      col_ext <- if (abs(c1 - w1) < 0.10) list(tipo = "prop", que = "nacionalidad")
+        else list(tipo = "desp", txt = paste0("la población extranjera supone el ", pct(c1), " de la ",
+                                              if (a$var_m_abs > 0) "subida" else "bajada", ", aunque es el ", pct(w1), " de la afiliación"))
+    }
+  }
+  fa <- frases_col("en la afiliación", "", list(
+    colectivo("afil_mujeres", "las mujeres", TRUE, "afil_hombres", "los hombres", TRUE, "crece", "cae", "sexo", "de la afiliación"), col_ext))
+  if (length(c(fp, fa))) bloques$col <- list(et = "Por colectivos", txt = c(fp, fa))
 
   # ── Por qué pueden ir en el mismo sentido (indicios en los datos)
   if (mismo) {
