@@ -1198,7 +1198,8 @@ server <- function(input, output, session) {
       mtime_cargado
     }
   )
-  estado <- reactive({ invalidateLater(3000); estado_bg() })
+  # Solo cambia (y repinta el aviso) cuando cambia el estado, no cada 3 segundos
+  estado <- reactivePoll(3000, session, checkFunc = estado_bg, valueFunc = estado_bg)
   # Respaldo de GitHub: al abrir la app y cada 30 minutos, mira si falta el último mes publicado
   # (cada 2 minutos en la ventana de publicación, los días 2 a 7 de 9:00 a 10:30)
   observe({ invalidateLater(if (ventana_publicacion()) 2 * 60 * 1000 else 30 * 60 * 1000); comprobar_actualizacion() })
