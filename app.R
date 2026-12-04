@@ -355,7 +355,9 @@ ui <- page_navbar(
       /* Barra superior blanca: logo, nombre y pestañas */
       .navbar { background: #fff !important; border-bottom: 1px solid #E3E7EB; padding-top: 6px; padding-bottom: 6px;
                 position: sticky; top: 0; z-index: 1030; }
-      .navbar .marca { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #141A1F; }
+      .navbar .marca { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #141A1F;
+                       margin-right: 22px; padding-right: 22px; border-right: 1px solid #E3E7EB; }
+      @media (max-width: 991px) { .navbar .marca { margin-right: 0; padding-right: 0; border-right: 0; } }
       .navbar .logo-ccoo { height: 42px; width: auto; display: block; }
       .navbar .nombre-app { font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
       .navbar .nav-link { font-size: 14px; color: #4B5863 !important; padding: 8px 10px !important; border-radius: 8px; }
@@ -427,8 +429,15 @@ ui <- page_navbar(
       .kpi-a { display: block; font-size: 12px; white-space: nowrap; }
       .kpi-extra { font-size: 12.5px; color: #5D6973; }
       /* Pantallas medianas: pestañas más juntas */
-      @media (max-width: 1400px) { .navbar .nav-link { font-size: 13px; padding: 7px 7px !important; }
-                                   .navbar .nav-link .fa, .navbar .nav-link svg { display: none; } }
+      /* Todo en una sola línea: sin iconos en pantallas medianas y «PDF» corto en las más estrechas */
+      .navbar .navbar-collapse, .navbar .navbar-nav { flex-wrap: nowrap; }
+      .navbar .nav-link { white-space: nowrap; }
+      @media (max-width: 1599px) { .navbar .nav-link i, .navbar .nav-link svg { display: none; } }
+      @media (min-width: 992px) and (max-width: 1150px) { .navbar .nombre-app { display: none; }
+                                                          .navbar .nav-link { padding: 6px 5px !important; font-size: 12.5px; } }
+      @media (max-width: 1400px) { .navbar .nav-link { font-size: 13px; padding: 7px 7px !important; } }
+      @media (min-width: 992px) and (max-width: 1350px) { .txt-pdf-largo { display: none; } .txt-pdf-corto { display: inline; }
+                                                          .navbar .marca { margin-right: 12px; padding-right: 12px; } }
       /* Móvil */
       @media (max-width: 767px) {
         .navbar .logo-ccoo { height: 34px; } .navbar .nombre-app { font-size: 16px; }
