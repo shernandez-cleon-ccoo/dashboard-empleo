@@ -101,13 +101,32 @@ sin_zoom <- function(p) {
   }
   # Áreas bajo las líneas en degradado (de color arriba a transparente abajo). La versión
   # de plotly.js de R no tiene relleno degradado: se marca la traza y se pinta en el navegador
-  hay_area <- FALSE
+  # El área va en una traza aparte (sin línea ni etiqueta). Se pasa el relleno a la línea con
+  # los mismos datos y se quita esa traza: si no, la etiqueta emergente unificada muestra
+  # un hueco con su color, sin nombre ni dato
+  es_area <- function(tr) identical(tr$fill, "tozeroy") && isTRUE(tr$line$width == 0)
+  quitar <- integer(0)
   for (k in seq_along(p$x$data)) {
-    tr <- p$x$data[[k]]
-    if (identical(tr$fill, "tozeroy") && is.character(tr$fillcolor) && grepl("^#[0-9A-Fa-f]{6}", tr$fillcolor)) {
-      p$x$data[[k]]$meta <- substr(tr$fillcolor, 1, 7); hay_area <- TRUE
+    a <- p$x$data[[k]]; if (!es_area(a)) next
+    for (j in seq_along(p$x$data)) {
+      l <- p$x$data[[j]]
+      if (j != k && !es_area(l) && is.null(l$fill) && identical(l$xaxis, a$xaxis) && identical(l$yaxis, a$yaxis) &&
+          length(l$x) == length(a$x) && all(as.character(l$x) == as.character(a$x)) && isTRUE(all.equal(l$y, a$y))) {
+        p$x$data[[j]]$fill <- "tozeroy"; p$x$data[[j]]$fillcolor <- a$fillcolor
+        quitar <- c(quitar, k); break
+      }
     }
   }
+  if (length(quitar)) p$x$data <- p$x$data[-quitar]
+  # Con varias áreas superpuestas, más suaves, para que no parezcan apiladas
+  areas <- which(vapply(p$x$data, function(tr) identical(tr$fill, "tozeroy") && is.character(tr$fillcolor) &&
+                                     grepl("^#[0-9A-Fa-f]{6}", tr$fillcolor), logical(1)))
+  ejes_y <- vapply(p$x$data[areas], function(tr) tr$yaxis %||% "y", character(1))
+  for (k in areas) {
+    n <- sum(ejes_y == (p$x$data[[k]]$yaxis %||% "y"))
+    p$x$data[[k]]$meta <- paste0(substr(p$x$data[[k]]$fillcolor, 1, 7), "|", if (n > 1) 0.16 else 0.30)
+  }
+  hay_area <- length(areas) > 0
   if (hay_area) p <- htmlwidgets::onRender(p, js_degradado)
   p
 }
@@ -118,15 +137,16 @@ function(el) {
     var defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg', 'defs'), svg.firstChild);
     el.querySelectorAll('g.trace.scatter').forEach(function(g, i) {
       var d = g.__data__ && g.__data__[0] && g.__data__[0].trace; if (!d || !d.meta || d.fill !== 'tozeroy') return;
+      var col = String(d.meta).split('|')[0], alfa = parseFloat(String(d.meta).split('|')[1]) || 0.3;
       var path = g.querySelector('path.js-fill'); if (!path) return;
       var ya = el._fullLayout[d.yaxis === 'y' ? 'yaxis' : 'yaxis' + d.yaxis.slice(1)]; if (!ya) return;
       var id = 'degr-' + el.id + '-' + i, gr = defs.querySelector('#' + id);
       if (!gr) {
         gr = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient'); gr.setAttribute('id', id);
         gr.setAttribute('gradientUnits', 'userSpaceOnUse'); gr.setAttribute('x1', 0); gr.setAttribute('x2', 0);
-        [[0, 0.30], [1, 0.02]].forEach(function(s) {
+        [[0, alfa], [1, 0.01]].forEach(function(s) {
           var st = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
-          st.setAttribute('offset', s[0]); st.setAttribute('stop-color', d.meta); st.setAttribute('stop-opacity', s[1]); gr.appendChild(st);
+          st.setAttribute('offset', s[0]); st.setAttribute('stop-color', col); st.setAttribute('stop-opacity', s[1]); gr.appendChild(st);
         });
         defs.appendChild(gr);
       }
@@ -845,6 +865,15 @@ server <- function(input, output, session) {
       maquetar(paste(titulo, "·", nombre_terr(terr())), fechas = d$periodo) |>
       layout(showlegend = FALSE, yaxis = list(range = r))
   }
+  # Mujeres y hombres: dos líneas, cada una con su área suave (no apiladas: cada línea es su propio total)
+  por_sexo <- function(dm, dh, titulo) {
+    r <- range(c(dm$y, dh$y), na.rm = TRUE); r <- r + diff(r) * c(-0.08, 0.08)
+    area <- function(p, d, col) add_trace(p, data = d, x = ~periodo, y = ~y, type = "scatter", mode = "lines", fill = "tozeroy",
+                                          line = list(width = 0), fillcolor = paste0(col, "1F"), hoverinfo = "skip", showlegend = FALSE)
+    plot_ly() |> area(dm, "#8E44AD") |> area(dh, "#16A085") |> linea(dm, "Mujeres", "#8E44AD") |> linea(dh, "Hombres", "#16A085") |>
+      maquetar(paste(titulo, "·", nombre_terr(terr())), fechas = dm$periodo) |>
+      layout(yaxis = list(range = r))
+  }
   # Barras de variación del territorio + línea de puntos de la comparación
   barras_var <- function(ind, tipo = c("a", "m"), titulo, unidad = "pct") {
     tipo <- match.arg(tipo)
@@ -1118,8 +1147,7 @@ server <- function(input, output, session) {
   output$g_afil_sexo <- renderPlotly({
     dm <- s1(terr(), "afil_mujeres"); dh <- s1(terr(), "afil_hombres")
     if (!nrow(dm)) return(grafico_vacio())
-    plot_ly() |> linea(dm, "Mujeres", "#8E44AD") |> linea(dh, "Hombres", "#16A085") |>
-      maquetar(paste("Afiliación por sexo ·", nombre_terr(terr())), fechas = dm$periodo)
+    por_sexo(dm, dh, "Afiliación por sexo")
   })
   output$g_afil_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_afil", "Peso de las mujeres en la afiliación (%)"))
   # Fijos discontinuos: nivel, peso sobre el Régimen General sin S.E. y variaciones
@@ -1342,12 +1370,7 @@ server <- function(input, output, session) {
   output$g_paro_sexo <- renderPlotly({
     dm <- s1(terr(), "paro_mujeres"); dh <- s1(terr(), "paro_hombres")
     if (!nrow(dm)) return(grafico_vacio())
-    r <- range(c(dm$y, dh$y), na.rm = TRUE); r <- r + diff(r) * c(-0.08, 0.08)
-    area <- function(p, d, col) add_trace(p, data = d, x = ~periodo, y = ~y, type = "scatter", mode = "lines", fill = "tozeroy",
-                                          line = list(width = 0), fillcolor = paste0(col, "1F"), hoverinfo = "skip", showlegend = FALSE)
-    plot_ly() |> area(dm, "#8E44AD") |> area(dh, "#16A085") |> linea(dm, "Mujeres", "#8E44AD") |> linea(dh, "Hombres", "#16A085") |>
-      maquetar(paste("Paro registrado por sexo ·", nombre_terr(terr())), fechas = dm$periodo) |>
-      layout(yaxis = list(range = r))
+    por_sexo(dm, dh, "Paro registrado por sexo")
   })
   output$g_paro_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_paro", "Peso de las mujeres en el paro (%)"))
   output$g_paro_edad <- renderPlotly(paneles_ind(c("paro_menores25", "paro_25ymas"), c("Menores de 25 años", "25 años y más"),
