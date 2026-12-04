@@ -10,3 +10,4 @@ cyl <- c(5,9,24,34,37,40,42,47,49)
 a <- px |> filter(cod_prov %in% cyl, is.na(seccion), periodo %in% as.Date(c("2026-10-01","2026-11-01"))) |> group_by(indicador, periodo) |> summarise(px = sum(valor), .groups = "drop")
 b <- xl |> filter(cod_prov %in% cyl, is.na(seccion)) |> group_by(indicador, periodo) |> summarise(xl = sum(valor), .groups = "drop")
 print(as.data.frame(inner_join(a, b, by = c("indicador","periodo")) |> mutate(dif = xl - px)), digits = 9)
+# relanzar 1796392860
