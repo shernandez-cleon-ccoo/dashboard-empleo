@@ -2,6 +2,7 @@
 // recalculando y los que ya han llegado. Al abrir la página, tarjeta a pantalla completa;
 // en los cambios posteriores, una barra fina arriba y un contador discreto.
 (function () {
+  var mostrarT = null, periodicos = ['aviso_actualizacion', 'fecha_datos'];
   var pend = {}, nPend = 0, hechos = 0, servidos = 0, estimado = 0, inicial = true, conectado = false, fin = null, simulado = 0;
   function $id(i) { return document.getElementById(i); }
   function visible(el) { return el && el.offsetParent !== null && el.getClientRects().length > 0; }
@@ -57,8 +58,10 @@
         setTimeout(function () { c.classList.add('fuera'); setTimeout(function () { c.style.display = 'none'; }, 400); }, 250);
         inicial = false;
       } else {
+        clearTimeout(mostrarT); mostrarT = null;
         $id('carga-top').querySelector('.barra').style.width = '100%';
-        setTimeout(function () { $id('carga-top').classList.remove('activo'); $id('carga-chip').classList.remove('activo'); }, 300);
+        setTimeout(function () { $id('carga-top').classList.remove('activo'); $id('carga-chip').classList.remove('activo');
+                                 $id('carga-top').querySelector('.barra').style.width = '0'; }, 300);
       }
       hechos = 0; servidos = 0; estimado = 0;
     }, 200);   // margen por si llega otra tanda encadenada
@@ -80,10 +83,14 @@
   $(document).on('shiny:recalculating', function (e) {
     var el = e.target; if (!el || !el.id || !$(el).hasClass('shiny-bound-output') || !visible(el)) return;
     if ($(el).closest('.sidebar, .main-sidebar').length) return;   // textos fijos del menú lateral
+    if (periodicos.indexOf(el.id) >= 0) return;                   // avisos que se revisan solos cada pocos segundos
     if (inicial) estimado = Math.max(estimado, visibles(false));
     if (!pend[el.id]) { pend[el.id] = true; nPend++; }
     clearTimeout(fin);
-    if (!inicial) { $id('carga-top').classList.add('activo'); if (total() > 2) $id('carga-chip').classList.add('activo'); }
+    // La barra de arriba solo aparece si la espera se nota (más de 0,4 s): así no parpadea
+    if (!inicial && !mostrarT) mostrarT = setTimeout(function () {
+      if (nPend) { $id('carga-top').classList.add('activo'); if (total() > 2) $id('carga-chip').classList.add('activo'); }
+    }, 400);
     pintar();
   });
   $(document).on('shiny:value shiny:error', function (e) {
