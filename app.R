@@ -99,8 +99,44 @@ sin_zoom <- function(p) {
     p$x$config$modeBarButtons <- list(list("zoomIn2d", "zoomOut2d", "resetScale2d"))
     p$x$config$displaylogo <- FALSE
   }
+  # Áreas bajo las líneas en degradado (de color arriba a transparente abajo). La versión
+  # de plotly.js de R no tiene relleno degradado: se marca la traza y se pinta en el navegador
+  hay_area <- FALSE
+  for (k in seq_along(p$x$data)) {
+    tr <- p$x$data[[k]]
+    if (identical(tr$fill, "tozeroy") && is.character(tr$fillcolor) && grepl("^#[0-9A-Fa-f]{6}", tr$fillcolor)) {
+      p$x$data[[k]]$meta <- substr(tr$fillcolor, 1, 7); hay_area <- TRUE
+    }
+  }
+  if (hay_area) p <- htmlwidgets::onRender(p, js_degradado)
   p
 }
+js_degradado <- "
+function(el) {
+  var pinta = function() {
+    var svg = el.querySelector('svg.main-svg'); if (!svg) return;
+    var defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg', 'defs'), svg.firstChild);
+    el.querySelectorAll('g.trace.scatter').forEach(function(g, i) {
+      var d = g.__data__ && g.__data__[0] && g.__data__[0].trace; if (!d || !d.meta || d.fill !== 'tozeroy') return;
+      var path = g.querySelector('path.js-fill'); if (!path) return;
+      var ya = el._fullLayout[d.yaxis === 'y' ? 'yaxis' : 'yaxis' + d.yaxis.slice(1)]; if (!ya) return;
+      var id = 'degr-' + el.id + '-' + i, gr = defs.querySelector('#' + id);
+      if (!gr) {
+        gr = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient'); gr.setAttribute('id', id);
+        gr.setAttribute('gradientUnits', 'userSpaceOnUse'); gr.setAttribute('x1', 0); gr.setAttribute('x2', 0);
+        [[0, 0.30], [1, 0.02]].forEach(function(s) {
+          var st = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+          st.setAttribute('offset', s[0]); st.setAttribute('stop-color', d.meta); st.setAttribute('stop-opacity', s[1]); gr.appendChild(st);
+        });
+        defs.appendChild(gr);
+      }
+      var top = 0; try { top = path.getBBox().y; } catch (e) {}
+      gr.setAttribute('y1', top); gr.setAttribute('y2', ya._length);
+      path.style.fill = 'url(#' + id + ')'; path.style.fillOpacity = 1;
+    });
+  };
+  pinta(); el.on('plotly_afterplot', pinta);
+}"
 renderPlotly <- function(expr, env = parent.frame(), quoted = FALSE) {
   if (!quoted) expr <- substitute(expr)
   plotly::renderPlotly(bquote(sin_zoom(.(expr))), env = env, quoted = TRUE)
@@ -1306,8 +1342,12 @@ server <- function(input, output, session) {
   output$g_paro_sexo <- renderPlotly({
     dm <- s1(terr(), "paro_mujeres"); dh <- s1(terr(), "paro_hombres")
     if (!nrow(dm)) return(grafico_vacio())
-    plot_ly() |> linea(dm, "Mujeres", "#8E44AD") |> linea(dh, "Hombres", "#16A085") |>
-      maquetar(paste("Paro registrado por sexo ·", nombre_terr(terr())), fechas = dm$periodo)
+    r <- range(c(dm$y, dh$y), na.rm = TRUE); r <- r + diff(r) * c(-0.08, 0.08)
+    area <- function(p, d, col) add_trace(p, data = d, x = ~periodo, y = ~y, type = "scatter", mode = "lines", fill = "tozeroy",
+                                          line = list(width = 0), fillcolor = paste0(col, "1F"), hoverinfo = "skip", showlegend = FALSE)
+    plot_ly() |> area(dm, "#8E44AD") |> area(dh, "#16A085") |> linea(dm, "Mujeres", "#8E44AD") |> linea(dh, "Hombres", "#16A085") |>
+      maquetar(paste("Paro registrado por sexo ·", nombre_terr(terr())), fechas = dm$periodo) |>
+      layout(yaxis = list(range = r))
   })
   output$g_paro_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_paro", "Peso de las mujeres en el paro (%)"))
   output$g_paro_edad <- renderPlotly(paneles_ind(c("paro_menores25", "paro_25ymas"), c("Menores de 25 años", "25 años y más"),
