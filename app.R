@@ -366,6 +366,89 @@ frases_lectura <- function(t, cmp, m) {
   unlist(frases)
 }
 
+# «Lectura del mes» del Resumen: en qué sentido se mueven afiliación y paro en el mes,
+# qué sectores lo explican y si es lo habitual en ese mes. Solo describe lo que dicen los
+# datos; las explicaciones generales de cada combinación se presentan como lo «habitual».
+lectura_mes <- function(t, m) {
+  a <- dato(t, "afiliacion", m); pa <- dato(t, "paro", m)
+  if (is.null(a) || is.null(pa) || is.na(a$var_m_abs) || is.na(pa$var_m_abs))
+    return(list(titulo = NULL, frases = "Sin datos de afiliación y paro para este mes y territorio."))
+  estable <- function(x) abs(x) < 0.1
+  sa <- if (estable(a$var_m_pct)) 0 else sign(a$var_m_abs)
+  sp <- if (estable(pa$var_m_pct)) 0 else sign(pa$var_m_abs)
+  mov <- function(r, sube, baja) {
+    if (estable(r$var_m_pct)) return(paste0("se mantiene prácticamente estable (", fmt_signo(r$var_m_abs), " personas)"))
+    paste0(if (r$var_m_abs > 0) sube else baja, " en ", fmt_num(abs(r$var_m_abs)), " personas, un ",
+           fmt_num(abs(r$var_m_pct), 1), " %")
+  }
+  titulo <- paste0(c("Menos empleo", "Empleo estable", "Más empleo")[sa + 2], " y ",
+                   c("menos paro", "paro estable", "más paro")[sp + 2])
+  f1 <- paste0("En ", mes_largo(m), ", ", en_terr(t), ", la afiliación ", mov(a, "aumenta", "disminuye"),
+               ", y el paro registrado ", mov(pa, "sube", "baja"), ".")
+  # Sectores que explican el movimiento (no se compara entre CNAE distintas: enero de 2026)
+  f2 <- NULL
+  if (cnae_de(m) == cnae_de(m %m-% months(1))) {
+    sect <- c(agricultura = "agricultura", industria = "industria", construccion = "construcción", servicios = "servicios")
+    vs <- function(pref, extra = NULL) {
+      ids <- c(paste0(pref, names(sect)), extra)
+      v <- vapply(ids, function(i) { r <- dato(t, i, m); if (is.null(r)) NA_real_ else r$var_m_abs }, numeric(1))
+      setNames(v, c(paste("en", unname(sect)), if (!is.null(extra)) "entre personas sin empleo anterior"))
+    }
+    principales <- function(v, signo) {
+      v <- v[!is.na(v) & sign(v) == signo]; if (!length(v)) return(NULL)
+      v <- sort(abs(v), decreasing = TRUE); v <- v[v >= 0.2 * sum(v)][1:min(2, sum(v >= 0.2 * sum(v)))]
+      paste(paste0(names(v), " (", fmt_signo(signo * v), ")"), collapse = " y ")
+    }
+    va <- vs("afil_sector_"); vp <- vs("paro_", "paro_sin_empleo")
+    pa_txt <- if (sa != 0) principales(va, sa); pp_txt <- if (sp != 0) principales(vp, sp)
+    trozos <- c(if (!is.null(pa_txt)) paste0("la afiliación ", if (sa > 0) "crece" else "cae", " sobre todo ", pa_txt),
+                if (!is.null(pp_txt)) paste0("el paro ", if (sp > 0) "sube" else "baja", " sobre todo ", pp_txt))
+    if (length(trozos)) f2 <- paste0("Por sectores, ", paste(trozos, collapse = "; "), ".")
+    # Sectores que van a contracorriente del total
+    if (sa != 0) {
+      contra <- names(va)[!is.na(va) & sign(va) == -sa & abs(va) >= 0.25 * abs(a$var_m_abs)]
+      if (length(contra)) f2 <- paste0(f2, " En cambio, ", paste(sub("^en ", "", contra), collapse = " y "),
+                                       if (sa > 0) " pierde" else " gana", if (length(contra) > 1) "n", " afiliación.")
+    }
+  }
+  # ¿Es lo habitual en este mes? (mismo mes de años anteriores)
+  hist_signo <- function(ind, signo) {
+    r <- panel[panel$id == t & panel$indicador == ind & panel$periodo < m &
+                 format(panel$periodo, "%m") == format(m, "%m") & !is.na(panel$var_m_abs), ]
+    if (nrow(r) < 3 || signo == 0) return(NULL)
+    list(n = nrow(r), k = sum(sign(r$var_m_abs) == signo), desde = format(min(r$periodo), "%Y"))
+  }
+  ha <- hist_signo("afiliacion", sa); hp <- hist_signo("paro", sp)
+  mes_n <- meses_largo[as.integer(format(m, "%m"))]
+  mes_pl <- paste0(mes_n, if (grepl("[aeiou]$", mes_n)) "s" else "es")
+  hs <- Filter(Negate(is.null), list(afiliación = ha, paro = hp))
+  f3 <- NULL
+  if (length(hs)) {
+    hab <- all(vapply(hs, function(h) h$k / h$n >= 0.6, logical(1)))
+    verbo_h <- function(nm) if ((if (nm == "afiliación") sa else sp) > 0) "subió" else "bajó"
+    partes <- vapply(names(hs), function(nm) paste0(if (nm == "afiliación") "la afiliación " else "el paro ",
+                                                     verbo_h(nm), " en ", hs[[nm]]$k, " de ", hs[[nm]]$n, " ", mes_pl), character(1))
+    f3 <- paste0(if (hab) "Es el comportamiento habitual de " else "No es lo más habitual en ", mes_n, ": desde ",
+                 hs[[1]]$desde, ", ", paste(partes, collapse = " y "), ".")
+  }
+  # Lo que suele haber detrás de cada combinación
+  f4 <- if (sa > 0 && sp > 0)
+    paste0("Que suban a la vez suele indicar que el empleo nuevo lo ocupan personas que no estaban inscritas en el paro ",
+           "(gente de otros territorios, quienes suman un segundo empleo o quienes se incorporan al mercado de trabajo) ",
+           "o que unos sectores contratan mientras otros despiden.")
+  else if (sa < 0 && sp < 0)
+    paste0("Que bajen a la vez suele indicar que parte de quienes pierden el empleo no se inscribe aquí ",
+           "(por ejemplo, al terminar campañas cubiertas con personas de otros territorios) o que hay salidas del registro ",
+           "que no son por colocación: jubilaciones, paso a formación o abandono de la búsqueda.")
+  else if (sa < 0 && sp > 0)
+    "Es el patrón típico de la destrucción de empleo: quienes pierden el trabajo se inscriben en el paro."
+  else if (sa > 0 && sp < 0)
+    "Es el patrón típico de la creación de empleo: parte de los nuevos empleos los ocupan personas que estaban inscritas."
+  if (startsWith(t, "PR") && ((sa > 0 && sp > 0) || (sa < 0 && sp < 0)))
+    f4 <- paste(f4, "En una provincia influye además que la afiliación se cuenta donde está el centro de trabajo y el paro, donde reside la persona.")
+  list(titulo = titulo, frases = c(f1, f2, f3, f4))
+}
+
 # ══════════════════════════════════════════════════════════════════════
 #  UI
 # ══════════════════════════════════════════════════════════════════════
@@ -597,6 +680,7 @@ ui <- dashboardPage(
       .small-box h3 { font-size: clamp(22px, 1.6vw + 10px, 34px); }
       .small-box p  { font-size: 13px; line-height: 1.35; }
       .lectura p    { font-size: 15.5px; line-height: 1.6; margin-bottom: 10px; }
+      .lectura p.lectura-tit { font-weight: 700; font-size: 16.5px; margin-bottom: 6px; }
       .nota         { color:#666; font-size:12.5px; }
       /* Estilo sobrio: el rojo queda para la cabecera, el logo y los datos que lo significan */
       h4.seccion    { margin: 22px 0 8px 2px; font-weight: 600; font-size: 17px; color: #1C2B33;
@@ -632,6 +716,7 @@ ui <- dashboardPage(
                    valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_contratos", 3),
                    valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
                    valueBoxOutput("kpi_paro_ext", 3), valueBoxOutput("kpi_prest", 3)),
+          fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
           fluidRow(caja(ancho = 6, plotlyOutput("g_res_afil", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_res_paro", height = "300px"))),
           par_var("g_res_vm_afil", "g_res_va_afil", "300px"),
@@ -1013,6 +1098,13 @@ server <- function(input, output, session) {
                                              extra = extra_pct("peso_mujeres_afil", "Peso en la afiliación: ")))
   output$kpi_prest     <- renderValueBox(kpi("prestaciones", "hand-holding-heart",
                                              extra = extra_pct("peso_contributiva", "Contributivas: ")))
+
+  # ── Lectura del mes: por qué se mueven afiliación y paro ─────────
+  output$lectura <- renderUI({
+    version_datos()
+    l <- lectura_mes(terr(), per())
+    tagList(if (!is.null(l$titulo)) tags$p(class = "lectura-tit", l$titulo), lapply(l$frases, tags$p))
+  })
 
   # ── RESUMEN: gráficos ────────────────────────────────────────────
   output$g_res_afil <- renderPlotly({
