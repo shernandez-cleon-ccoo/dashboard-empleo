@@ -2958,7 +2958,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "770b5dc1a67c31629fe5a8f7616762e4"
+      "checksum": "d4a2c4c022f89a159a4ed0cef7a3668c"
     },
     "config_fuentes.R": {
       "checksum": "5ec34fea484e7e5ee9712648ad4c9353"
@@ -3568,6 +3568,12 @@
     },
     "R/utils_app.R": {
       "checksum": "9d567937ee43072010afe370ff014623"
+    },
+    "www/carga.css": {
+      "checksum": "0b982e047edc661f54732b42bda752ce"
+    },
+    "www/carga.js": {
+      "checksum": "4eb3d53adb28346849cb8ce619c7d621"
     },
     "www/logo_ccoo.png": {
       "checksum": "ad1a730ab89c9630dd42a86578924f17"
