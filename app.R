@@ -924,11 +924,12 @@ server <- function(input, output, session) {
       grupo = dplyr::case_when(id %in% ds$marcar ~ "sel", id %in% ds$refs ~ "es",
                                prov & territorios$padre[match(id, territorios$id)] %in% ccaa_sel ~ "suya", TRUE ~ "resto"),
       etiqueta = dplyr::case_when(grupo %in% c("sel", "es") ~ toupper(nombre_corto(nombre)),
-                                  !prov | grupo == "suya" ~ nombre_corto(nombre), TRUE ~ ""),
+                                  TRUE ~ nombre_corto(nombre)),
       txt = paste0("<b>", nombre, "</b><br>Afiliación: ", fmt_signo(pct_afiliacion, 1, " %"), " · ", fmt_signo(abs_afiliacion), " personas",
                    "<br>Paro: ", fmt_signo(pct_paro, 1, " %"), " · ", fmt_signo(abs_paro), " personas"))
     estilo <- list(sel = list("#141A1F", 13), es = list("#9E9E9E", 11), suya = list("#1F5A96", 9),
-                   resto = list(if (prov) "#C9D3DC" else "#1F5A96", if (prov) 7 else 9))
+                   # Con las 52 provincias, el resto en gris claro si hay una comunidad que destacar
+                   resto = list(if (prov && !is.na(ccaa_sel)) "#C9D3DC" else "#1F5A96", if (prov) 7 else 9))
     # Escala completa; para ver de cerca los territorios agrupados, zoom con el ratón o el dedo
     d <- d |> mutate(x = pct_afiliacion, y = pct_paro)
     rx <- range(c(0, d$x)); ry <- range(c(0, d$y))
@@ -941,14 +942,16 @@ server <- function(input, output, session) {
       p <- p |> add_trace(data = dd, x = ~x, y = ~y, type = "scatter", mode = "markers+text",
                           marker = list(color = estilo[[g]][[1]], size = estilo[[g]][[2]], line = list(color = "#fff", width = 1)),
                           text = ~etiqueta, textposition = "top center", cliponaxis = FALSE,
-                          textfont = list(size = if (movil) 9 else 10.5, color = if (g == "resto") "#5D6973" else "#141A1F"),
+                          # Con las 52 provincias, nombres más pequeños y en gris (se leen mejor ampliando)
+                          textfont = list(size = if (prov && g == "resto") (if (movil) 7.5 else 9) else if (movil) 9 else 10.5,
+                                          color = if (g == "resto") "#7A858E" else "#141A1F"),
                           hovertext = ~txt, hoverinfo = "text", showlegend = FALSE)
     }
     zona <- function(x0, x1, y0, y1, col) list(type = "rect", xref = "x", yref = "y", x0 = x0, x1 = x1, y0 = y0, y1 = y1,
                                                fillcolor = col, line = list(width = 0), layer = "below")
     nota_esq <- function(x, y, xa, ya, t) list(x = x, y = y, xref = "paper", yref = "paper", xanchor = xa, yanchor = ya,
                                                showarrow = FALSE, text = t, font = list(size = if (movil) 9.5 else 11, color = "#6B7780"))
-    maquetar(p, paste("Afiliación y paro ·", txt_var(tp), "·", etiqueta_mes(per()))) |>
+    maquetar(p, paste(sub("^v", "V", txt_var(tp)), "·", etiqueta_mes(per()))) |>
       layout(xaxis = list(title = "Afiliación", range = rx, tickformat = ",.1f", zeroline = TRUE,
                           zerolinecolor = "#9E9E9E", type = "linear"),
              yaxis = list(title = "Paro", range = ry, tickformat = ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E"),
