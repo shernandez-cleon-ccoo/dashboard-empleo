@@ -89,10 +89,16 @@ sin_zoom <- function(p) {
   # En ordenador: rueda del ratón para ampliar y arrastrar para moverse; en el móvil,
   # recuadro con el dedo (la rueda no existe y el gesto de pellizcar no lo admite el gráfico)
   movil <- isTRUE(shiny::getDefaultReactiveDomain()$input$movil)
-  p$x$layout$dragmode <- if (zoom) (if (movil) "zoom" else "pan") else FALSE
+  # Ordenador: rueda para ampliar y arrastrar para moverse. Móvil: botones + / − para ampliar
+  # (alrededor del centro) y arrastrar con el dedo para moverse
+  p$x$layout$dragmode <- if (zoom) "pan" else FALSE
   p$x$config$scrollZoom <- zoom && !movil
   p$x$config$doubleClick <- if (zoom) "reset" else FALSE
-  p$x$config$displayModeBar <- FALSE
+  p$x$config$displayModeBar <- zoom && movil
+  if (zoom && movil) {
+    p$x$config$modeBarButtons <- list(list("zoomIn2d", "zoomOut2d", "resetScale2d"))
+    p$x$config$displaylogo <- FALSE
+  }
   p
 }
 renderPlotly <- function(expr, env = parent.frame(), quoted = FALSE) {
@@ -143,9 +149,21 @@ estado_bg <- function() {
 
 cargar_datos <- function() {
   datos <<- readRDS(ruta_panel)
-  panel <<- datos$panel
+  panel <<- completar_panel(datos$panel)
   secciones <<- datos$secciones
   invisible(datos)
+}
+# Indicadores derivados añadidos después de construir el panel: si el panel guardado aún no
+# los trae (se generó con una versión anterior), se calculan aquí al cargarlo
+completar_panel <- function(p) {
+  if (!"peso_fijo_disc_afil" %in% p$indicador && all(c("afil_ctr_fijo_disc", "afil_rg_sin_se") %in% p$indicador)) {
+    f <- p |> filter(indicador %in% c("afil_ctr_fijo_disc", "afil_rg_sin_se")) |> select(id, periodo, indicador, valor) |>
+      tidyr::pivot_wider(names_from = indicador, values_from = valor) |>
+      transmute(id, periodo, indicador = "peso_fijo_disc_afil", valor = 100 * afil_ctr_fijo_disc / afil_rg_sin_se) |>
+      filter(is.finite(valor))
+    p <- bind_rows(p, calcular_variaciones(f))
+  }
+  p
 }
 periodos_disponibles <- function() {
   p <- panel |>
@@ -327,7 +345,8 @@ opciones_mapa <- list(
   map_afil = list("Variación interanual de la afiliación" = c("afiliacion", "a"),
                   "Variación mensual de la afiliación"    = c("afiliacion", "m"),
                   "Peso de las mujeres"                   = c("peso_mujeres_afil", "v"),
-                  "Peso de autónomos/as"                  = c("peso_autonomos_afil", "v")),
+                  "Variación interanual de fijos discontinuos" = c("afil_ctr_fijo_disc", "a"),
+                  "Peso de fijos discontinuos"            = c("peso_fijo_disc_afil", "v")),
   map_ext  = list("Variación interanual de la afiliación extranjera" = c("afil_extranjera", "a"),
                   "Peso sobre la afiliación total"                   = c("peso_extranjeros_afil", "v")),
   map_paro = list("Variación interanual del paro" = c("paro", "a"),
@@ -520,9 +539,10 @@ ui <- page_navbar(
           seccion("Por sexo"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_afil_sexo", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_afil_peso_mujeres", height = "300px"))),
-          seccion("Por régimen"),
-          fluidRow(caja(ancho = 6, plotlyOutput("g_afil_regimen", height = "300px")),
-                   caja(ancho = 6, plotlyOutput("g_afil_peso_autonomos", height = "300px"))),
+          seccion("Fijos discontinuos"),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_afil_fd", height = "300px")),
+                   caja(ancho = 6, plotlyOutput("g_afil_peso_fd", height = "300px"))),
+          par_var("g_afil_fd_m", "g_afil_fd_a", "300px"),
           seccion("Variación por grupo"),
           par_var("g_afil_var_grupos_m", "g_afil_var_grupos", "320px"),
           seccion("Por tipo de contrato"),
@@ -537,7 +557,7 @@ ui <- page_navbar(
                            choices = c("Variación mensual" = "m", "Variación interanual" = "a")),
               radioButtons("afil_sec_reg", "Régimen:", inline = TRUE, selected = "sin_se",
                            choices = c("R. General sin S.E." = "sin_se", "R. General (con S.E.)" = "general",
-                                       "Autónomos/as" = "autonomos", "Todos" = "todos")),
+                                       "Todos los regímenes" = "todos")),
               # En secciones sí se puede elegir la unidad: ordenar por % sube secciones pequeñas
               radioButtons("afil_sec_uni", "Variación:", inline = TRUE, choices = c("En %" = "pct", "En personas" = "abs"))),
             plotlyOutput("g_afil_secciones", height = "620px"))),
@@ -563,10 +583,10 @@ ui <- page_navbar(
           seccion("Por sección de actividad"),
           fluidRow(
             column(4, radioButtons("sec_reg", "Régimen:", inline = TRUE,
-                                   choices = c("Todos" = "todos", "Régimen General" = "general", "Autónomos/as" = "autonomos"))),
+                                   choices = c("Todos los regímenes" = "todos", "Régimen General" = "general"))),
             column(8, radioButtons("sec_vista", "Mostrar:", inline = TRUE,
                                    choices = c("Personas afiliadas", "Peso en la sección (%)",
-                                               "Variación interanual (%)", "Variación interanual (personas)", "Gráfico circular")))
+                                               "Variación interanual (%)", "Variación interanual (personas)", "Reparto entre secciones (%)")))
           ),
           fluidRow(caja(plotlyOutput("g_ext_secciones", height = "600px"))),
           nota("Secciones: desde 2022. El Régimen General incluye los sistemas especiales agrario (en Agricultura) ",
@@ -799,9 +819,14 @@ server <- function(input, output, session) {
     }
     maquetar(p, titulo, fechas = dt$periodo, eje_y = trimws(suf), formato_y = if (grepl("%|pp", suf)) ",.1f" else ",.0f")
   }
-  paneles_ind <- function(inds, nombres, colores = paleta, ncol = 2, id = terr()) {
-    paneles(setNames(lapply(inds, function(i) s1(id, i)), nombres), colores = colores,
-            ncol = if (es_movil()) min(ncol, 2) else ncol)
+  # Paneles pequeños (una serie por panel, cada una con su eje) con el mismo aspecto que el
+  # resto: título con el territorio debajo y un solo color
+  paneles_ind <- function(inds, nombres, colores = paleta, ncol = 2, id = terr(), titulo = NULL) {
+    p <- paneles(setNames(lapply(inds, function(i) s1(id, i)), nombres), colores = colores[1],
+                 ncol = if (es_movil()) min(ncol, 2) else ncol)
+    if (is.null(titulo)) return(p)
+    p |> layout(title = list(text = paste(titulo, "·", nombre_terr(id)), x = 0.01, xanchor = "left"),
+                margin = list(t = if (es_movil()) 105 else 95))
   }
   # Barras de variación por grupos (mensual o interanual) en %, comparadas con el otro
   # territorio; la variación en personas va en la etiqueta emergente.
@@ -962,7 +987,7 @@ server <- function(input, output, session) {
                                 nota_esq(0, 1, "left", "top", "Menos empleo, más paro"),
                                 list(x = 1, y = 1.02, xref = "paper", yref = "paper", xanchor = "right", yanchor = "bottom",
                                      showarrow = FALSE, font = list(size = 11, color = "#8A949C"),
-                                     text = if (movil) "Arrastra para ampliar · doble toque para volver"
+                                     text = if (movil) "Botones + y − para ampliar · arrastra para moverte"
                                             else "Rueda del ratón para ampliar · arrastra para moverte · doble clic para volver")),
              hovermode = "closest", margin = list(l = 60, r = 20, b = 55)) |>
       (\(q) { q$x$permitir_zoom <- TRUE; q })()
@@ -1045,15 +1070,18 @@ server <- function(input, output, session) {
       maquetar(paste("Afiliación por sexo ·", nombre_terr(terr())), fechas = dm$periodo)
   })
   output$g_afil_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_afil", "Peso de las mujeres en la afiliación (%)"))
-  output$g_afil_regimen <- renderPlotly(paneles_ind(c("afil_general", "afil_autonomos"),
-                                                    c("Régimen General", "Autónomos/as"), c(col_afil, "#F39C12")))
-  output$g_afil_peso_autonomos <- renderPlotly(lineas_tc("peso_autonomos_afil", "Peso de autónomos/as en la afiliación (%)"))
+  # Fijos discontinuos: nivel, peso sobre el Régimen General sin S.E. y variaciones
+  output$g_afil_fd <- renderPlotly(nivel_tc("afil_ctr_fijo_disc", "Afiliación con contrato fijo discontinuo"))
+  output$g_afil_peso_fd <- renderPlotly(lineas_tc("peso_fijo_disc_afil", "Fijos discontinuos (% del R. General sin S.E.)"))
+  for (tp in c("m", "a")) local({
+    tp <- tp
+    output[[paste0("g_afil_fd_", tp)]] <- renderPlotly(barras_var("afil_ctr_fijo_disc", tp, paste("Fijos discontinuos ·", txt_var(tp))))
+  })
   # Mensual (sufijo _m) a la izquierda e interanual a la derecha
   for (tp in c("m", "a")) local({
     tp <- tp; suf <- if (tp == "m") "_m" else ""; v <- list(per = tp, uni = "pct")
     output[[paste0("g_afil_var_grupos", suf)]] <- renderPlotly(barras_grupos(
-      c(afiliacion = "Total", afil_mujeres = "Mujeres", afil_hombres = "Hombres", afil_general = "R. General",
-        afil_autonomos = "Autónomos/as", afil_extranjera = "Extranjeros/as"),
+      c(afiliacion = "Total", afil_mujeres = "Mujeres", afil_hombres = "Hombres", afil_extranjera = "Extranjeros/as"),
       titulo_grupos("Afiliación", v), tp))
     output[[paste0("g_afil_contrato", suf)]] <- renderPlotly(barras_grupos(
       c(afil_rg_sin_se = "R. General<br>sin S.E.", afil_ctr_indef_perm = "Indefinidos<br>permanentes",
@@ -1153,29 +1181,38 @@ server <- function(input, output, session) {
 
   # Si el último dato es anterior al mes elegido, el eje llega hasta ese mes
   # y una franja lo marca como «sin publicar»
+  # Franja del mes sin publicar de la afiliación extranjera (en todos los paneles si hay varios)
   marca_pendiente <- function(p) {
     if (per_ext() >= per()) return(p)
     pendientes <- seq(per_ext(), per(), by = "month")[-1]
-    # Fechas con datos en el gráfico (para mantener las marcas del eje)
-    xs <- unlist(lapply(plotly_build(p)$x$data, function(t) as.character(t$x)))
+    b <- plotly_build(p)
+    xs <- unlist(lapply(b$x$data, function(t) as.character(t$x)))
     con_datos <- as.Date(unique(xs[grepl("^\\d{4}-\\d{2}-\\d{2}", xs)]))
     if (!length(con_datos)) return(p)
     ex <- eje_meses(c(con_datos, pendientes))
+    rango <- c(format(min(con_datos) - 20), format(max(pendientes) + 20))
     # Franja centrada en el mes sin publicar (medio mes a cada lado), como una barra más
     ini <- format(min(pendientes) - 14); fin <- format(max(pendientes) + 14)
-    p |> layout(
-      xaxis = c(ex, list(range = c(format(min(con_datos) - 20), format(max(pendientes) + 20)))),
-      shapes = list(list(type = "rect", xref = "x", yref = "paper", x0 = ini, x1 = fin, y0 = 0, y1 = 1,
-                         fillcolor = "rgba(243,156,18,0.18)", line = list(color = "rgba(243,156,18,0.9)", dash = "dot"))),
-      annotations = list(
-        list(x = format(max(pendientes)), y = 1, xref = "x", yref = "paper", yanchor = "bottom",
-             xanchor = "right", showarrow = FALSE,
-             text = paste0("<b>", tools::toTitleCase(mes_corto_ref(max(pendientes), per())), " sin publicar</b>"),
-             font = list(color = "#B9770E", size = 12)),
-        # Reloj de arena en el mes que falta
-        list(x = format(max(pendientes)), y = 0.5, xref = "x", yref = "paper", showarrow = FALSE,
-             text = "⏳", font = list(size = if (es_movil()) 16 else 22))),
-      margin = list(t = 60))
+    ejes <- grep("^xaxis[0-9]*$", names(b$x$layout), value = TRUE); if (!length(ejes)) ejes <- "xaxis"
+    formas <- b$x$layout$shapes %||% list(); notas <- b$x$layout$annotations %||% list()
+    for (k in seq_along(ejes)) {
+      e <- ejes[k]; n <- sub("xaxis", "", e)
+      ax <- b$x$layout[[e]] %||% list()
+      nuevo <- ex; if (!is.null(ax$nticks)) nuevo$nticks <- ax$nticks
+      b$x$layout[[e]] <- utils::modifyList(ax, c(nuevo, list(range = rango)))
+      xr <- paste0("x", n); yr <- paste((ax$anchor %||% paste0("y", n)), "domain")
+      formas <- c(formas, list(list(type = "rect", xref = xr, yref = yr, x0 = ini, x1 = fin, y0 = 0, y1 = 1,
+                                    fillcolor = "rgba(243,156,18,0.18)", line = list(color = "rgba(243,156,18,0.9)", dash = "dot"))))
+      notas <- c(notas, list(list(x = format(max(pendientes)), y = 0.5, xref = xr, yref = yr, showarrow = FALSE,
+                                  text = "⏳", font = list(size = if (es_movil()) 16 else 22))))
+      if (k == 1 && length(ejes) == 1) notas <- c(notas, list(list(
+        x = format(max(pendientes)), y = 1, xref = xr, yref = yr, yanchor = "bottom", xanchor = "right", showarrow = FALSE,
+        text = paste0("<b>", tools::toTitleCase(mes_corto_ref(max(pendientes), per())), " sin publicar</b>"),
+        font = list(color = "#B9770E", size = 12))))
+    }
+    b$x$layout$shapes <- formas; b$x$layout$annotations <- notas
+    b$x$layout$margin$t <- max(b$x$layout$margin$t %||% 0, 60)
+    b
   }
   output$g_ext_serie <- renderPlotly({
     nivel_tc("afil_extranjera", "Afiliación extranjera", "#16A085") |> marca_pendiente()
@@ -1183,8 +1220,8 @@ server <- function(input, output, session) {
   output$g_ext_va <- renderPlotly(barras_var("afil_extranjera", "a", "Afiliación extranjera · variación interanual (%)") |> marca_pendiente())
   output$g_ext_peso <- renderPlotly(lineas_tc("peso_extranjeros_afil", "Peso de la afiliación extranjera (%)") |> marca_pendiente())
   output$g_ext_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_afil_ext", "Peso de las mujeres en la afiliación extranjera (%)") |> marca_pendiente())
-  output$g_ext_origen <- renderPlotly(paneles_ind(c("afil_ext_ue", "afil_ext_no_ue"),
-                                                  c("Unión Europea", "Fuera de la UE"), c("#2E86C1", "#CA6F1E")))
+  output$g_ext_origen <- renderPlotly(paneles_ind(c("afil_ext_ue", "afil_ext_no_ue"), c("Unión Europea", "Fuera de la UE"),
+                                                  "#16A085", titulo = "Afiliación extranjera por origen") |> marca_pendiente())
 
 
   # Secciones de actividad
@@ -1208,30 +1245,16 @@ server <- function(input, output, session) {
     vista <- input$sec_vista
     sub <- paste0(nombre_terr(terr()), " · ", etiqueta_mes(per_ext()))
 
-    if (vista == "Gráfico circular") {
-      d <- arrange(d, desc(extranjera))
-      movil <- es_movil()
-      return(plot_ly(d, labels = ~etiqueta_seccion, values = ~extranjera, type = "pie", sort = FALSE,
-                     # En móvil la tarta arriba y la leyenda debajo (a un lado no cabe)
-                     domain = if (movil) list(x = c(0, 1), y = c(0.56, 1)) else list(x = c(0, 1), y = c(0, 1)),
-                     texttemplate = "%{percent:.1%}", textposition = "inside", insidetextorientation = "radial",
-                     marker = list(colors = colorRampPalette(c(col_paro, "#F5B7B1", "#BDBDBD", "#5D6D7E"))(nrow(d))),
-                     hovertemplate = "%{label}<br>%{value:,.0f} personas (%{percent:.1%})<extra></extra>") |>
-               layout(title = list(text = titulo_movil(paste("Afiliación extranjera por sección ·", sub)), x = 0.01, xanchor = "left",
-                                   font = list(size = if (movil) 13 else 15)),
-                      separators = ",.",
-                      legend = if (movil) list(orientation = "v", x = 0, xanchor = "left", y = 0.52, yanchor = "top",
-                                               font = list(size = 10)) else list(orientation = "v", font = list(size = 11)),
-                      margin = if (movil) list(t = 70, l = 5, r = 5, b = 5) else list(t = 50)) |>
-               config(displayModeBar = FALSE))
-    }
+    # Reparto: qué parte de toda la afiliación extranjera está en cada sección (suma 100 %)
+    d <- d |> mutate(reparto = 100 * extranjera / sum(extranjera, na.rm = TRUE))
     col <- switch(vista, "Personas afiliadas" = "extranjera", "Peso en la sección (%)" = "peso", "Variación interanual (%)" = "var_a",
-                  "Variación interanual (personas)" = "var_abs")
+                  "Variación interanual (personas)" = "var_abs", "Reparto entre secciones (%)" = "reparto")
     suf <- if (col %in% c("extranjera", "var_abs")) "" else " %"; dec <- if (suf == "") 0 else 1
     d <- d |> filter(!is.na(.data[[col]]), is.finite(.data[[col]])) |> arrange(.data[[col]])
-    colores <- if (col %in% c("var_a", "var_abs")) color_variacion(d[[col]], 1) else rep(if (col == "peso") "#16A085" else "#1F5A96", nrow(d))
+    colores <- if (col %in% c("var_a", "var_abs")) color_variacion(d[[col]], 1) else rep(if (col %in% c("peso", "reparto")) "#16A085" else "#1F5A96", nrow(d))
     es_var <- col %in% c("var_a", "var_abs")
     titulo <- switch(col, extranjera = "Personas extranjeras afiliadas por sección",
+                     reparto = "Reparto de la afiliación extranjera entre secciones (% del total)",
                      var_abs = if (base == per_ext() %m-% months(12)) "Variación interanual de la afiliación extranjera por sección (personas)"
                                else paste0("Variación desde ", mes_largo(base), " de la afiliación extranjera por sección (personas)"),
                      peso = "Peso de las personas extranjeras en cada sección (%)",
@@ -1271,11 +1294,11 @@ server <- function(input, output, session) {
       maquetar(paste("Paro registrado por sexo ·", nombre_terr(terr())), fechas = dm$periodo)
   })
   output$g_paro_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_paro", "Peso de las mujeres en el paro (%)"))
-  output$g_paro_edad <- renderPlotly(paneles_ind(c("paro_menores25", "paro_25ymas"),
-                                                 c("Menores de 25 años", "25 años y más"), c("#F39C12", col_afil)))
+  output$g_paro_edad <- renderPlotly(paneles_ind(c("paro_menores25", "paro_25ymas"), c("Menores de 25 años", "25 años y más"),
+                                                 col_paro, titulo = "Paro registrado por edad"))
   output$g_paro_peso_menores <- renderPlotly(lineas_tc("peso_menores25_paro", "Peso de menores de 25 años en el paro (%)"))
-  output$g_paro_nac <- renderPlotly(paneles_ind(c("paro_espanoles", "paro_extranjeros"),
-                                                c("Españoles/as", "Extranjeros/as"), c(col_afil, "#16A085")))
+  output$g_paro_nac <- renderPlotly(paneles_ind(c("paro_espanoles", "paro_extranjeros"), c("Españoles/as", "Extranjeros/as"),
+                                                col_paro, titulo = "Paro registrado por nacionalidad"))
   output$g_paro_peso_ext <- renderPlotly(lineas_tc("peso_extranjeros_paro", "Peso de extranjeros/as en el paro (%)"))
   output$origen_ui <- renderUI({
     if (startsWith(terr(), "PR")) return(tags$div(
@@ -1290,12 +1313,9 @@ server <- function(input, output, session) {
     if (startsWith(terr(), "PR")) return(grafico_vacio(paste0(
       "El SEPE no publica el paro extranjero por zona de origen por provincia,<br>solo por comunidad autónoma. ",
       "Para verlo, elige el análisis autonómico o nacional.")))
-    p <- paneles_ind(c("paro_ext_comunitario", "paro_ext_extracomunitario"),
-                     if (es_movil()) c("Comunitario", "Extracomunitario") else c("País comunitario", "País extracomunitario"),
-                     c("#2E86C1", "#CA6F1E"), id = terr())
-    p |> layout(title = list(text = titulo_movil(paste("Paro extranjero por zona de origen ·", nombre_terr(terr()))),
-                             x = 0.01, xanchor = "left", font = list(size = if (es_movil()) 13 else 15)),
-                margin = list(t = if (es_movil()) 105 else 70))
+    paneles_ind(c("paro_ext_comunitario", "paro_ext_extracomunitario"),
+                if (es_movil()) c("Comunitario", "Extracomunitario") else c("País comunitario", "País extracomunitario"),
+                col_paro, id = terr(), titulo = "Paro extranjero por zona de origen")
   })
 
   # ── SECTORES ─────────────────────────────────────────────────────
@@ -1346,10 +1366,10 @@ server <- function(input, output, session) {
                                                           "Reparto de la afiliación por sector (%)", col_afil))
   output$g_sect_cuota <- renderPlotly(reparto_sector(sectores$paro, sectores$sector, "paro",
                                                      "Reparto del paro por sector (%)", col_paro))
-  output$g_sect_paro <- renderPlotly(paneles_ind(sectores$paro, sectores$sector,
-                                                 unname(col_sector[sectores$sector]), ncol = 3) |> marca_cnae())
-  output$g_sect_afil <- renderPlotly(paneles_ind(na.omit(sectores$afil), sectores$sector[1:4],
-                                                 unname(col_sector[sectores$sector[1:4]]), ncol = 2) |> marca_cnae())
+  output$g_sect_paro <- renderPlotly(paneles_ind(sectores$paro, sectores$sector, col_paro, ncol = 3,
+                                                 titulo = "Paro registrado por sector") |> marca_cnae())
+  output$g_sect_afil <- renderPlotly(paneles_ind(na.omit(sectores$afil), sectores$sector[1:4], col_afil, ncol = 2,
+                                                 titulo = "Afiliación por sector") |> marca_cnae())
 
   # ── CONTRATOS ────────────────────────────────────────────────────
   output$kpi_contr_total <- renderUI(kpi("contratos", "file-signature", "Contratos registrados"))
@@ -1398,7 +1418,8 @@ server <- function(input, output, session) {
       layout(barmode = "stack", yaxis = list(range = c(0, 100)))
   })
   output$g_prest_cobertura <- renderPlotly(nivel_tc("prestaciones", "Total de personas beneficiarias", "#1F5A96"))
-  output$g_prest_paneles <- renderPlotly(paneles_ind(names(tipos_prest), unname(tipos_prest), col_prest, ncol = 2))
+  output$g_prest_paneles <- renderPlotly(paneles_ind(names(tipos_prest), unname(tipos_prest), "#1F5A96", ncol = 2,
+                                                     titulo = "Personas beneficiarias por tipo de prestación"))
 
 
   srv_mapa("map_afil"); srv_mapa("map_ext", per_f = per_ext); srv_mapa("map_paro")
