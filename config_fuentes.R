@@ -19,6 +19,17 @@ urls_ss_pxweb <- list(
   ext_sec25 = "https://w6.seg-social.es/PXWeb/sq/362ed329-6e07-4782-b53e-a54fa14eb94e"   # extranjeros por sección CNAE-2025
 )
 
+# ── Seguridad Social: respaldo con los Excel mensuales ───────────────
+# Solo se usan si PXWeb todavía no tiene el último mes. El enlace del Excel
+# de cada año se busca solo en estas páginas.
+paginas_ss_excel <- list(
+  afiliacion  = "https://www.seg-social.es/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10/EST290/EST291",
+  extranjeros = "https://www.seg-social.es/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10/EST290/EST292"
+)
+# Pestañas de los Excel (las mismas desde 2025)
+hojas_ss_excel <- list(regimen = "Tabla_3_6", actividad = "Tabla_4_ABC", contrato = "Tabla_9",
+                       ext_sexo = "Tabla 1", ext_act = "Tabla 2")
+
 # ── SEPE: ficheros de avance mensuales ───────────────────────────────
 # Mes desde el que se descarga el paro registrado (la afiliación de PXWeb
 # también empieza en 2012). La dirección se construye con la fecha.
