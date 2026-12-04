@@ -6,19 +6,19 @@
 dashboard_empleo/
 ├── app.R                 ← la app Shiny (solo lee data/panel.rds)
 ├── actualizar_datos.R    ← fuerza una actualización a mano
-├── config_fuentes.R      ← enlaces y pestañas: lo único que hay que tocar si cambian
+├── config_fuentes.R      ← consultas de la Seguridad Social y tablas del SEPE (no hay que tocarlo cada año)
 ├── R/
 │   ├── territorios.R     ← tabla INE de provincias, alias de nombres y utilidades
-│   ├── carga_ss.R        ← lectura de afiliación, extranjeros, y altas y bajas
+│   ├── carga_pxweb.R     ← afiliación de la Seguridad Social (consultas de datos abiertos PXWeb)
+│   ├── carga_ss.R        ← utilidades de descarga con caché
 │   ├── carga_sepe.R      ← lectura de los Av_sispe_AAMM.xls
-│   ├── carga_historico.R ← histórico de afiliación total y extranjera desde 2012
 │   ├── secciones.R       ← secciones CNAE-2009 y CNAE-2025 (nunca se comparan entre sí)
 │   ├── panel.R           ← agregación, indicadores derivados y variaciones
 │   ├── actualizacion.R   ← actualización automática (en segundo plano)
 │   ├── utils_app.R       ← formato en castellano y gráficos
 │   └── informe_pdf.R     ← informe PDF descargable (ggplot2 + grid, sin LaTeX)
 ├── scripts/generar_mapas.R ← regenera data/geo.rds con mapSpain (solo si cambian los contornos)
-├── data/                 ← panel.rds (datos), geo.rds (mapas), logo.rds (logo del PDF) e historico_afiliacion.csv
+├── data/                 ← panel.rds (datos), geo.rds (mapas), logo.rds (logo del PDF)
 ├── data_raw/             ← caché: un .rds pequeño por fichero ya procesado
 └── www/logo_ccoo.png     ← logo de la cabecera
 ```
@@ -64,7 +64,7 @@ ya publicado, la app lo descarga en segundo plano y se recarga sola. Como mucho 
 Lo descargado así se pierde cuando Connect Cloud reinicia la app; lo definitivo es lo que sube GitHub.
 Se desactiva con la variable de entorno `AUTOACTUALIZAR=no`. Si no hay `data/panel.rds`, la descarga inicial se hace siempre.
 
-Lo único manual: el enlace de altas y bajas del año en curso cambia de nombre cada mes en la web de la TGSS (`config_fuentes.R`). Al cambiar de año, añade los enlaces del año nuevo en las tres listas y en `hojas_ss`.
+No hay nada manual. La afiliación sale de consultas guardadas de datos abiertos de la Seguridad Social (PXWeb, catálogo e05072501 de datos.gob.es), que devuelven siempre la serie completa desde 2012 hasta el último mes publicado; el SEPE se descarga con una dirección que se construye a partir de la fecha. Solo habría que tocar `config_fuentes.R` si la Seguridad Social retira una consulta (la tarea de GitHub avisaría y la app seguiría con la última copia guardada) o si llega una nueva clasificación de actividades.
 
 ## Actualización en GitHub (GitHub Actions)
 
@@ -88,9 +88,12 @@ GitHub desactiva los programados de un repositorio público tras 60 días sin ac
 2. En connect.posit.cloud: *Publish* → *Shiny* → repositorio `dashboard-empleo`, rama `main`, fichero principal `app.R`.
 3. Activa la opción de volver a publicar automáticamente al hacer push (*Automatically publish on push*). Así cada actualización de datos llega sola a la app.
 
-## Histórico
+## Fuentes
 
-`data/historico_afiliacion.csv` (Periodo;Provincia;Extranjera;Total) aporta la afiliación total y extranjera desde 2012. Solo se usa para los meses que no traen los ficheros anuales descargados (antes de 2022); donde coinciden, mandan los descargados (se comprobó que son idénticos en 2022-2025). Para ampliar el histórico basta con sustituir el CSV.
+- **Seguridad Social (PXWeb)**: afiliación media por sexo, provincia y régimen; por sección de actividad (una consulta para la CNAE-2009, hasta diciembre de 2025, y otra para la CNAE-2025, desde enero de 2026); afiliación extranjera por sexo, régimen y origen, y por sección; Régimen General por tipo de contrato y jornada; edad y sexo; Sistema Especial Agrario (activos e inactivos). Todo desde 2012.
+- **SEPE**: ficheros de avance mensuales (paro registrado, contratos y prestaciones), desde 2012.
+
+Al pasar a PXWeb se comprobó que las cifras coinciden con las de los ficheros anuales que se usaban antes (diferencias por redondeo, por debajo del 0,1 %).
 
 ## Indicadores
 

@@ -20,6 +20,7 @@ catalogo_indicadores <- tibble::tribble(
   "afil_ctr_fijo_disc",        "Fijos discontinuos",                            "Afiliación",   "nivel",  1, 0, "prov",
   "afil_ctr_temporal",         "Temporales",                                    "Afiliación",   "nivel",  1, 0, "prov",
   "afil_ctr_otros",            "Otros contratos",                               "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_ctr_total",            "R. General por tipo de contrato (total)",       "Afiliación",   "nivel",  1, 0, "prov",
   "peso_temporal_afil",        "Afiliación temporal sobre el Régimen General sin S.E. (%)", "Afiliación", "ratio", -1, 1, "prov",
   "peso_fijo_disc_afil",       "Fijos discontinuos sobre el Régimen General sin S.E. (%)", "Afiliación", "ratio", 0, 1, "prov",
   "afil_extranjera",           "Afiliación extranjera",                          "Afiliación",   "nivel",  1, 0, "prov",
