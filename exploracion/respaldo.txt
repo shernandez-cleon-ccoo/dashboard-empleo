@@ -1,0 +1,58 @@
+Enlaces encontrados:
+[1] "https://www.seg-social.es/wps/wcm/connect/wss/5c0b48bd-a31d-4fad-a4d4-e0ad3a3decbe/Afiliaci%C3%B3n+2026_CNAE25.xlsx?MOD=AJPERES"
+[1] "https://www.seg-social.es/wps/wcm/connect/wss/b9295e58-37cc-42f2-9fb3-93c8ed99141b/Afiliaci%C3%B3n+Medios+Extranjeros+2026_CNAE25.xlsx?MOD=AJPERES"
+· Seguridad Social (PXWeb): edad
+· Seguridad Social (PXWeb): jornada
+· Seguridad Social (PXWeb): sea
+· Seguridad Social (PXWeb): regimen
+· Seguridad Social (PXWeb): seccion09
+· Seguridad Social (PXWeb): seccion25
+· Seguridad Social (PXWeb): ext
+· Seguridad Social (PXWeb): ext_sec09
+· Seguridad Social (PXWeb): ext_sec25
+· PXWeb aún no tiene la afiliación de 11/2026: se busca en el Excel de la Seguridad Social
+   ✔ Excel: 11/2026
+· PXWeb aún no tiene la afiliación extranjera de 11/2026: se busca en el Excel de la Seguridad Social
+   ✔ Excel: 10/2026
+                  indicador    periodo    n
+1            afil_autonomos 2026-11-01   52
+2        afil_ctr_fijo_disc 2026-11-01   52
+3       afil_ctr_indef_perm 2026-11-01   52
+4            afil_ctr_otros 2026-11-01   52
+5         afil_ctr_temporal 2026-11-01   52
+6          afil_ext_mujeres 2026-10-01   52
+7            afil_ext_no_ue 2026-10-01   52
+8               afil_ext_ue 2026-10-01   52
+9           afil_extranjera 2026-10-01   52
+10             afil_general 2026-11-01   52
+11             afil_hombres 2026-11-01   52
+12          afil_mar_carbon 2026-11-01   27
+13             afil_mujeres 2026-11-01   52
+14           afil_rg_sin_se 2026-11-01   52
+15  afil_sector_agricultura 2026-11-01   52
+16 afil_sector_construccion 2026-11-01   52
+17    afil_sector_industria 2026-11-01   52
+18    afil_sector_servicios 2026-11-01   52
+19               afiliacion 2026-11-01   52
+20                  sec_ext 2026-10-01 2187
+21                sec_total 2026-11-01 2346
+                  indicador    periodo         px           xl             dif
+1            afil_autonomos 2026-11-01  182878.29  182878.2857 -0.004285714298
+2        afil_ctr_fijo_disc 2026-11-01   30707.00   30707.0000  0.000000000000
+3       afil_ctr_indef_perm 2026-11-01  572265.39  572265.3810 -0.009047619067
+4            afil_ctr_otros 2026-11-01   77428.91   77428.9048 -0.005238095240
+5         afil_ctr_temporal 2026-11-01  123284.09  123284.0952  0.005238095240
+6          afil_ext_mujeres 2026-10-01   55763.00   55763.0000  0.000000000000
+7            afil_ext_no_ue 2026-10-01   91313.82   91313.8095 -0.010476190480
+8               afil_ext_ue 2026-10-01   34558.28   34558.2857  0.005714285719
+9           afil_extranjera 2026-10-01  125872.10  125872.0952 -0.004761904755
+10             afil_general 2026-11-01  832564.28  832564.2857  0.005714285653
+11             afil_hombres 2026-11-01  530412.52  530412.5238  0.003809523769
+12          afil_mar_carbon 2026-11-01       9.00       9.0000  0.000000000000
+13             afil_mujeres 2026-11-01  485038.07  485038.0476 -0.022380952374
+14           afil_rg_sin_se 2026-11-01  803685.38  803685.3810  0.000952380942
+15  afil_sector_agricultura 2026-11-01   60780.09   60780.0952  0.005238095240
+16 afil_sector_construccion 2026-11-01   69549.84   69549.8571  0.017142857148
+17    afil_sector_industria 2026-11-01  155657.69  155657.7143  0.024285714288
+18    afil_sector_servicios 2026-11-01  729454.90  729454.9048  0.004761904711
+19               afiliacion 2026-11-01 1015451.58 1015451.5714 -0.008571428596
