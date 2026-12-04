@@ -204,6 +204,7 @@ estado_bg <- function() {
 }
 
 cargar_datos <- function() {
+  mtime_cargado <<- if (file.exists(ruta_panel)) file.mtime(ruta_panel) else NA
   datos <<- readRDS(ruta_panel)
   panel <<- completar_panel(datos$panel)
   secciones <<- datos$secciones
@@ -811,6 +812,7 @@ ui <- page_navbar(
                     icon("x-twitter"), " @serherval"))
   ),
   header = tagList(
+    tags$head(tags$link(rel = "stylesheet", href = "carga.css"), tags$script(src = "carga.js")),
     script_locale_plotly(),
     # Avisa al servidor de si la pantalla es de móvil (solo cuando cambia), para adaptar los gráficos
     tags$script(HTML("
@@ -1137,7 +1139,13 @@ server <- function(input, output, session) {
   version_datos <- reactivePoll(
     5000, session,
     checkFunc = function() if (file.exists(ruta_panel)) file.mtime(ruta_panel) else NA,
-    valueFunc = function() { cargar_datos(); Sys.time() }
+    # Solo se vuelve a leer el fichero si ha cambiado desde la última carga (no en cada sesión nueva:
+    # leer y preparar casi un millón de filas cuesta un par de segundos)
+    valueFunc = function() {
+      m <- if (file.exists(ruta_panel)) file.mtime(ruta_panel) else NA
+      if (!identical(m, mtime_cargado)) cargar_datos()
+      mtime_cargado
+    }
   )
   estado <- reactive({ invalidateLater(3000); estado_bg() })
   # Respaldo de GitHub: al abrir la app y cada 30 minutos, mira si falta el último mes publicado
@@ -1385,8 +1393,14 @@ server <- function(input, output, session) {
   output$kpi_prest     <- renderUI(kpi("prestaciones", "hand-holding-heart",
                                              extra = extra_pct("peso_contributiva", "Contributivas: ")))
 
+  # Caché compartida entre sesiones para lo que se ve al entrar (Resumen): si otra persona ya
+  # pidió el mismo territorio, mes y opciones, se sirve sin volver a calcular
+  clave_resumen <- reactive(list(terr(), comp(), as.character(per()), input$ventana, isTRUE(input$mismo_mes),
+                                 input$desglose, es_movil(), format(datos$actualizado)))
+  cachea <- function(r) bindCache(r, clave_resumen())
+
   # ── Lectura del mes: por qué se mueven afiliación y paro ─────────
-  output$lectura <- renderUI({
+  output$lectura <- cachea(renderUI({
     version_datos()
     l <- lectura_mes(terr(), per())
     tagList(if (!is.null(l$titulo)) tags$p(class = "lectura-tit", l$titulo),
@@ -1394,23 +1408,23 @@ server <- function(input, output, session) {
               tags$span(class = paste("hito", c("hito-mal", "hito-neutro", "hito-bien")[sign(h$val) + 2]), h$chip))),
             lapply(l$bloques, function(b) tags$div(class = "lectura-bloque",
               if (!is.null(b$et)) tags$p(class = "lectura-et", b$et), lapply(b$txt, tags$p))))
-  })
+  }))
 
   # ── RESUMEN: gráficos ────────────────────────────────────────────
-  output$g_res_afil <- renderPlotly({
+  output$g_res_afil <- cachea(renderPlotly({
     nivel_tc("afiliacion", "Afiliación media", col_afil)
-  })
-  output$g_res_paro <- renderPlotly({
+  }))
+  output$g_res_paro <- cachea(renderPlotly({
     nivel_tc("paro", "Paro registrado", col_paro)
-  })
+  }))
   txt_var <- function(per, uni = "pct") paste0(if (per == "m") "variación mensual" else "variación interanual",
                                                if (uni == "abs") " (personas)" else " (%)")
   sel_var <- function(id) list(per = input[[paste0(id, "_per")]] %||% "a", uni = "pct")
   for (tp in c("m", "a")) local({
     tp <- tp
-    output[[paste0("g_res_v", tp, "_afil")]] <- renderPlotly(barras_var("afiliacion", tp, paste("Afiliación ·", txt_var(tp))))
-    output[[paste0("g_res_v", tp, "_paro")]] <- renderPlotly(barras_var("paro", tp, paste("Paro registrado ·", txt_var(tp))))
-    output[[paste0("g_res_disp_", tp)]] <- renderPlotly(dispersion_af_paro(tp))
+    output[[paste0("g_res_v", tp, "_afil")]] <- cachea(renderPlotly(barras_var("afiliacion", tp, paste("Afiliación ·", txt_var(tp)))))
+    output[[paste0("g_res_v", tp, "_paro")]] <- cachea(renderPlotly(barras_var("paro", tp, paste("Paro registrado ·", txt_var(tp)))))
+    output[[paste0("g_res_disp_", tp)]] <- cachea(renderPlotly(dispersion_af_paro(tp)))
   })
 
   # Dispersión: variación de la afiliación (eje x) frente a la del paro (eje y) de cada
