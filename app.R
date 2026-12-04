@@ -61,6 +61,7 @@ estilo_moderno <- function(p) {
   p$x$layout$hoverlabel <- list(bgcolor = "#FFFFFF", bordercolor = "#E3E7EB",
                                 font = list(color = "#141A1F", size = 12.5, family = p$x$layout$font$family))
   if (is.null(p$x$layout$bargap)) p$x$layout$bargap <- 0.28
+  p$x$layout$paper_bgcolor <- "rgba(0,0,0,0)"; p$x$layout$plot_bgcolor <- "rgba(0,0,0,0)"
   p$x$data <- lapply(p$x$data, function(tr) {
     es_linea <- identical(tr$type, "scatter") && grepl("lines", tr$mode %||% "") && !isTRUE(tr$fill %in% c("toself"))
     if (es_linea && length(tr$x) > 3 && (inherits(tr$x, "Date") || is.character(tr$x) && all(grepl("^\\d{4}-\\d{2}", utils::head(tr$x, 3))))) {
