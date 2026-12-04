@@ -28,6 +28,14 @@ if atrasado "$af" || atrasado "$pa"; then
   decidir false
 fi
 
+# 1b) El último mes salió del Excel de respaldo porque PXWeb aún no lo tenía:
+#     se reintenta (días 2 a 20) para rehacerlo con PXWeb (que trae además edad, jornada…)
+pxa=$(mes_de pxweb_afiliacion); pxe=$(mes_de pxweb_extranjera)
+if [ "$dia" -ge 2 ] && [ "$dia" -le 20 ]; then
+  if [ -n "$pxa" ] && atrasado "$pxa"; then echo "PXWeb aún no tenía la afiliación de $esperado: se reintenta."; decidir true; fi
+  if [ -n "$pxe" ] && atrasado "$pxe" && ! atrasado "$ex"; then echo "PXWeb aún no tenía la afiliación extranjera de $esperado: se reintenta."; decidir true; fi
+fi
+
 # 2) Afiliación extranjera: a partir del día 10 se intenta hasta que aparezca
 if atrasado "$ex" && [ "$dia" -ge 10 ]; then
   echo "Falta la afiliación extranjera de $esperado: se intenta."

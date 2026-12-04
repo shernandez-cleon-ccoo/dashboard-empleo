@@ -54,7 +54,7 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   on.exit(writeLines(format(Sys.time()), file.path(dirname(ruta_panel), "ultimo_intento.txt")), add = TRUE)
 
   source("config_fuentes.R", encoding = "UTF-8")
-  for (f in c("R/territorios.R", "R/secciones.R", "R/carga_ss.R", "R/carga_pxweb.R", "R/carga_sepe.R", "R/panel.R")) {
+  for (f in c("R/territorios.R", "R/secciones.R", "R/carga_ss.R", "R/carga_pxweb.R", "R/carga_ss_excel.R", "R/carga_sepe.R", "R/panel.R")) {
     source(f, encoding = "UTF-8")
   }
 
@@ -69,9 +69,11 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   # Seguridad Social: todo de las consultas de datos abiertos (PXWeb), que traen siempre la
   # serie completa hasta el último mes publicado; no hay enlaces que cambiar cada año
   ss_px <- cargar_ss_pxweb()
+  # Respaldo: si PXWeb aún no tiene el último mes, ese mes sale del Excel de la Seguridad Social
+  ss_xl <- tryCatch(respaldo_excel_ss(ss_px, mes_esperado()), error = function(e) { message("✖ Respaldo Excel: ", conditionMessage(e)); NULL })
   sepe  <- cargar_sepe()
 
-  resultado <- construir_panel(list(ss_px, sepe))
+  resultado <- construir_panel(list(ss_px, ss_xl, sepe))
   tmp <- paste0(ruta_panel, ".tmp")
   saveRDS(c(resultado, list(actualizado = Sys.time(), version_cache = version_cache)), tmp)
   file.rename(tmp, ruta_panel)   # la app nunca lee un fichero a medio escribir
@@ -82,8 +84,11 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   # sin abrir R, si hace falta actualizar (cada serie sale en una fecha).
   d <- resultado$disponibilidad
   hasta <- function(i) format(d$hasta[d$indicador == i][1], "%Y-%m")
+  ult_px <- function(i) { x <- ss_px$periodo[ss_px$indicador == i]; if (length(x)) format(max(x), "%Y-%m") else "" }
   writeLines(c(paste0("afiliacion=", hasta("afiliacion")), paste0("paro=", hasta("paro")),
-               paste0("afil_extranjera=", hasta("afil_extranjera"))),
+               paste0("afil_extranjera=", hasta("afil_extranjera")),
+               # Lo que ya trae PXWeb: si va por detrás (se usó el Excel), GitHub vuelve a intentarlo
+               paste0("pxweb_afiliacion=", ult_px("afiliacion")), paste0("pxweb_extranjera=", ult_px("afil_extranjera"))),
              file.path(dirname(ruta_panel), "ultimos_meses.txt"))
   message("✔ Panel guardado en ", ruta_panel, " · afiliación ", hasta("afiliacion"), " · paro ", hasta("paro"),
           " · afiliación extranjera ", hasta("afil_extranjera"))

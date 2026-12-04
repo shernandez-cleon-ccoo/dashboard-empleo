@@ -10,6 +10,7 @@ dashboard_empleo/
 ├── R/
 │   ├── territorios.R     ← tabla INE de provincias, alias de nombres y utilidades
 │   ├── carga_pxweb.R     ← afiliación de la Seguridad Social (consultas de datos abiertos PXWeb)
+│   ├── carga_ss_excel.R  ← respaldo: Excel de la Seguridad Social si PXWeb aún no tiene el mes
 │   ├── carga_ss.R        ← utilidades de descarga con caché
 │   ├── carga_sepe.R      ← lectura de los Av_sispe_AAMM.xls
 │   ├── secciones.R       ← secciones CNAE-2009 y CNAE-2025 (nunca se comparan entre sí)
@@ -92,6 +93,8 @@ GitHub desactiva los programados de un repositorio público tras 60 días sin ac
 
 - **Seguridad Social (PXWeb)**: afiliación media por sexo, provincia y régimen; por sección de actividad (una consulta para la CNAE-2009, hasta diciembre de 2025, y otra para la CNAE-2025, desde enero de 2026); afiliación extranjera por sexo, régimen y origen, y por sección; Régimen General por tipo de contrato y jornada; edad y sexo; Sistema Especial Agrario (activos e inactivos). Todo desde 2012.
 - **SEPE**: ficheros de avance mensuales (paro registrado, contratos y prestaciones), desde 2012.
+
+**Respaldo.** Si al publicarse los datos PXWeb aún no tiene el último mes, ese mes se toma de los ficheros Excel de la Seguridad Social, cuyo enlace se busca solo en su web (`R/carga_ss_excel.R`). Mientras tanto, GitHub sigue reintentando (días 2 a 20) y, cuando PXWeb se pone al día, el panel se rehace entero desde PXWeb, con edad, jornada y S.E. Agrario incluidos.
 
 Al pasar a PXWeb se comprobó que las cifras coinciden con las de los ficheros anuales que se usaban antes (diferencias por redondeo, por debajo del 0,1 %).
 
