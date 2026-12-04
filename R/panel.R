@@ -66,6 +66,7 @@ catalogo_indicadores <- tibble::tribble(
   "afil_menores25",            "Afiliación · Menores de 25 años",                "Afiliación",   "nivel",  1, 0, "prov",
   "afil_25_54",                "Afiliación · De 25 a 54 años",                   "Afiliación",   "nivel",  1, 0, "prov",
   "afil_55ymas",               "Afiliación · 55 años y más",                     "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_25ymas",               "Afiliación · 25 años y más",                     "Afiliación",   "nivel",  1, 0, "prov",
   "afil_edad_total",           "Afiliación (tabla por edad)",                    "Afiliación",   "nivel",  1, 0, "prov",
   "peso_menores25_afil",       "Peso de menores de 25 años en la afiliación (%)", "Afiliación",  "ratio",  0, 1, "prov",
   "peso_55ymas_afil",          "Peso de 55 años y más en la afiliación (%)",     "Afiliación",   "ratio",  0, 1, "prov",
@@ -136,6 +137,7 @@ calcular_derivados <- function(panel_terr) {
       prestaciones = suma(col("prest_contributiva"), col("prest_subsidio"), col("prest_rai"), col("prest_agraria")),
       peso_contributiva = 100 * div(col("prest_contributiva"), prestaciones),
       # Edad (todos los regímenes) y jornada (Régimen General, sin fijos discontinuos ni formación)
+      afil_25ymas = col("afil_25_54") + col("afil_55ymas"),
       peso_menores25_afil = 100 * div(col("afil_menores25"), col("afil_edad_total")),
       peso_55ymas_afil    = 100 * div(col("afil_55ymas"), col("afil_edad_total")),
       peso_parcial_afil   = 100 * div(col("afil_rg_parcial"), col("afil_rg_parcial") + col("afil_rg_completa")),

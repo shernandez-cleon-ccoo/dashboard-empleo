@@ -397,7 +397,10 @@ hitos_mes <- function(t, m) {
     list(ind = "paro_mujeres", nom = "el paro de las mujeres", chip = "Paro de mujeres", sube_bien = FALSE, total = FALSE),
     list(ind = "paro_menores25", nom = "el paro de menores de 25 años", chip = "Paro de menores de 25 años", sube_bien = FALSE, total = FALSE),
     list(ind = "afil_mujeres", nom = "la afiliación de mujeres", chip = "Afiliación de mujeres", sube_bien = TRUE, total = FALSE),
-    list(ind = "afil_extranjera", nom = "la afiliación extranjera", chip = "Afiliación extranjera", sube_bien = TRUE, total = FALSE))
+    list(ind = "afil_extranjera", nom = "la afiliación extranjera", chip = "Afiliación extranjera", sube_bien = TRUE, total = FALSE),
+    list(ind = "afil_menores25", nom = "la afiliación de menores de 25 años", chip = "Afiliación de menores de 25 años", sube_bien = TRUE, total = FALSE)
+    # (55 años y más no: con el envejecimiento, su máximo histórico se repite casi cada mes)
+  )
   for (k in inds) {
     r <- serie(k$ind); if (!nrow(r) || max(r$periodo) != m) next
     v <- r$valor[nrow(r)]; ant <- r[-nrow(r), ]; desde <- format(min(r$periodo), "%Y")
@@ -588,7 +591,13 @@ lectura_mes <- function(t, m) {
                       fmt_num(abs(se)), " afiliaciones"),
              if (!is.na(fd) && abs(fd) >= max(50, 0.1 * abs(a$var_m_abs)))
                paste0("la afiliación con contrato fijo discontinuo ", if (fd > 0) "crece en " else "cae en ", fmt_num(abs(fd))))
-  if (length(extra)) txt_sec <- c(txt_sec, paste0("Además, ", paste(extra, collapse = " y "), "."))
+  # S.E. Agrario: quien pasa a inactivo sigue afiliado (y cuenta en el total) aunque no trabaje
+  sea_i <- vm("afil_sea_inactivos")
+  if (!is.na(sea_i) && abs(sea_i) >= max(200, 0.2 * abs(a$var_m_abs)))
+    extra <- c(extra, paste0("las personas inactivas del Sistema Especial Agrario (afiliadas entre campañas, sin trabajar) ",
+                             if (sea_i > 0) "aumentan en " else "disminuyen en ", fmt_num(abs(sea_i))))
+  if (length(extra)) txt_sec <- c(txt_sec, paste0("Además, ", if (length(extra) > 1)
+    paste0(paste(extra[-length(extra)], collapse = ", "), " y ", extra[length(extra)]) else extra, "."))
   if (length(txt_sec)) bloques$sect <- list(et = "Por sectores", txt = txt_sec)
 
   # ── Colectivos: quién explica el movimiento, en relación con su peso
@@ -597,7 +606,9 @@ lectura_mes <- function(t, m) {
   # que en el total. Si todo es proporcional, una sola frase.
   pct <- function(x) paste0(fmt_num(100 * x, 0), " %")
   # n: nombre del grupo; pl: TRUE si es plural (para concordar el verbo)
-  colectivo <- function(i1, n1, pl1, i2, n2, pl2, sube, baja, que, del) {
+  # prep: "entre " (sube entre las mujeres…) o "" (crece la jornada parcial…, frase con su propio sujeto);
+  # pref: contexto delante de la frase (p. ej. "en el Régimen General, ")
+  colectivo <- function(i1, n1, pl1, i2, n2, pl2, sube, baja, que, del, prep = "entre ", pref = "") {
     v1 <- vm(i1); v2 <- vm(i2)
     if (is.na(v1) || is.na(v2)) return(NULL)
     s1 <- dato(t, i1, m)$valor; s2 <- dato(t, i2, m)$valor
@@ -606,15 +617,16 @@ lectura_mes <- function(t, m) {
     mov <- if (tot > 0) "subida" else "bajada"
     if (sign(v1) != sign(v2) && v1 != 0 && v2 != 0) {
       if (min(abs(v1), abs(v2)) >= 0.15 * max(abs(v1), abs(v2)))
-        return(list(tipo = "opuesto", txt = paste0(verbo(v1), " entre ", n1, " (", fmt_signo(v1), ") y ", verbo(v2),
-                                                    " entre ", n2, " (", fmt_signo(v2), ")")))
+        return(list(tipo = "opuesto", suj = !nzchar(prep) || nzchar(pref),
+                    txt = paste0(pref, verbo(v1), " ", prep, n1, " (", fmt_signo(v1), ") y ", verbo(v2),
+                                 " ", prep, n2, " (", fmt_signo(v2), ")")))
       dom <- if (abs(v1) > abs(v2)) n1 else n2
-      return(list(tipo = "desp", txt = paste0("la ", mov, " se concentra en ", dom)))
+      return(list(tipo = "desp", txt = paste0(pref, "la ", mov, " se concentra en ", dom)))
     }
     c1 <- v1 / tot; w1 <- s1 / (s1 + s2)
     if (abs(c1 - w1) < 0.10) return(list(tipo = "prop", que = que))
     g <- if (c1 > w1) list(n = n1, pl = pl1, c = c1, w = w1) else list(n = n2, pl = pl2, c = 1 - c1, w = 1 - w1)
-    list(tipo = "desp", txt = paste0(g$n, " ", if (g$pl) "suponen" else "supone", " el ", pct(g$c), " de la ", mov,
+    list(tipo = "desp", txt = paste0(pref, g$n, " ", if (g$pl) "suponen" else "supone", " el ", pct(g$c), " de la ", mov,
                                      ", aunque ", if (g$pl) "son" else "es", " el ", pct(g$w), " ", del))
   }
   frases_col <- function(nombre, sujeto, lista) {
@@ -623,10 +635,12 @@ lectura_mes <- function(t, m) {
     tx <- vapply(seq_along(no_prop), function(k) {
       x <- no_prop[[k]]
       # Tras la primera frase, las de «sube entre… y baja entre…» necesitan el sujeto
-      if (k > 1 && x$tipo == "opuesto" && nzchar(sujeto)) paste(sujeto, x$txt) else x$txt }, "")
+      if (k > 1 && x$tipo == "opuesto" && !isTRUE(x$suj) && nzchar(sujeto)) paste(sujeto, x$txt) else x$txt }, "")
     props <- vapply(Filter(function(x) x$tipo == "prop", lista), `[[`, "", "que")
     may <- function(x) paste0(toupper(substr(x, 1, 1)), substr(x, 2, nchar(x)))
-    out <- if (length(tx)) paste0(may(nombre), ", ", tx[1], ".", if (length(tx) > 1) paste0(" ", may(tx[-1]), ".", collapse = ""))
+    # Si la primera frase ya trae su propio contexto («en el Régimen General, …»), no se antepone el nombre
+    primera <- if (length(tx) && grepl("^en el ", tx[1])) may(tx[1]) else if (length(tx)) paste0(may(nombre), ", ", tx[1])
+    out <- if (length(tx)) paste0(primera, ".", if (length(tx) > 1) paste0(" ", may(tx[-1]), ".", collapse = ""))
     if (length(props)) out <- paste0(out, if (length(out)) " ", "Por ", paste(props, collapse = " y por "), ", ",
                                      if (length(out)) "la variación se reparte" else paste(nombre, "la variación se reparte"),
                                      " en proporción al peso de cada grupo.")
@@ -642,7 +656,7 @@ lectura_mes <- function(t, m) {
   if (!is.null(ae) && !is.na(ae$var_m_abs)) {
     resto_v <- a$var_m_abs - ae$var_m_abs; resto_s <- a$valor - ae$valor
     if (sign(ae$var_m_abs) != sign(resto_v) && ae$var_m_abs != 0)
-      col_ext <- list(tipo = "opuesto", txt = paste0(if (ae$var_m_abs > 0) "crece" else "cae", " la afiliación extranjera (",
+      col_ext <- list(tipo = "opuesto", suj = TRUE, txt = paste0(if (ae$var_m_abs > 0) "crece" else "cae", " la afiliación extranjera (",
                                                       fmt_signo(ae$var_m_abs), ") y ", if (resto_v > 0) "crece" else "cae",
                                                       " la del resto (", fmt_signo(resto_v), ")"))
     else if (abs(a$var_m_abs) >= 1) {
@@ -652,8 +666,13 @@ lectura_mes <- function(t, m) {
                                               if (a$var_m_abs > 0) "subida" else "bajada", ", aunque es el ", pct(w1), " de la afiliación"))
     }
   }
-  fa <- frases_col("en la afiliación", "", list(
-    colectivo("afil_mujeres", "las mujeres", TRUE, "afil_hombres", "los hombres", TRUE, "crece", "cae", "sexo", "de la afiliación"), col_ext))
+  fa <- frases_col("en la afiliación", "la afiliación", list(
+    colectivo("afil_mujeres", "las mujeres", TRUE, "afil_hombres", "los hombres", TRUE, "crece", "cae", "sexo", "de la afiliación"),
+    colectivo("afil_menores25", "las personas menores de 25 años", TRUE, "afil_25ymas", "las personas de 25 años y más", TRUE,
+              "crece", "cae", "edad", "de la afiliación"),
+    col_ext,
+    colectivo("afil_rg_parcial", "la jornada parcial", FALSE, "afil_rg_completa", "la completa", FALSE,
+              "crece", "cae", "jornada", "del empleo con jornada", prep = "", pref = "en el Régimen General, ")))
   if (length(c(fp, fa))) bloques$col <- list(et = "Por colectivos", txt = c(fp, fa))
 
   # ── Por qué pueden ir en el mismo sentido (indicios en los datos)
@@ -724,7 +743,11 @@ opciones_mapa <- list(
                   "Variación mensual de la afiliación"    = c("afiliacion", "m"),
                   "Peso de las mujeres"                   = c("peso_mujeres_afil", "v"),
                   "Variación interanual de fijos discontinuos" = c("afil_ctr_fijo_disc", "a"),
-                  "Peso de fijos discontinuos"            = c("peso_fijo_disc_afil", "v")),
+                  "Peso de fijos discontinuos"            = c("peso_fijo_disc_afil", "v"),
+                  "Peso de la jornada parcial"            = c("peso_parcial_afil", "v"),
+                  "Jornada parcial entre las mujeres"     = c("peso_parcial_mujeres", "v"),
+                  "Peso de menores de 25 años"            = c("peso_menores25_afil", "v"),
+                  "Peso de 55 años y más"                 = c("peso_55ymas_afil", "v")),
   map_ext  = list("Variación interanual de la afiliación extranjera" = c("afil_extranjera", "a"),
                   "Peso sobre la afiliación total"                   = c("peso_extranjeros_afil", "v")),
   map_paro = list("Variación interanual del paro" = c("paro", "a"),
@@ -987,10 +1010,25 @@ ui <- dashboardPage(
           seccion("Por sexo"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_afil_sexo", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_afil_peso_mujeres", height = "300px"))),
+          seccion("Por edad"),
+          fluidRow(caja(plotlyOutput("g_afil_edad", height = "300px"))),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_afil_peso_jovenes", height = "300px")),
+                   caja(ancho = 6, plotlyOutput("g_afil_peso_mayores", height = "300px"))),
+          seccion("Jornada parcial"),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_afil_parcial", height = "300px")),
+                   caja(ancho = 6, plotlyOutput("g_afil_parcial_sexo", height = "300px"))),
+          par_var("g_afil_parcial_m", "g_afil_parcial_a", "300px"),
+          nota("Jornada: Régimen General, contratos indefinidos y temporales a tiempo completo o parcial ",
+               "(sin fijos discontinuos ni contratos formativos, que no se publican por jornada)."),
           seccion("Fijos discontinuos"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_afil_fd", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_afil_peso_fd", height = "300px"))),
           par_var("g_afil_fd_m", "g_afil_fd_a", "300px"),
+          seccion("Sistema Especial Agrario"),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_afil_sea", height = "300px")),
+                   caja(ancho = 6, plotlyOutput("g_afil_peso_sea", height = "300px"))),
+          nota("Entre una campaña y otra, las personas del Sistema Especial Agrario pueden seguir afiliadas como inactivas: ",
+               "cuentan en la afiliación total aunque no estén trabajando."),
           seccion("Variación por grupo"),
           par_var("g_afil_var_grupos_m", "g_afil_var_grupos", "320px"),
           seccion("Por tipo de contrato"),
@@ -1523,6 +1561,28 @@ server <- function(input, output, session) {
     por_sexo(dm, dh, "Afiliación por sexo")
   })
   output$g_afil_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_afil", "Peso de las mujeres en la afiliación (%)"))
+  # Edad
+  output$g_afil_edad <- renderPlotly(paneles_ind(c("afil_menores25", "afil_25_54", "afil_55ymas"),
+                                                 c("Menores de 25 años", "De 25 a 54 años", "55 años y más"),
+                                                 col_afil, ncol = 3, titulo = "Afiliación por edad"))
+  output$g_afil_peso_jovenes <- renderPlotly(lineas_tc("peso_menores25_afil", "Peso de menores de 25 años en la afiliación (%)"))
+  output$g_afil_peso_mayores <- renderPlotly(lineas_tc("peso_55ymas_afil", "Peso de 55 años y más en la afiliación (%)"))
+  # Jornada parcial (Régimen General)
+  output$g_afil_parcial <- renderPlotly(lineas_tc("peso_parcial_afil", "Jornada parcial (% del R. General con jornada)"))
+  output$g_afil_parcial_sexo <- renderPlotly({
+    dm <- s1(terr(), "peso_parcial_mujeres"); dh <- s1(terr(), "peso_parcial_hombres")
+    if (!nrow(dm)) return(grafico_vacio())
+    plot_ly() |> linea(dm, "Mujeres", "#8E44AD", dec = 1, sufijo = " %") |> linea(dh, "Hombres", "#16A085", dec = 1, sufijo = " %") |>
+      maquetar(paste("Jornada parcial entre mujeres y entre hombres (%) ·", nombre_terr(terr())), fechas = dm$periodo, formato_y = ",.1f")
+  })
+  for (tp in c("m", "a")) local({
+    tp <- tp
+    output[[paste0("g_afil_parcial_", tp)]] <- renderPlotly(barras_var("afil_rg_parcial", tp, paste("Afiliación a jornada parcial ·", txt_var(tp))))
+  })
+  # Sistema Especial Agrario: activos e inactivos
+  output$g_afil_sea <- renderPlotly(paneles_ind(c("afil_sea_activos", "afil_sea_inactivos"), c("Activos", "Inactivos"),
+                                                "#16A085", titulo = "S.E. Agrario"))
+  output$g_afil_peso_sea <- renderPlotly(lineas_tc("peso_inactivos_sea", "Inactivos en el S.E. Agrario (%)"))
   # Fijos discontinuos: nivel, peso sobre el Régimen General sin S.E. y variaciones
   output$g_afil_fd <- renderPlotly(nivel_tc("afil_ctr_fijo_disc", "Afiliación con contrato fijo discontinuo"))
   output$g_afil_peso_fd <- renderPlotly(lineas_tc("peso_fijo_disc_afil", "Fijos discontinuos (% del R. General sin S.E.)"))
@@ -1534,7 +1594,8 @@ server <- function(input, output, session) {
   for (tp in c("m", "a")) local({
     tp <- tp; suf <- if (tp == "m") "_m" else ""; v <- list(per = tp, uni = "pct")
     output[[paste0("g_afil_var_grupos", suf)]] <- renderPlotly(barras_grupos(
-      c(afiliacion = "Total", afil_mujeres = "Mujeres", afil_hombres = "Hombres", afil_extranjera = "Extranjeros/as"),
+      c(afiliacion = "Total", afil_mujeres = "Mujeres", afil_hombres = "Hombres", afil_menores25 = "Menores<br>de 25",
+        afil_25_54 = "De 25<br>a 54", afil_55ymas = "55 años<br>y más", afil_extranjera = "Extranjeros/as"),
       titulo_grupos("Afiliación", v), tp))
     output[[paste0("g_afil_contrato", suf)]] <- renderPlotly(barras_grupos(
       c(afil_rg_sin_se = "R. General<br>sin S.E.", afil_ctr_indef_perm = "Indefinidos<br>permanentes",
