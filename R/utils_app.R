@@ -114,7 +114,7 @@ es_movil <- function() {
   !is.null(d) && isTRUE(d$input$movil)
 }
 
-eje_meses <- function(fechas, max_marcas = 15) {
+eje_meses <- function(fechas, max_marcas = 7) {
   if (es_movil()) max_marcas <- min(max_marcas, 5)
   f <- sort(unique(fechas))
   if (!length(f)) return(list(title = ""))
@@ -123,7 +123,7 @@ eje_meses <- function(fechas, max_marcas = 15) {
   # Marcas «ene-26» con tickformat (no ticktext: con ticktext, la etiqueta emergente de los
   # meses que caen en una marca salía como «ene-26» y la del resto como «enero 2026»)
   list(title = "", tickvals = sel, tickformat = "%b-%y", hoverformat = "%B %Y",   # «mayo 2026» (locale es-cyl)
-       tickangle = if (length(sel) > 10) -45 else 0, tickfont = list(size = if (es_movil()) 10 else 12))
+       tickangle = 0, tickfont = list(size = if (es_movil()) 10 else 11.5))
 }
 
 maquetar <- function(p, titulo = NULL, eje_y = "", fechas = NULL, formato_y = NULL, ...) {

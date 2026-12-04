@@ -41,6 +41,38 @@ titulo_jerarquico <- function(p) {
   p
 }
 
+# Estilo común de todos los gráficos (como el prototipo web): rejilla muy suave, sin líneas
+# de eje, etiquetas grises, líneas suavizadas sin puntos, barras con aire y etiqueta emergente
+# blanca tipo tarjeta
+estilo_moderno <- function(p) {
+  for (e in grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)) {
+    ax <- p$x$layout[[e]]
+    if (isFALSE(ax$visible)) next
+    ax$gridcolor <- "#EEF1F4"; ax$showline <- FALSE; ax$ticks <- ""
+    # Ejes de meses sin rejilla vertical
+    if (identical(ax$tickformat, "%b-%y")) ax$showgrid <- FALSE
+    # Sin «%» como título del eje: ya lo dice el título del gráfico
+    tt <- if (is.list(ax$title)) ax$title$text else ax$title
+    if (!is.null(tt) && trimws(tt) %in% c("%", "pp")) ax$title <- ""
+    ax$zerolinecolor <- ax$zerolinecolor %||% "#C9D1D8"
+    ax$tickfont <- utils::modifyList(list(size = 11, color = "#6B7780"), ax$tickfont %||% list())
+    p$x$layout[[e]] <- ax
+  }
+  p$x$layout$hoverlabel <- list(bgcolor = "#FFFFFF", bordercolor = "#E3E7EB",
+                                font = list(color = "#141A1F", size = 12.5, family = p$x$layout$font$family))
+  if (is.null(p$x$layout$bargap)) p$x$layout$bargap <- 0.28
+  p$x$data <- lapply(p$x$data, function(tr) {
+    es_linea <- identical(tr$type, "scatter") && grepl("lines", tr$mode %||% "") && !isTRUE(tr$fill %in% c("toself"))
+    if (es_linea && length(tr$x) > 3 && (inherits(tr$x, "Date") || is.character(tr$x) && all(grepl("^\\d{4}-\\d{2}", utils::head(tr$x, 3))))) {
+      tr$mode <- sub("+markers", "", tr$mode, fixed = TRUE); if (!grepl("markers", tr$mode)) tr$marker <- NULL
+      tr$line$shape <- "spline"; tr$line$smoothing <- 0.5
+    }
+    if (identical(tr$type, "bar")) tr$marker$line <- list(width = 0)
+    tr
+  })
+  p
+}
+
 # Gráficos fijos: sin zoom ni arrastre (ratón, rueda, doble clic ni gesto táctil).
 # Se aplica a todos los gráficos envolviendo renderPlotly.
 sin_zoom <- function(p) {
@@ -48,6 +80,7 @@ sin_zoom <- function(p) {
   p <- plotly::plotly_build(p)
   # Misma letra que el resto del dashboard
   p$x$layout$font$family <- "'Source Sans Pro', 'Helvetica Neue', Arial, sans-serif"
+  p <- estilo_moderno(p)
   p <- titulo_jerarquico(p)
   ejes <- grep("^[xy]axis[0-9]*$", names(p$x$layout), value = TRUE)
   # Solo los gráficos que lo piden (la dispersión) permiten ampliar arrastrando; doble clic vuelve
@@ -782,9 +815,13 @@ server <- function(input, output, session) {
   # de las escalas y no de los datos; la comparación va en los gráficos de variación.
   nivel_tc <- function(ind, titulo, color = col_afil) {
     d <- s1(terr(), ind); if (!nrow(d)) return(grafico_vacio())
-    plot_ly() |> linea(d, nombre_terr(terr()), color) |>
+    r <- range(d$y, na.rm = TRUE); r <- r + diff(r) * c(-0.08, 0.08)
+    plot_ly() |>
+      add_trace(data = d, x = ~periodo, y = ~y, type = "scatter", mode = "lines", fill = "tozeroy", line = list(width = 0),
+                fillcolor = paste0(color, "1F"), hoverinfo = "skip", showlegend = FALSE) |>
+      linea(d, nombre_terr(terr()), color) |>
       maquetar(paste(titulo, "·", nombre_terr(terr())), fechas = d$periodo) |>
-      layout(showlegend = FALSE)
+      layout(showlegend = FALSE, yaxis = list(range = r))
   }
   # Barras de variación del territorio + línea de puntos de la comparación
   barras_var <- function(ind, tipo = c("a", "m"), titulo, unidad = "pct") {
