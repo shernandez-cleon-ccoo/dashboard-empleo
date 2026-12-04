@@ -412,13 +412,13 @@ ui <- page_navbar(
       .kpi { flex: 1; background: #fff; border: 1px solid #E3E7EB; border-radius: 14px; padding: 12px 14px 11px;
              display: flex; flex-direction: column; gap: 6px; }
       .kpi.pendiente { border: 2px solid #F0A020; }
-      .kpi-lab { font-size: 13px; color: #5D6973; display: flex; justify-content: space-between; gap: 6px; }
+      .kpi-lab { font-size: 13px; color: #5D6973; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
       .kpi-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
       .kpi-valor { font-size: clamp(22px, 1.4vw + 10px, 30px); font-weight: 700; letter-spacing: -.02em; line-height: 1.05;
                    color: #141A1F; white-space: nowrap; }
       .kpi-spark { width: 84px; height: 30px; flex: none; }
-      .kpi-pendiente { font-size: 11px; font-weight: 600; color: #8A5300; background: #FDF0DA; padding: 0 6px;
-                       border-radius: 5px; white-space: nowrap; height: fit-content; }
+      .kpi-pendiente { font-size: 12.5px; font-weight: 600; color: #8A5300; background: #FDF0DA; padding: 1px 7px;
+                       border-radius: 5px; white-space: nowrap; }
       .kpi-vars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
       .kpi-chip { border-radius: 9px; padding: 5px 8px; line-height: 1.25; min-width: 0; }
       .kpi-chip.buena  { background: #E5F4EC; color: #1B7F4F; }
@@ -446,8 +446,9 @@ ui <- page_navbar(
         .bslib-page-navbar .tab-content, .main .tab-content { padding: 0 0 16px; }
         .fila-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
         .kpi { padding: 10px 10px 9px; } .kpi-spark { display: none; }
-        .kpi-valor { font-size: 21px; } .kpi-p { font-size: 13.5px; } .kpi-a { font-size: 11px; }
-        .kpi-lab { font-size: 12px; } .kpi-chip { padding: 4px 6px; } .kpi-vars { gap: 4px; }
+        .kpi-valor { font-size: 21px; } .kpi-p { font-size: 12.5px; } .kpi-a { font-size: 11px; }
+        .kpi-lab { font-size: 12px; } .kpi-chip { padding: 4px 5px; } .kpi-vars { gap: 4px; }
+        .kpi-pendiente { font-size: 11.5px; }
         h4.seccion { font-size: 16px; }
         .caja > .card-body { padding: 8px 6px 2px; }
         [id^='g_map_'] { height: 420px !important; }
