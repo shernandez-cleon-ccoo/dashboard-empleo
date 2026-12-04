@@ -382,9 +382,7 @@ generar_informe <- function(archivo, ctx) {
     celda(g_grupos(ctx, c(afil_rg_sin_se = "R. General\nsin S.E.", afil_ctr_indef_perm = "Indefinidos\npermanentes",
                           afil_ctr_fijo_disc = "Fijos\ndiscontinuos", afil_ctr_temporal = "Temporales", afil_ctr_otros = "Otros"),
                    "Régimen General por tipo de contrato"), 2, 2),
-    celda(g_grupos(ctx, c(afiliacion = "Total", afil_mujeres = "Mujeres", afil_hombres = "Hombres",
-                          afil_general = "R. General", afil_autonomos = "Autónomos/as"),
-                   "Afiliación por grupo"), 3, 1),
+    celda(g_peso(ctx, "peso_fijo_disc_afil", "Fijos discontinuos (% del R. General sin S.E.)", "#16A085"), 3, 1),
     celda(g_mapa(ctx, "afiliacion", "Afiliación media por territorio", 1), 3, 2)
   ), filas = 3, alturas = c(1, 1, 1.15))
 

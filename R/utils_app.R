@@ -178,10 +178,15 @@ paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", fo
   if (!length(series)) return(grafico_vacio())
   graficos <- lapply(seq_along(series), function(k) {
     nombre <- names(series)[k]
+    col <- colores[(k - 1) %% length(colores) + 1]; d <- series[[k]]
+    r <- range(d$y, na.rm = TRUE); r <- r + diff(r) * c(-0.08, 0.08)
     plotly::plot_ly() |>
-      linea(series[[k]], nombre, colores[(k - 1) %% length(colores) + 1], dec = dec, sufijo = sufijo) |>
+      # Área suave bajo la línea, como en los gráficos de nivel
+      plotly::add_trace(data = d, x = ~periodo, y = ~y, type = "scatter", mode = "lines", fill = "tozeroy",
+                        line = list(width = 0), fillcolor = paste0(col, "1F"), hoverinfo = "skip", showlegend = FALSE) |>
+      linea(d, nombre, col, dec = dec, sufijo = sufijo) |>
       plotly::layout(
-        yaxis = list(tickformat = formato, title = ""),
+        yaxis = list(tickformat = formato, title = "", range = r),
         annotations = list(list(text = paste0("<b>", nombre, "</b>"), x = 0, xref = "paper", xanchor = "left",
                                 y = 1.12, yref = "paper", showarrow = FALSE, font = list(size = 12.5))))
   })
