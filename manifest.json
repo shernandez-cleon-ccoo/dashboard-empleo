@@ -2958,10 +2958,19 @@
   },
   "files": {
     "app.R": {
-      "checksum": "658feda2d732dab7df2fbf8d470c7580"
+      "checksum": "67ebf37ab805220cbff0d60cccdb20d4"
     },
     "config_fuentes.R": {
-      "checksum": "13294525dcc0259c3009746b575b0de3"
+      "checksum": "59b55de29b88d1c635960606c03186bc"
+    },
+    "data_raw/pxweb/pxweb_edad_v6.rds": {
+      "checksum": "5489d97312c257d3b5914728714bc398"
+    },
+    "data_raw/pxweb/pxweb_jornada_v6.rds": {
+      "checksum": "8d3047abb5858babdf76a5a9b2fedaa1"
+    },
+    "data_raw/pxweb/pxweb_sea_v6.rds": {
+      "checksum": "5fa04c83998ff8c4626981a5889f9ba7"
     },
     "data_raw/sepe/Av_sispe_1201_v6.rds": {
       "checksum": "8f728f9f3e8b3072b4660dfca4e1a161"
@@ -3555,16 +3564,19 @@
       "checksum": "aea7b4e2ef9665917d848e5114f8c5f9"
     },
     "data/panel.rds": {
-      "checksum": "6ec2a389bd616cecb9c1e167d53c4f95"
+      "checksum": "3766f21eeef75ba35d845b05459467c3"
     },
     "data/ultimos_meses.txt": {
       "checksum": "6871202324a17bd56e4feca420fd570f"
     },
     "R/actualizacion.R": {
-      "checksum": "377af1e9b3093effc7da75cf9a10d69a"
+      "checksum": "b0bf91768b6fd57c428284d27e55bfc9"
     },
     "R/carga_historico.R": {
       "checksum": "ee3b0fcf61b51fe341eb2b9275dad1d7"
+    },
+    "R/carga_pxweb.R": {
+      "checksum": "6d129865ca96c5a448fbbe80b22282a0"
     },
     "R/carga_sepe.R": {
       "checksum": "76dfad7a4541dfe9a365719a6f7d1483"
@@ -3576,13 +3588,13 @@
       "checksum": "30679239fff88e327081d166758f4e73"
     },
     "R/panel.R": {
-      "checksum": "ae9783c3354f12cceb8dee3a75c76518"
+      "checksum": "a5d7b1571caad719eb344025308ef321"
     },
     "R/secciones.R": {
       "checksum": "c3287df9306f9eff46a479542bf52809"
     },
     "R/territorios.R": {
-      "checksum": "4b6ec7a3b666beb0db8d929d4c6a8c42"
+      "checksum": "13e66208543e65baeff812858cae0a93"
     },
     "R/utils_app.R": {
       "checksum": "9d567937ee43072010afe370ff014623"
