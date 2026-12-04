@@ -2961,7 +2961,7 @@
       "checksum": "67ebf37ab805220cbff0d60cccdb20d4"
     },
     "config_fuentes.R": {
-      "checksum": "f2367fe882a3c66ab2566550796189ee"
+      "checksum": "5ec34fea484e7e5ee9712648ad4c9353"
     },
     "data_raw/pxweb/pxweb_edad_v6.rds": {
       "checksum": "5489d97312c257d3b5914728714bc398"
@@ -3540,13 +3540,16 @@
       "checksum": "6871202324a17bd56e4feca420fd570f"
     },
     "R/actualizacion.R": {
-      "checksum": "773b056e14f26d8a3e7a5c338cd7dd44"
+      "checksum": "1bdf994c75014d53adb79cd107cb0927"
     },
     "R/carga_pxweb.R": {
       "checksum": "ebe46606b896d295f425d5579acebb24"
     },
     "R/carga_sepe.R": {
       "checksum": "76dfad7a4541dfe9a365719a6f7d1483"
+    },
+    "R/carga_ss_excel.R": {
+      "checksum": "bde11017d589edc13640f423eb0533eb"
     },
     "R/carga_ss.R": {
       "checksum": "3e15db94cbea97c81eb2148e6d9646f5"

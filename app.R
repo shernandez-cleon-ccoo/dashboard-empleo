@@ -207,8 +207,22 @@ cargar_datos <- function() {
   datos <<- readRDS(ruta_panel)
   panel <<- completar_panel(datos$panel)
   secciones <<- datos$secciones
+  # Índices para no recorrer el panel entero (casi un millón de filas) en cada consulta
+  indice    <<- split(seq_len(nrow(panel)), paste(panel$id, panel$indicador, sep = "|"))
+  indice_id <<- split(seq_len(nrow(panel)), panel$id)
+  indice_ind <<- split(seq_len(nrow(panel)), panel$indicador)
+  indice_sec <<- if (!is.null(secciones)) split(seq_len(nrow(secciones)), secciones$id)
   invisible(datos)
 }
+#' Filas del panel de unos territorios y/o indicadores (por índice, sin recorrer todo)
+px <- function(ids = NULL, inds = NULL) {
+  filas <- if (is.null(inds)) unlist(indice_id[ids], use.names = FALSE)
+    else if (is.null(ids)) unlist(indice_ind[inds], use.names = FALSE)
+    else unlist(indice[as.vector(outer(ids, inds, paste, sep = "|"))], use.names = FALSE)
+  panel[sort(filas), , drop = FALSE]
+}
+#' Filas de la tabla por sección de un territorio
+sx <- function(id) secciones[indice_sec[[id]] %||% integer(0), , drop = FALSE]
 # Indicadores derivados añadidos después de construir el panel: si el panel guardado aún no
 # los trae (se generó con una versión anterior), se calculan aquí al cargarlo
 completar_panel <- function(p) {
@@ -222,8 +236,7 @@ completar_panel <- function(p) {
   p
 }
 periodos_disponibles <- function() {
-  p <- panel |>
-    filter(id == "ES", indicador %in% c("afiliacion", "paro")) |>
+  p <- px("ES", c("afiliacion", "paro")) |>
     distinct(periodo) |>
     arrange(desc(periodo)) |>
     pull(periodo)
@@ -239,19 +252,18 @@ hay_logo    <- file.exists("www/logo_ccoo.jpg")
 
 # Acceso rápido a un dato concreto
 dato <- function(id, ind, per) {
-  r <- panel[panel$id == id & panel$indicador == ind & panel$periodo == per, ]
+  r <- px(id, ind); r <- r[r$periodo == per, ]
   if (nrow(r)) r[1, ] else NULL
 }
 
 # Último dato disponible hasta un mes (para series que se publican más tarde)
 dato_ult <- function(id, ind, per) {
-  r <- panel[panel$id == id & panel$indicador == ind & panel$periodo <= per, ]
+  r <- px(id, ind); r <- r[r$periodo <= per, ]
   if (nrow(r)) r[which.max(r$periodo), ] else NULL
 }
 
 serie <- function(ids, inds, desde, hasta) {
-  panel |>
-    filter(id %in% ids, indicador %in% inds, periodo >= desde, periodo <= hasta)
+  px(ids, inds) |> filter(periodo >= desde, periodo <= hasta)
 }
 geo <- if (file.exists("data/geo.rds")) readRDS("data/geo.rds") else NULL
 
@@ -259,7 +271,7 @@ geo <- if (file.exists("data/geo.rds")) readRDS("data/geo.rds") else NULL
 # comparación de la variación mensual con la del mismo mes de años anteriores.
 # sentido = 1 si subir es bueno (afiliación) y -1 si es malo (paro).
 contexto_historico <- function(t, ind, m, sentido, nombre) {
-  s <- panel |> filter(id == t, indicador == ind, periodo <= m, !is.na(valor)) |> arrange(periodo)
+  s <- px(t, ind) |> filter(periodo <= m, !is.na(valor)) |> arrange(periodo)
   if (nrow(s) < 25 || max(s$periodo) != m) return(NULL)
   ord <- c("", "segundo ", "tercer ")
   partes <- character()
@@ -388,7 +400,7 @@ estacion_mes <- c(
 # val: +1 favorable, −1 desfavorable (para el color y para unir el titular con «y» o «pero»).
 hitos_mes <- function(t, m) {
   mes_i <- as.integer(format(m, "%m")); mes_n <- meses_largo[mes_i]; anio <- as.integer(format(m, "%Y"))
-  serie <- function(ind) { r <- panel[panel$id == t & panel$indicador == ind & panel$periodo <= m & !is.na(panel$valor), ]
+  serie <- function(ind) { r <- px(t, ind); r <- r[r$periodo <= m & !is.na(r$valor), ]
     r[order(r$periodo), ] }
   hs <- list(); add <- function(...) hs[[length(hs) + 1]] <<- list(...)
   inds <- list(
@@ -466,8 +478,8 @@ hitos_mes <- function(t, m) {
 frente_habitual <- function(t, m, ind, nom, sube_bien, umbral) {
   r <- dato(t, ind, m); if (is.null(r) || is.na(r$var_m_pct)) return(NULL)
   mes_i <- as.integer(format(m, "%m"))
-  h <- panel[panel$id == t & panel$indicador == ind & panel$periodo < m & format(panel$periodo, "%Y") != "2020" &
-               as.integer(format(panel$periodo, "%m")) == mes_i & !is.na(panel$var_m_pct), ]
+  h <- px(t, ind); h <- h[h$periodo < m & format(h$periodo, "%Y") != "2020" &
+                          as.integer(format(h$periodo, "%m")) == mes_i & !is.na(h$var_m_pct), ]
   if (nrow(h) < 3) return(NULL)
   dif <- r$var_m_pct - stats::median(h$var_m_pct); x <- r$var_m_pct
   verbo <- if (x >= 0) (if (sube_bien) "crece" else "sube") else (if (sube_bien) "cae" else "baja")
@@ -530,8 +542,8 @@ lectura_mes <- function(t, m) {
   mes_i <- as.integer(format(m, "%m")); mes_n <- meses_largo[mes_i]
   mes_pl <- paste0(mes_n, if (grepl("[aeiou]$", mes_n)) "s" else "es")
   hist <- function(ind) {
-    r <- panel[panel$id == t & panel$indicador == ind & panel$periodo < m & format(panel$periodo, "%Y") != "2020" &
-                 as.integer(format(panel$periodo, "%m")) == mes_i & !is.na(panel$var_m_pct), ]
+    r <- px(t, ind); r <- r[r$periodo < m & format(r$periodo, "%Y") != "2020" &
+                            as.integer(format(r$periodo, "%m")) == mes_i & !is.na(r$var_m_pct), ]
     if (nrow(r) < 3) NULL else list(med = stats::median(r$var_m_pct), n = nrow(r), desde = format(min(r$periodo), "%Y"))
   }
   ha <- hist("afiliacion"); hp <- hist("paro")
@@ -555,7 +567,7 @@ lectura_mes <- function(t, m) {
   misma_cnae <- cnae_de(m) == cnae_de(m %m-% months(1))
   txt_sec <- character(0); div_sect <- FALSE
   if (misma_cnae && !is.null(secciones)) {
-    ag <- function(p) { x <- secciones[secciones$id == t & secciones$periodo == p, ]
+    ag <- function(p) { x <- sx(t); x <- x[x$periodo == p, ]
       if (!nrow(x)) NULL else tapply(x$total, x$seccion, sum, na.rm = TRUE) }
     s1 <- ag(m); s0 <- ag(m %m-% months(1))
     if (!is.null(s1) && !is.null(s0)) {
@@ -1294,7 +1306,7 @@ server <- function(input, output, session) {
   # territorio; la variación en personas va en la etiqueta emergente.
   barras_grupos <- function(grupos, titulo, tipo = "a", unidad = "pct") {
     ids <- ids_tc()
-    d <- panel |> filter(id %in% ids, indicador %in% names(grupos), periodo == per())
+    d <- px(ids, names(grupos)) |> filter(periodo == per())
     if (!nrow(d)) return(grafico_vacio())
     series <- lapply(ids, function(i) {
       dd <- d |> filter(id == i); k <- match(names(grupos), dd$indicador)
@@ -1412,7 +1424,7 @@ server <- function(input, output, session) {
   dispersion_af_paro <- function(tp) {
     ds <- desg(); prov <- ds$des == "prov"   # las 52 provincias: el resto en gris claro
     cp <- paste0("var_", tp, "_pct"); ca <- paste0("var_", tp, "_abs")
-    d <- panel |> filter(id %in% c(ds$ids, ds$refs), periodo == per(), indicador %in% c("afiliacion", "paro")) |>
+    d <- px(c(ds$ids, ds$refs), c("afiliacion", "paro")) |> filter(periodo == per()) |>
       select(id, indicador, pct = all_of(cp), abs = all_of(ca)) |>
       tidyr::pivot_wider(names_from = indicador, values_from = c(pct, abs)) |>
       filter(!is.na(pct_afiliacion), !is.na(pct_paro))
@@ -1475,7 +1487,7 @@ server <- function(input, output, session) {
       op <- opciones_mapa[[id]][[req(input[[paste0(id, "_ind")]])]]
       ds <- desg(); nivel <- ds$nivel; ind <- op[1]; med <- op[2]; ratio <- es_ratio(ind)
       col <- switch(med, v = "valor", a = if (ratio) "var_a_abs" else "var_a_pct", m = if (ratio) "var_m_abs" else "var_m_pct")
-      d <- panel |> filter(id %in% c(ds$ids, ds$refs), indicador == ind, periodo == per_f()) |> transmute(id, v = .data[[col]])
+      d <- px(c(ds$ids, ds$refs), ind) |> filter(periodo == per_f()) |> transmute(id, v = .data[[col]])
       list(d = filter(d, id %in% ds$ids), refs_v = filter(d, id %in% ds$refs), es = d$v[d$id == "ES"][1], col = col,
            nivel = nivel, ds = ds, ind = ind, en_ranking = ds$ids, sufijo = if (col != "valor" && ratio) " pp" else " %",
            divergente = col != "valor", sentido = info_ind(ind)$sentido,
@@ -1596,7 +1608,7 @@ server <- function(input, output, session) {
     v <- list(per = input$afil_sec_per %||% "m", uni = input$afil_sec_uni %||% "pct")
     regs <- switch(input$afil_sec_reg %||% "sin_se", todos = c("general", "se", "autonomos"), general = c("general", "se"),
                    sin_se = "general", autonomos = "autonomos")
-    agrega <- function(p) secciones |> filter(id == terr(), periodo == p, regimen %in% regs) |>
+    agrega <- function(p) sx(terr()) |> filter(periodo == p, regimen %in% regs) |>
       group_by(seccion) |> summarise(total = sum(total, na.rm = TRUE), .groups = "drop")
     d <- agrega(per())
     if (!nrow(d)) return(grafico_vacio("Sin datos por sección para este mes (desde 2022)"))
@@ -1723,7 +1735,7 @@ server <- function(input, output, session) {
   output$g_ext_secciones <- renderPlotly({
     if (is.null(secciones) || !nrow(secciones)) return(grafico_vacio("Sin datos por sección"))
     regs <- switch(input$sec_reg, todos = c("general", "se", "autonomos"), general = c("general", "se"), input$sec_reg)
-    agrega <- function(p) secciones |> filter(id == terr(), periodo == p, regimen %in% regs) |>
+    agrega <- function(p) sx(terr()) |> filter(periodo == p, regimen %in% regs) |>
       group_by(seccion) |> summarise(extranjera = sum(extranjera, na.rm = TRUE), total = sum(total, na.rm = TRUE), .groups = "drop")
     d <- agrega(per_ext())
     if (!nrow(d) || all(d$extranjera == 0)) return(grafico_vacio("Sin datos por sección para este mes (desde 2022)"))
@@ -1824,7 +1836,7 @@ server <- function(input, output, session) {
     if (cnae_de(base) != cnae_de(per())) base <- if (vs$per == "m") per() else max(base, cambio_cnae)
     if (base == per()) return(grafico_vacio(paste0("Sin variación por sector en ", mes_largo(per()),
                                                    ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
-    d0 <- panel |> filter(id == terr(), periodo == base); d <- panel |> filter(id == terr(), periodo == per())
+    pt <- px(terr()); d0 <- filter(pt, periodo == base); d <- filter(pt, periodo == per())
     v <- function(inds, abs = FALSE) { a <- d$valor[match(inds, d$indicador)]; b <- d0$valor[match(inds, d0$indicador)]
       if (abs) a - b else 100 * (a / b - 1) }
     s <- sectores |> mutate(v_afil = v(afil), v_paro = v(paro), a_afil = v(afil, TRUE), a_paro = v(paro, TRUE))
@@ -1837,7 +1849,7 @@ server <- function(input, output, session) {
   }
   # Reparto por sector (% del total) del paro y de la afiliación, territorio y comparación
   reparto_sector <- function(inds, cats, total = NULL, titulo, color) {
-    d <- panel |> filter(id %in% ids_tc(), periodo == per(), indicador %in% c(inds, total))
+    d <- px(ids_tc(), c(inds, total)) |> filter(periodo == per())
     if (!nrow(d)) return(grafico_vacio())
     tot <- if (!is.null(total)) d |> filter(indicador == total) |> select(id, total = valor) else
       d |> filter(indicador %in% inds) |> group_by(id) |> summarise(total = sum(valor), .groups = "drop")
