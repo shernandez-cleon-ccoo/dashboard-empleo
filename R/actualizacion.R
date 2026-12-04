@@ -54,7 +54,7 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   on.exit(writeLines(format(Sys.time()), file.path(dirname(ruta_panel), "ultimo_intento.txt")), add = TRUE)
 
   source("config_fuentes.R", encoding = "UTF-8")
-  for (f in c("R/territorios.R", "R/secciones.R", "R/carga_ss.R", "R/carga_pxweb.R", "R/carga_sepe.R", "R/carga_historico.R", "R/panel.R")) {
+  for (f in c("R/territorios.R", "R/secciones.R", "R/carga_ss.R", "R/carga_pxweb.R", "R/carga_sepe.R", "R/panel.R")) {
     source(f, encoding = "UTF-8")
   }
 
@@ -66,26 +66,12 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
     return(invisible(NULL))
   }
 
-  # Años cuyos ficheros de la TGSS hay que volver a descargar: los de los dos
-  # últimos meses publicables, no el año del calendario. En enero se publican
-  # los datos de diciembre, que están en el fichero del año anterior.
-  ultimos <- seq(mes_esperado(), by = "-1 month", length.out = 2)
-  anios <- unique(format(ultimos, "%Y"))
-  for (a in setdiff(anios, names(urls_ss_afiliacion))) {
-    aviso <- paste0("Falta el enlace de la TGSS para ", a, " en config_fuentes.R: la afiliación de ",
-                    a, " no se puede descargar hasta añadirlo.")
-    message("⚠ ", aviso)
-    if (nzchar(Sys.getenv("GITHUB_ACTIONS"))) cat("::warning::", aviso, "\n", sep = "")
-  }
-  ss_afil <- cargar_ss_afiliacion(forzar = anios)
-  ss_ab   <- cargar_ss_altas_bajas(forzar = anios)
-  ss_px   <- tryCatch(cargar_ss_pxweb(), error = function(e) { message("✖ PXWeb: ", conditionMessage(e)); NULL })
-  sepe    <- cargar_sepe()
-  hist    <- cargar_historico()
+  # Seguridad Social: todo de las consultas de datos abiertos (PXWeb), que traen siempre la
+  # serie completa hasta el último mes publicado; no hay enlaces que cambiar cada año
+  ss_px <- cargar_ss_pxweb()
+  sepe  <- cargar_sepe()
 
-  # El orden importa: si un mes está en los ficheros descargados y en el
-  # histórico, se queda el descargado
-  resultado <- construir_panel(list(ss_afil, ss_ab, ss_px, sepe, hist))
+  resultado <- construir_panel(list(ss_px, sepe))
   tmp <- paste0(ruta_panel, ".tmp")
   saveRDS(c(resultado, list(actualizado = Sys.time(), version_cache = version_cache)), tmp)
   file.rename(tmp, ruta_panel)   # la app nunca lee un fichero a medio escribir
