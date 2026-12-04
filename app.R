@@ -408,9 +408,23 @@ ui <- page_navbar(
       /* Barra superior blanca: logo, nombre y pestañas */
       .navbar { background: #fff !important; border-bottom: 1px solid #E3E7EB; padding-top: 6px; padding-bottom: 6px;
                 position: sticky; top: 0; z-index: 1030; }
-      .navbar .marca { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #141A1F;
-                       margin-right: 22px; padding-right: 22px; border-right: 1px solid #E3E7EB; }
-      @media (max-width: 991px) { .navbar .marca { margin-right: 0; padding-right: 0; border-right: 0; } }
+      .navbar .marca { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #141A1F; }
+      /* Logo y título ocupan lo mismo que el menú lateral: la línea vertical cae justo sobre su borde
+         y las pestañas empiezan donde empieza el contenido. Todo centrado en vertical. */
+      .navbar { padding-left: 0 !important; }
+      .navbar > .container-fluid { align-items: center; padding-left: 0 !important; margin-left: 0 !important; max-width: none; }
+      .navbar .navbar-brand { display: flex; align-items: center; margin: 0; padding: 0 20px 0 24px; align-self: stretch; }
+      @media (min-width: 1200px) {
+        .navbar .navbar-brand { width: 290px; border-right: 1px solid #E3E7EB; margin-right: 16px; }
+      }
+      @media (min-width: 992px) and (max-width: 1199px) {
+        .navbar .navbar-brand { border-right: 1px solid #E3E7EB; margin-right: 10px; padding-right: 14px; }
+      }
+      .navbar .navbar-nav { align-items: center; align-self: center; margin: 0; padding: 0; }
+      .navbar .navbar-nav .nav-item { display: flex; align-items: center; }
+      .navbar .navbar-nav .nav-link { margin: 0 !important; box-shadow: none; }
+      .navbar .nav-link { line-height: 1.2; }
+
       .navbar .logo-ccoo { height: 42px; width: auto; display: block; }
       .navbar .nombre-app { font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
       .navbar .nav-link { font-size: 14px; color: #4B5863 !important; padding: 8px 10px !important; border-radius: 8px; }
@@ -418,7 +432,10 @@ ui <- page_navbar(
       .navbar .nav-link.active { color: #141A1F !important; font-weight: 600; background: #F1F3F5; }
       .navbar .nav-link .fa, .navbar .nav-link svg { margin-right: 4px; opacity: .75; }
       .btn-informe { background: #C8102E; color: #fff; border: 0; border-radius: 10px; font-weight: 600; font-size: 14px;
-                     padding: 7px 14px; margin-left: 6px; white-space: nowrap; }
+                     padding: 7px 14px; margin-left: 6px; white-space: nowrap;
+                     display: inline-flex; align-items: center; gap: 6px; line-height: 1.2; height: 36px; margin-top: 0 !important; margin-bottom: 0 !important; }
+      .navbar .nav-item.form-inline:has(.btn-informe) { margin: 0 !important; height: auto; }
+      .navbar .nav-item:has(.btn-informe), .navbar .navbar-nav:has(.btn-informe) { align-self: center; padding: 0; margin: 0 !important; height: auto; display: flex; align-items: center; }
       .btn-informe:hover { background: #A50D26; color: #fff; }
       .txt-pdf-corto { display: none; }
       /* Panel lateral: selectores */
@@ -489,8 +506,7 @@ ui <- page_navbar(
       @media (min-width: 992px) and (max-width: 1150px) { .navbar .nombre-app { display: none; }
                                                           .navbar .nav-link { padding: 6px 5px !important; font-size: 12.5px; } }
       @media (max-width: 1400px) { .navbar .nav-link { font-size: 13px; padding: 7px 7px !important; } }
-      @media (min-width: 992px) and (max-width: 1350px) { .txt-pdf-largo { display: none; } .txt-pdf-corto { display: inline; }
-                                                          .navbar .marca { margin-right: 12px; padding-right: 12px; } }
+      @media (min-width: 992px) and (max-width: 1350px) { .txt-pdf-largo { display: none; } .txt-pdf-corto { display: inline; } }
       /* Móvil */
       @media (max-width: 767px) {
         .navbar .logo-ccoo { height: 34px; } .navbar .nombre-app { font-size: 16px; }
