@@ -205,8 +205,9 @@ descargar <- function(url, destino, forzar = FALSE, verificar_ssl = TRUE) {
   es_excel <- length(bytes) > 4 &&
     (identical(bytes[1:4], as.raw(c(0xD0, 0xCF, 0x11, 0xE0))) ||   # .xls
      identical(bytes[1:2], as.raw(c(0x50, 0x4B))))                   # .xlsx (zip)
-  if (!es_excel) {
-    message("   ✖ La respuesta no es un Excel: ", basename(destino))
+  es_csv <- endsWith(destino, ".csv") && length(bytes) > 1 && bytes[1] == as.raw(0x22)   # CSV de PXWeb: empieza por comillas
+  if (!es_excel && !es_csv) {
+    message("   ✖ La respuesta no es un Excel", if (endsWith(destino, ".csv")) " ni un CSV", ": ", basename(destino))
     return(file.exists(destino))
   }
   writeBin(bytes, destino)

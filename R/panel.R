@@ -62,7 +62,27 @@ catalogo_indicadores <- tibble::tribble(
   "prest_subsidio",            "Subsidio",                                       "Prestaciones", "nivel",  0, 0, "prov",
   "prest_rai",                 "Renta Activa de Inserción",                      "Prestaciones", "nivel",  0, 0, "prov",
   "prest_agraria",             "Subsidio agrario",                               "Prestaciones", "nivel",  0, 0, "prov",
-  "peso_contributiva",         "Peso de la prestación contributiva (%)",         "Prestaciones", "ratio", 0, 1, "prov"
+  "peso_contributiva",         "Peso de la prestación contributiva (%)",         "Prestaciones", "ratio", 0, 1, "prov",
+  "afil_menores25",            "Afiliación · Menores de 25 años",                "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_25_54",                "Afiliación · De 25 a 54 años",                   "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_55ymas",               "Afiliación · 55 años y más",                     "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_25ymas",               "Afiliación · 25 años y más",                     "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_edad_total",           "Afiliación (tabla por edad)",                    "Afiliación",   "nivel",  1, 0, "prov",
+  "peso_menores25_afil",       "Peso de menores de 25 años en la afiliación (%)", "Afiliación",  "ratio",  0, 1, "prov",
+  "peso_55ymas_afil",          "Peso de 55 años y más en la afiliación (%)",     "Afiliación",   "ratio",  0, 1, "prov",
+  "afil_rg_completa",          "Régimen General · Jornada completa",             "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_rg_parcial",           "Régimen General · Jornada parcial",              "Afiliación",   "nivel",  0, 0, "prov",
+  "afil_rg_completa_mujeres",  "Jornada completa · Mujeres",                     "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_rg_parcial_mujeres",   "Jornada parcial · Mujeres",                      "Afiliación",   "nivel",  0, 0, "prov",
+  "afil_rg_completa_hombres",  "Jornada completa · Hombres",                     "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_rg_parcial_hombres",   "Jornada parcial · Hombres",                      "Afiliación",   "nivel",  0, 0, "prov",
+  "peso_parcial_afil",         "Jornada parcial (% del R. General con jornada)", "Afiliación",   "ratio", -1, 1, "prov",
+  "peso_parcial_mujeres",      "Jornada parcial entre las mujeres (%)",          "Afiliación",   "ratio", -1, 1, "prov",
+  "peso_parcial_hombres",      "Jornada parcial entre los hombres (%)",          "Afiliación",   "ratio", -1, 1, "prov",
+  "peso_mujeres_parcial",      "Peso de las mujeres en la jornada parcial (%)",  "Afiliación",   "ratio",  0, 1, "prov",
+  "afil_sea_activos",          "S.E. Agrario · Activos",                         "Afiliación",   "nivel",  1, 0, "prov",
+  "afil_sea_inactivos",        "S.E. Agrario · Inactivos",                       "Afiliación",   "nivel",  0, 0, "prov",
+  "peso_inactivos_sea",        "Inactivos en el S.E. Agrario (%)",               "Afiliación",   "ratio",  0, 1, "prov"
 )
 
 regimenes_flujos <- c(general = "Régimen General", agrario = "S.E. Agrario", hogar = "S.E. Hogar",
@@ -115,7 +135,16 @@ calcular_derivados <- function(panel_terr) {
       bajas = bajas_tot,
       saldo_altas_bajas = altas - bajas,
       prestaciones = suma(col("prest_contributiva"), col("prest_subsidio"), col("prest_rai"), col("prest_agraria")),
-      peso_contributiva = 100 * div(col("prest_contributiva"), prestaciones)
+      peso_contributiva = 100 * div(col("prest_contributiva"), prestaciones),
+      # Edad (todos los regímenes) y jornada (Régimen General, sin fijos discontinuos ni formación)
+      afil_25ymas = col("afil_25_54") + col("afil_55ymas"),
+      peso_menores25_afil = 100 * div(col("afil_menores25"), col("afil_edad_total")),
+      peso_55ymas_afil    = 100 * div(col("afil_55ymas"), col("afil_edad_total")),
+      peso_parcial_afil   = 100 * div(col("afil_rg_parcial"), col("afil_rg_parcial") + col("afil_rg_completa")),
+      peso_parcial_mujeres = 100 * div(col("afil_rg_parcial_mujeres"), col("afil_rg_parcial_mujeres") + col("afil_rg_completa_mujeres")),
+      peso_parcial_hombres = 100 * div(col("afil_rg_parcial_hombres"), col("afil_rg_parcial_hombres") + col("afil_rg_completa_hombres")),
+      peso_mujeres_parcial = 100 * div(col("afil_rg_parcial_mujeres"), col("afil_rg_parcial")),
+      peso_inactivos_sea  = 100 * div(col("afil_sea_inactivos"), col("afil_sea_activos") + col("afil_sea_inactivos"))
     )
 
   ancho |>

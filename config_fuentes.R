@@ -33,6 +33,15 @@ urls_ss_altas_bajas <- list(
   "2026" = "https://www.seg-social.es/wps/wcm/connect/wss/5940aad8-0b1e-4c78-9e4a-667b1d7b5a30/Afiliados-altas+y+bajas-Gen-03-2026.xls?MOD=AJPERES"
 )
 
+# ── Seguridad Social: tablas de datos abiertos (PXWeb) ───────────────
+# Consultas guardadas: siempre traen la serie entera hasta el último mes.
+# Están en datos.gob.es (catálogo e05072501).
+urls_ss_pxweb <- list(
+  edad    = "https://w6.seg-social.es/PXWeb/sq/7e49490a-8508-451a-b2c4-c204fe7c1451",  # edad y sexo
+  jornada = "https://w6.seg-social.es/PXWeb/sq/adef39b2-bd54-47f5-a387-e08d372c0825",  # R. General: contrato, jornada y sexo
+  sea     = "https://w6.seg-social.es/PXWeb/sq/bd578aa1-9638-4f46-991b-a132266d7c48"   # S.E. Agrario: activos e inactivos
+)
+
 # ── Seguridad Social: nombres de pestañas por año ────────────────────
 hojas_ss <- list(
   "2022" = list(regimen = "DATOS PEST1", actividad = "DATOS PEST567", contrato = "DATOS PEST9", ext_sexo = "DATOS PEST9", ext_act = "DATOS PEST12"),
