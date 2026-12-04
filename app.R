@@ -1036,7 +1036,8 @@ ui <- page_navbar(
           seccion("Afiliación y paro por sector"),
           par_var("g_res_sec_m", "g_res_sec_a", "430px"),
           par_var("g_res_psec_m", "g_res_psec_a", "300px"),
-          nota("Variación en personas. Afiliación: todos los regímenes, por sección de actividad. Paro: por el sector de la última actividad. ",
+          nota("Variación en personas. Afiliación: las 5 secciones de actividad que más suben y las 5 que más bajan (todos los regímenes). ",
+               "Paro: por el sector de la última actividad. ",
                "En 2026 la interanual se mide desde enero, primer mes con la CNAE-2025, para no comparar con la CNAE-2009."),
           seccion("Afiliación y paro por territorio"),
           par_var("g_res_disp_m", "g_res_disp_a", "440px"),
@@ -1535,7 +1536,7 @@ server <- function(input, output, session) {
     sel <- c(sube, baja); if (!length(sel)) return(grafico_vacio())
     et <- etiquetas_secciones[etiquetas_secciones$cnae == cnae_de(per()), ]
     barras_rank(et$etiqueta_seccion[match(names(sel), et$seccion)], unname(sel),
-                titulo_base(tp, base, "Afiliación por sección (las que más suben y bajan)"), TRUE)
+                titulo_base(tp, base, "Afiliación por sección"), TRUE)
   }
   # Paro: todos los sectores (por la actividad del último empleo) y quienes no tenían empleo anterior
   rank_sectores_paro <- function(tp) {
