@@ -382,8 +382,8 @@ ui <- dashboardPage(
       .fila-kpi .small-box .icon, .fila-kpi .small-box .small-box-footer { display: none; }
       .fila-kpi .small-box h3 { font-weight: 600; color: #1C2B33; }
       .kpi-lab { display: block; font-size: 13px; font-weight: 400; color: #5F6B73; margin-bottom: 2px; white-space: normal; }
-      .kpi-pendiente { display: inline-block; font-size: 11.5px; font-weight: 600; color: #8A5300; background: #FDF0DA;
-                       padding: 1px 7px; border-radius: 4px; margin-bottom: 4px; }
+      .kpi-pendiente { display: inline-block; font-size: 12.5px; font-weight: 600; color: #8A5300; background: #FDF0DA;
+                       padding: 1px 7px; border-radius: 5px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
       .kpi-vars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
       .kpi-chip { border-radius: 7px; padding: 4px 8px 5px; line-height: 1.3; min-width: 0; }
       .kpi-chip.buena  { background: #E4F3EA; color: #1D6B3E; }
@@ -836,8 +836,9 @@ server <- function(input, output, session) {
   # año (derecha) en recuadros verdes o rojos según sea buena o mala para el indicador
   # (grises si no se valora). Con el dato atrasado, borde amarillo y «⏳ Datos de …».
   caja_kpi <- function(valor, etiqueta, cuerpo = "", pendiente = NULL) {
-    valueBox(HTML(paste0(if (!is.null(pendiente)) paste0("<span class='kpi-pendiente'>⏳ Datos de ", pendiente, "</span>"),
-                         "<span class='kpi-lab'>", etiqueta, "</span>", valor)),
+    # El aviso de dato atrasado va pegado al título de la caja
+    valueBox(HTML(paste0("<span class='kpi-lab'>", etiqueta,
+                         if (!is.null(pendiente)) paste0(" <span class='kpi-pendiente'>⏳ ", pendiente, "</span>"), "</span>", valor)),
              HTML(cuerpo), color = "black")
   }
   kpi <- function(ind, icono = NULL, etiqueta = NULL, extra = NULL, id = terr()) {
