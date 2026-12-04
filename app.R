@@ -366,87 +366,162 @@ frases_lectura <- function(t, cmp, m) {
   unlist(frases)
 }
 
-# «Lectura del mes» del Resumen: en qué sentido se mueven afiliación y paro en el mes,
-# qué sectores lo explican y si es lo habitual en ese mes. Solo describe lo que dicen los
-# datos; las explicaciones generales de cada combinación se presentan como lo «habitual».
+# «Lectura del mes» del Resumen: en qué sentido se mueven afiliación y paro, si es lo normal
+# en ese mes, qué sectores y colectivos lo explican y, cuando van en el mismo sentido, qué
+# indicios dan los datos. Solo afirma lo que se ve en los datos; lo general va como «suele».
+estacion_mes <- c(
+  "En enero pesan el final de la campaña de Navidad y de los contratos de diciembre.",
+  "En febrero pesa la recuperación tras la caída de enero.",
+  "En marzo pesa el arranque de la temporada de primavera en hostelería, agricultura y construcción.",
+  "En abril pesan la Semana Santa (según el año, en marzo o en abril) y el inicio de la temporada en hostelería.",
+  "En mayo pesan las campañas de primavera y la preparación del verano.",
+  "En junio pesan el inicio del verano en hostelería y el fin del curso escolar, que en educación se nota sobre todo a final de mes.",
+  "En julio pesan el verano en hostelería y el fin del curso escolar en educación.",
+  "En agosto pesan el verano en hostelería y la parada de la actividad en industria y educación.",
+  "En septiembre pesan el inicio del curso escolar y la vendimia, frente al final de la temporada turística.",
+  "En octubre pesan el final de las campañas agrarias y de la temporada turística, frente a la consolidación del curso escolar.",
+  "En noviembre pesan el final de las campañas agrarias de otoño y de la temporada turística.",
+  "En diciembre pesa la campaña de Navidad en comercio, hostelería y logística.")
+
 lectura_mes <- function(t, m) {
   a <- dato(t, "afiliacion", m); pa <- dato(t, "paro", m)
   if (is.null(a) || is.null(pa) || is.na(a$var_m_abs) || is.na(pa$var_m_abs))
-    return(list(titulo = NULL, frases = "Sin datos de afiliación y paro para este mes y territorio."))
+    return(list(titulo = NULL, bloques = list(list(et = NULL, txt = "Sin datos de afiliación y paro para este mes y territorio."))))
+  vm <- function(ind) { r <- dato(t, ind, m); if (is.null(r) || is.na(r$var_m_abs)) NA_real_ else r$var_m_abs }
   estable <- function(x) abs(x) < 0.1
   sa <- if (estable(a$var_m_pct)) 0 else sign(a$var_m_abs)
   sp <- if (estable(pa$var_m_pct)) 0 else sign(pa$var_m_abs)
   mov <- function(r, sube, baja) {
     if (estable(r$var_m_pct)) return(paste0("se mantiene prácticamente estable (", fmt_signo(r$var_m_abs), " personas)"))
     paste0(if (r$var_m_abs > 0) sube else baja, " en ", fmt_num(abs(r$var_m_abs)), " personas, un ",
-           fmt_num(abs(r$var_m_pct), 1), " %")
+           fmt_num(abs(r$var_m_pct), 1), "\u00a0%")
   }
   titulo <- paste0(c("Menos empleo", "Empleo estable", "Más empleo")[sa + 2], " y ",
                    c("menos paro", "paro estable", "más paro")[sp + 2])
-  f1 <- paste0("En ", mes_largo(m), ", ", en_terr(t), ", la afiliación ", mov(a, "aumenta", "disminuye"),
-               ", y el paro registrado ", mov(pa, "sube", "baja"), ".")
-  # Sectores que explican el movimiento (no se compara entre CNAE distintas: enero de 2026)
-  f2 <- NULL
-  if (cnae_de(m) == cnae_de(m %m-% months(1))) {
-    sect <- c(agricultura = "agricultura", industria = "industria", construccion = "construcción", servicios = "servicios")
-    vs <- function(pref, extra = NULL) {
-      ids <- c(paste0(pref, names(sect)), extra)
-      v <- vapply(ids, function(i) { r <- dato(t, i, m); if (is.null(r)) NA_real_ else r$var_m_abs }, numeric(1))
-      setNames(v, c(paste("en", unname(sect)), if (!is.null(extra)) "entre personas sin empleo anterior"))
-    }
-    principales <- function(v, signo) {
-      v <- v[!is.na(v) & sign(v) == signo]; if (!length(v)) return(NULL)
-      v <- sort(abs(v), decreasing = TRUE); v <- v[v >= 0.2 * sum(v)][1:min(2, sum(v >= 0.2 * sum(v)))]
-      paste(paste0(names(v), " (", fmt_signo(signo * v), ")"), collapse = " y ")
-    }
-    va <- vs("afil_sector_"); vp <- vs("paro_", "paro_sin_empleo")
-    pa_txt <- if (sa != 0) principales(va, sa); pp_txt <- if (sp != 0) principales(vp, sp)
-    trozos <- c(if (!is.null(pa_txt)) paste0("la afiliación ", if (sa > 0) "crece" else "cae", " sobre todo ", pa_txt),
-                if (!is.null(pp_txt)) paste0("el paro ", if (sp > 0) "sube" else "baja", " sobre todo ", pp_txt))
-    if (length(trozos)) f2 <- paste0("Por sectores, ", paste(trozos, collapse = "; "), ".")
-    # Sectores que van a contracorriente del total
-    if (sa != 0) {
-      contra <- names(va)[!is.na(va) & sign(va) == -sa & abs(va) >= 0.25 * abs(a$var_m_abs)]
-      if (length(contra)) f2 <- paste0(f2, " En cambio, ", paste(sub("^en ", "", contra), collapse = " y "),
-                                       if (sa > 0) " pierde" else " gana", if (length(contra) > 1) "n", " afiliación.")
-    }
-  }
-  # ¿Es lo habitual en este mes? (mismo mes de años anteriores)
-  hist_signo <- function(ind, signo) {
-    r <- panel[panel$id == t & panel$indicador == ind & panel$periodo < m &
-                 format(panel$periodo, "%m") == format(m, "%m") & !is.na(panel$var_m_abs), ]
-    if (nrow(r) < 3 || signo == 0) return(NULL)
-    list(n = nrow(r), k = sum(sign(r$var_m_abs) == signo), desde = format(min(r$periodo), "%Y"))
-  }
-  ha <- hist_signo("afiliacion", sa); hp <- hist_signo("paro", sp)
-  mes_n <- meses_largo[as.integer(format(m, "%m"))]
+  mismo <- sa != 0 && sa == sp
+  bloques <- list()
+  bloques$que <- list(et = "Qué ha pasado", txt = paste0(
+    "En ", mes_largo(m), ", ", en_terr(t), ", la afiliación media ", mov(a, "aumenta", "disminuye"),
+    ", y el paro registrado ", mov(pa, "sube", "baja"), "."))
+
+  # ── Estacionalidad: comparación con el mismo mes de años anteriores (sin 2020)
+  mes_i <- as.integer(format(m, "%m")); mes_n <- meses_largo[mes_i]
   mes_pl <- paste0(mes_n, if (grepl("[aeiou]$", mes_n)) "s" else "es")
-  hs <- Filter(Negate(is.null), list(afiliación = ha, paro = hp))
-  f3 <- NULL
-  if (length(hs)) {
-    hab <- all(vapply(hs, function(h) h$k / h$n >= 0.6, logical(1)))
-    verbo_h <- function(nm) if ((if (nm == "afiliación") sa else sp) > 0) "subió" else "bajó"
-    partes <- vapply(names(hs), function(nm) paste0(if (nm == "afiliación") "la afiliación " else "el paro ",
-                                                     verbo_h(nm), " en ", hs[[nm]]$k, " de ", hs[[nm]]$n, " ", mes_pl), character(1))
-    f3 <- paste0(if (hab) "Es el comportamiento habitual de " else "No es lo más habitual en ", mes_n, ": desde ",
-                 hs[[1]]$desde, ", ", paste(partes, collapse = " y "), ".")
+  hist <- function(ind) {
+    r <- panel[panel$id == t & panel$indicador == ind & panel$periodo < m & format(panel$periodo, "%Y") != "2020" &
+                 as.integer(format(panel$periodo, "%m")) == mes_i & !is.na(panel$var_m_pct), ]
+    if (nrow(r) < 3) NULL else list(med = stats::median(r$var_m_pct), n = nrow(r), desde = format(min(r$periodo), "%Y"))
   }
-  # Lo que suele haber detrás de cada combinación
-  f4 <- if (sa > 0 && sp > 0)
-    paste0("Que suban a la vez suele indicar que el empleo nuevo lo ocupan personas que no estaban inscritas en el paro ",
-           "(gente de otros territorios, quienes suman un segundo empleo o quienes se incorporan al mercado de trabajo) ",
-           "o que unos sectores contratan mientras otros despiden.")
-  else if (sa < 0 && sp < 0)
-    paste0("Que bajen a la vez suele indicar que parte de quienes pierden el empleo no se inscribe aquí ",
-           "(por ejemplo, al terminar campañas cubiertas con personas de otros territorios) o que hay salidas del registro ",
-           "que no son por colocación: jubilaciones, paso a formación o abandono de la búsqueda.")
-  else if (sa < 0 && sp > 0)
-    "Es el patrón típico de la destrucción de empleo: quienes pierden el trabajo se inscriben en el paro."
-  else if (sa > 0 && sp < 0)
-    "Es el patrón típico de la creación de empleo: parte de los nuevos empleos los ocupan personas que estaban inscritas."
-  if (startsWith(t, "PR") && ((sa > 0 && sp > 0) || (sa < 0 && sp < 0)))
-    f4 <- paste(f4, "En una provincia influye además que la afiliación se cuenta donde está el centro de trabajo y el paro, donde reside la persona.")
-  list(titulo = titulo, frases = c(f1, f2, f3, f4))
+  ha <- hist("afiliacion"); hp <- hist("paro")
+  comp_h <- function(h, r, nombre, umbral, mejor_si_sube) {
+    if (is.null(h)) return(NULL)
+    suele <- if (abs(h$med) < 0.1) "suele mantenerse estable" else paste0("suele ", if (h$med > 0) "subir" else "bajar",
+                                                                       " (mediana: ", fmt_signo(h$med, 1, "\u00a0%"), ")")
+    dif <- r$var_m_pct - h$med
+    val <- if (abs(dif) < umbral) "en línea con lo habitual"
+      else if ((dif > 0) == mejor_si_sube) "mejor de lo habitual" else "peor de lo habitual"
+    paste0(nombre, " ", suele, " y este año va ", val, " (", fmt_signo(round(r$var_m_pct, 1), 1, "\u00a0%"), ")")
+  }
+  partes <- c(comp_h(ha, a, "la afiliación", 0.15, TRUE), comp_h(hp, pa, "el paro", 0.6, FALSE))
+  if (length(partes)) {
+    bloques$estac <- list(et = paste0("¿Es lo normal en ", mes_n, "?"), txt = c(
+      paste0("En los ", mes_pl, " desde ", (ha %||% hp)$desde, " (sin contar 2020), ", paste(partes, collapse = "; "), "."),
+      estacion_mes[mes_i]))
+  }
+
+  # ── Sectores (no se compara entre CNAE distintas)
+  misma_cnae <- cnae_de(m) == cnae_de(m %m-% months(1))
+  txt_sec <- character(0); div_sect <- FALSE
+  if (misma_cnae && !is.null(secciones)) {
+    ag <- function(p) { x <- secciones[secciones$id == t & secciones$periodo == p, ]
+      if (!nrow(x)) NULL else tapply(x$total, x$seccion, sum, na.rm = TRUE) }
+    s1 <- ag(m); s0 <- ag(m %m-% months(1))
+    if (!is.null(s1) && !is.null(s0)) {
+      com <- intersect(names(s1), names(s0)); d <- s1[com] - s0[com]
+      et <- etiquetas_secciones[etiquetas_secciones$cnae == cnae_de(m), ]
+      nom <- function(k) sub("; ", " y ", tolower(et$etiqueta_seccion[match(k, et$seccion)]), fixed = TRUE)
+      lista <- function(v) paste(paste0(nom(names(v)), " (", fmt_signo(v), ")"), collapse = ", ")
+      umbral <- max(30, 0.08 * abs(a$var_m_abs))
+      sube <- sort(d[d >= umbral], decreasing = TRUE)[seq_len(min(3, sum(d >= umbral)))]
+      baja <- sort(d[d <= -umbral])[seq_len(min(3, sum(d <= -umbral)))]
+      if (length(sube) || length(baja))
+        txt_sec <- c(txt_sec, paste0("En afiliación, ",
+          paste(c(if (length(sube)) paste0("ganan sobre todo ", lista(sube)), if (length(baja)) paste0("pierden sobre todo ", lista(baja))),
+                collapse = "; "), "."))
+      div_sect <- length(sube) > 0 && length(baja) > 0
+    }
+  }
+  if (misma_cnae) {
+    ps <- c("agricultura" = vm("paro_agricultura"), "industria" = vm("paro_industria"), "construcción" = vm("paro_construccion"),
+            "servicios" = vm("paro_servicios"), "sin empleo anterior" = vm("paro_sin_empleo"))
+    ps <- ps[!is.na(ps)]
+    if (length(ps)) {
+      o <- ps[order(-abs(ps))]
+      txt_sec <- c(txt_sec, paste0("En el paro, por sector de la última actividad: ",
+                                   paste(paste0(names(o), " ", fmt_signo(o)), collapse = ", "), "."))
+    }
+  } else {
+    txt_sec <- "Es el primer mes con la CNAE-2025: no se compara por sectores con el mes anterior, que usa la CNAE-2009."
+  }
+  fd <- vm("afil_ctr_fijo_disc"); se <- vm("afil_general") - vm("afil_rg_sin_se")
+  extra <- c(if (!is.na(se) && abs(se) >= max(50, 0.2 * abs(a$var_m_abs)))
+               paste0("los sistemas especiales del Régimen General (agrario y hogar) ", if (se > 0) "suman " else "restan ",
+                      fmt_num(abs(se)), " afiliaciones"),
+             if (!is.na(fd) && abs(fd) >= max(50, 0.1 * abs(a$var_m_abs)))
+               paste0("la afiliación con contrato fijo discontinuo ", if (fd > 0) "crece en " else "cae en ", fmt_num(abs(fd))))
+  if (length(extra)) txt_sec <- c(txt_sec, paste0("Además, ", paste(extra, collapse = " y "), "."))
+  if (length(txt_sec)) bloques$sect <- list(et = "Por sectores", txt = txt_sec)
+
+  # ── Colectivos en el paro y en la afiliación
+  par <- function(i1, n1, i2, n2) { v1 <- vm(i1); v2 <- vm(i2); if (is.na(v1) || is.na(v2)) NULL else
+    paste0(n1, " ", fmt_signo(v1), " y ", n2, " ", fmt_signo(v2)) }
+  col_p <- c(par("paro_mujeres", "mujeres", "paro_hombres", "hombres"),
+             par("paro_menores25", "menores de 25 años", "paro_25ymas", "25 años y más"),
+             par("paro_espanoles", "españoles/as", "paro_extranjeros", "extranjeros/as"))
+  col_a <- c(par("afil_mujeres", "mujeres", "afil_hombres", "hombres"))
+  ae <- dato(t, "afil_extranjera", m)
+  if (!is.null(ae) && !is.na(ae$var_m_abs)) col_a <- c(col_a, paste0("afiliación extranjera ", fmt_signo(ae$var_m_abs)))
+  if (length(col_p) || length(col_a))
+    bloques$col <- list(et = "Por colectivos", txt = c(
+      if (length(col_p)) paste0("Paro: ", paste(col_p, collapse = "; "), "."),
+      if (length(col_a)) paste0("Afiliación: ", paste(col_a, collapse = "; "), ".")))
+
+  # ── Por qué pueden ir en el mismo sentido (indicios en los datos)
+  if (mismo) {
+    ind <- character(0)
+    if (sa > 0) {
+      sinant <- vm("paro_sin_empleo"); men <- vm("paro_menores25")
+      if (!is.na(sinant) && sinant > 0 && sinant >= 0.2 * pa$var_m_abs)
+        ind <- c(ind, paste0("Una parte importante de la subida del paro es de personas sin empleo anterior (",
+                             fmt_signo(sinant), "): gente que se incorpora a buscar trabajo, no que lo pierde."))
+      else if (!is.na(men) && men > 0 && men >= 0.3 * pa$var_m_abs)
+        ind <- c(ind, paste0("La subida del paro se concentra en menores de 25 años (", fmt_signo(men),
+                             "), lo que apunta a incorporaciones al mercado de trabajo."))
+      if (div_sect) ind <- c(ind, "Unos sectores contratan mientras otros pierden empleo: el saldo total de afiliación es positivo, pero quienes salen de los sectores que caen pasan al paro.")
+      ind <- c(ind, "Los empleos nuevos no tienen por qué ocuparlos personas inscritas en el paro: pueden ser de otros territorios, personas que suman un segundo empleo o que no estaban inscritas.")
+    } else {
+      if (!is.na(fd) && fd < 0 && abs(fd) >= 0.15 * abs(a$var_m_abs))
+        ind <- c(ind, paste0(if (abs(fd) >= abs(a$var_m_abs)) paste0("La afiliación con contrato fijo discontinuo cae en ", fmt_num(abs(fd)),
+                                                           ", incluso más que el total. ")
+                             else paste0("Parte de la caída de la afiliación es de fijos discontinuos (", fmt_signo(fd), "). "),
+                             "Cuando los fijos discontinuos pasan a inactividad dejan de cotizar, pero no cuentan como paro registrado: ",
+                             "el SEPE los clasifica como demandantes con relación laboral."))
+      if (!is.na(se) && se < 0 && abs(se) >= 0.3 * abs(a$var_m_abs))
+        ind <- c(ind, paste0("Buena parte de la caída está en los sistemas especiales, sobre todo el agrario (", fmt_signo(se), "). ",
+                             "El fin de una campaña agraria no siempre se traslada al paro del territorio: parte de quienes trabajan en ella ",
+                             "son de otros lugares o no se inscriben."))
+      ind <- c(ind, "El paro también baja por motivos distintos de encontrar empleo: jubilaciones, paso a formación o abandono de la búsqueda.")
+    }
+    ind <- c(ind, paste0("Y no miden lo mismo: la afiliación cuenta empleos (media del mes, por centro de trabajo, ",
+                         "y una persona con dos empleos cuenta dos veces), y el paro cuenta personas inscritas el último día del mes, ",
+                         "por lugar de residencia. Un cambio a final de mes pesa más en el paro que en la media de afiliación."))
+    bloques$porque <- list(et = paste0("¿Por qué ", if (sa > 0) "suben" else "bajan", " las dos a la vez?"), txt = ind)
+  } else if (sa != 0 && sp != 0) {
+    bloques$porque <- list(et = NULL, txt = if (sa < 0)
+      "Es el patrón típico de la destrucción de empleo: quienes pierden el trabajo se inscriben en el paro."
+      else "Es el patrón típico de la creación de empleo: parte de los nuevos empleos los ocupan personas que estaban inscritas.")
+  }
+  list(titulo = titulo, bloques = unname(bloques))
 }
 
 # ══════════════════════════════════════════════════════════════════════
@@ -681,6 +756,8 @@ ui <- dashboardPage(
       .small-box p  { font-size: 13px; line-height: 1.35; }
       .lectura p    { font-size: 15.5px; line-height: 1.6; margin-bottom: 10px; }
       .lectura p.lectura-tit { font-weight: 700; font-size: 16.5px; margin-bottom: 6px; }
+      .lectura .lectura-bloque { margin-bottom: 10px; }
+      .lectura p.lectura-et { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: #5D6973; margin: 10px 0 2px; }
       .nota         { color:#666; font-size:12.5px; }
       /* Estilo sobrio: el rojo queda para la cabecera, el logo y los datos que lo significan */
       h4.seccion    { margin: 22px 0 8px 2px; font-weight: 600; font-size: 17px; color: #1C2B33;
@@ -1103,7 +1180,9 @@ server <- function(input, output, session) {
   output$lectura <- renderUI({
     version_datos()
     l <- lectura_mes(terr(), per())
-    tagList(if (!is.null(l$titulo)) tags$p(class = "lectura-tit", l$titulo), lapply(l$frases, tags$p))
+    tagList(if (!is.null(l$titulo)) tags$p(class = "lectura-tit", l$titulo),
+            lapply(l$bloques, function(b) tags$div(class = "lectura-bloque",
+              if (!is.null(b$et)) tags$p(class = "lectura-et", b$et), lapply(b$txt, tags$p))))
   })
 
   # ── RESUMEN: gráficos ────────────────────────────────────────────
