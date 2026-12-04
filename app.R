@@ -383,6 +383,125 @@ estacion_mes <- c(
   "En noviembre pesan el final de las campañas agrarias de otoño y de la temporada turística.",
   "En diciembre pesa la campaña de Navidad en comercio, hostelería y logística.")
 
+# Hitos del mes y titular. Reglas fijas sobre los datos; cada hito dice desde cuándo hay serie.
+# prio: 1 récord en colectivos / cambio de tendencia, 2 mejor o peor mes de su tipo, 3 resto.
+# val: +1 favorable, −1 desfavorable (para el color y para unir el titular con «y» o «pero»).
+hitos_mes <- function(t, m) {
+  mes_i <- as.integer(format(m, "%m")); mes_n <- meses_largo[mes_i]; anio <- as.integer(format(m, "%Y"))
+  serie <- function(ind) { r <- panel[panel$id == t & panel$indicador == ind & panel$periodo <= m & !is.na(panel$valor), ]
+    r[order(r$periodo), ] }
+  hs <- list(); add <- function(...) hs[[length(hs) + 1]] <<- list(...)
+  inds <- list(
+    list(ind = "afiliacion", nom = "la afiliación", chip = "Afiliación", sube_bien = TRUE, total = TRUE),
+    list(ind = "paro", nom = "el paro", chip = "Paro", sube_bien = FALSE, total = TRUE),
+    list(ind = "paro_mujeres", nom = "el paro de las mujeres", chip = "Paro de mujeres", sube_bien = FALSE, total = FALSE),
+    list(ind = "paro_menores25", nom = "el paro de menores de 25 años", chip = "Paro de menores de 25 años", sube_bien = FALSE, total = FALSE),
+    list(ind = "afil_mujeres", nom = "la afiliación de mujeres", chip = "Afiliación de mujeres", sube_bien = TRUE, total = FALSE),
+    list(ind = "afil_extranjera", nom = "la afiliación extranjera", chip = "Afiliación extranjera", sube_bien = TRUE, total = FALSE))
+  for (k in inds) {
+    r <- serie(k$ind); if (!nrow(r) || max(r$periodo) != m) next
+    v <- r$valor[nrow(r)]; ant <- r[-nrow(r), ]; desde <- format(min(r$periodo), "%Y")
+    if (as.numeric(m - min(r$periodo)) < 5 * 365) next
+    bien <- function(x) if (k$sube_bien) x else -x
+    # Récord de toda la serie
+    rec <- FALSE
+    if (nrow(ant) && v > max(ant$valor)) { rec <- TRUE; add(ind = k$ind, tipo = "nivel", prio = if (k$total) 2 else 1, val = bien(1),
+      frase = paste(k$nom, "marca el máximo de la serie"), chip = paste0(k$chip, ": máximo de la serie (desde ", desde, ")")) }
+    if (nrow(ant) && v < min(ant$valor)) { rec <- TRUE; add(ind = k$ind, tipo = "nivel", prio = if (k$total) 2 else 1, val = bien(-1),
+      frase = paste(k$nom, "marca el mínimo de la serie"), chip = paste0(k$chip, ": mínimo de la serie (desde ", desde, ")")) }
+    if (!k$total) next
+    # Mejor o peor mes de su tipo
+    mm <- ant[as.integer(format(ant$periodo, "%m")) == mes_i, ]
+    if (nrow(mm) >= 4 && !rec) {
+      mejor <- if (k$sube_bien) v > mm$valor else v < mm$valor
+      tipo <- function(buen) if (buen) (if (k$sube_bien) "mejor" else "menor") else (if (k$sube_bien) "peor" else "mayor")
+      for (buen in c(TRUE, FALSE)) {
+        supera <- if (buen) mejor else !mejor
+        if (all(supera)) add(ind = k$ind, tipo = "nivel", prio = 3, val = if (buen) 1 else -1,
+          frase = if (k$sube_bien) paste0(k$nom, " marca el ", tipo(buen), " ", mes_n, " de la serie")
+                  else paste0(k$nom, " marca el ", tipo(buen), " nivel en un ", mes_n, " de la serie"),
+          chip = paste0(k$chip, ": ", if (k$sube_bien) paste(tipo(buen), mes_n) else paste(tipo(buen), "nivel en un", mes_n),
+                        " de la serie (desde ", desde, ")"))
+        else {
+          ult <- max(as.integer(format(mm$periodo[!supera], "%Y")))
+          if (anio - ult >= 5) add(ind = k$ind, tipo = "nivel", prio = 3, val = if (buen) 1 else -1,
+            frase = if (k$sube_bien) paste0(k$nom, " marca el ", tipo(buen), " ", mes_n, " desde ", ult)
+                    else paste0(k$nom, " marca su ", tipo(buen), " nivel en un ", mes_n, " desde ", ult),
+            chip = paste0(k$chip, ": ", if (k$sube_bien) paste(tipo(buen), mes_n) else paste(tipo(buen), "nivel en un", mes_n),
+                          " desde ", ult))
+        }
+      }
+    }
+    # Variación mensual fuera de lo común para ese mes
+    # En %: en cifras absolutas, una serie que crece daría «la mayor caída» solo por su tamaño
+    vm <- r$var_m_pct[nrow(r)]; vh <- mm$var_m_pct[!is.na(mm$var_m_pct)]; anios <- as.integer(format(mm$periodo[!is.na(mm$var_m_pct)], "%Y"))
+    if (!is.na(vm) && length(vh) >= 4 && vm != 0) {
+      mas <- if (vm > 0) vh >= vm else vh <= vm       # años con una variación igual o más extrema en el mismo sentido
+      palabra <- paste0(if (vm > 0) "mayor subida" else "mayor caída")
+      if (!any(mas) || anio - max(anios[mas]) >= 5) {
+        cuando <- if (!any(mas)) paste0("de la serie (desde ", desde, ")") else paste("desde", max(anios[mas]))
+        add(ind = k$ind, tipo = "variacion", prio = 2, val = bien(sign(vm)),
+            frase = paste0(k$nom, " registra la ", palabra, " en un ", mes_n, " ", sub(" \\(.*", "", cuando)),
+            chip = paste0(k$chip, ": ", palabra, " en un ", mes_n, " ", cuando))
+      }
+    }
+    # Cambio de tendencia interanual
+    va <- r$var_a_abs; va <- va[!is.na(va)]
+    if (length(va) >= 8) {
+      s0 <- sign(va[length(va)]); prev <- rev(va[-length(va)]); n <- 0
+      while (n < length(prev) && sign(prev[n + 1]) == -s0 && s0 != 0) n <- n + 1
+      if (n >= 6) {
+        txt <- paste0("primer ", if (s0 > 0) "aumento" else "descenso", " interanual tras ", n, " meses de ", if (s0 > 0) "caídas" else "subidas")
+        add(ind = k$ind, tipo = "tendencia", prio = 1, val = bien(s0), frase = paste(k$nom, "registra su", txt), chip = paste0(k$chip, ": ", txt))
+      }
+    }
+  }
+  hs
+}
+
+# Cómo va un indicador frente a lo habitual en ese mes (para el titular cuando no hay hito)
+frente_habitual <- function(t, m, ind, nom, sube_bien, umbral) {
+  r <- dato(t, ind, m); if (is.null(r) || is.na(r$var_m_pct)) return(NULL)
+  mes_i <- as.integer(format(m, "%m"))
+  h <- panel[panel$id == t & panel$indicador == ind & panel$periodo < m & format(panel$periodo, "%Y") != "2020" &
+               as.integer(format(panel$periodo, "%m")) == mes_i & !is.na(panel$var_m_pct), ]
+  if (nrow(h) < 3) return(NULL)
+  dif <- r$var_m_pct - stats::median(h$var_m_pct); x <- r$var_m_pct
+  verbo <- if (x >= 0) (if (sube_bien) "crece" else "sube") else (if (sube_bien) "cae" else "baja")
+  if (abs(dif) < umbral) return(list(val = 0, frase = paste(nom, verbo, "como es habitual")))
+  mas <- (dif > 0) == (x >= 0)   # se mueve más que lo habitual en su propio sentido
+  list(val = if ((dif > 0) == sube_bien) 1 else -1, frase = paste(nom, verbo, if (mas) "más" else "menos", "de lo habitual"))
+}
+
+titular_mes <- function(t, m, hs) {
+  # Para cada indicador: cambio de tendencia > variación fuera de lo común > frente a lo habitual;
+  # el nivel (récords, mejor mes) solo si el mes se comporta como es habitual: en una serie que
+  # crece, «mejor noviembre de la serie» se repite casi todos los años y no es noticia
+  elige <- function(ind, nom, sube_bien, umbral) {
+    de <- function(tp) { h <- Filter(function(x) x$ind == ind && x$tipo == tp, hs); if (length(h)) h[[1]] }
+    fh <- frente_habitual(t, m, ind, nom, sube_bien, umbral)
+    de("tendencia") %||% de("variacion") %||% (if (!is.null(fh) && fh$val == 0) de("nivel")) %||% fh
+  }
+  ha <- elige("afiliacion", "la afiliación", TRUE, 0.15)
+  hp <- elige("paro", "el paro", FALSE, 0.6)
+  partes <- Filter(Negate(is.null), list(ha, hp))
+  if (!length(partes)) return(NULL)
+  if (length(partes) == 2 && is.null(ha$tipo) && is.null(hp$tipo) && ha$val == 0 && hp$val == 0)
+    txt <- paste("Afiliación y paro se mueven como es habitual en", meses_largo[as.integer(format(m, "%m"))])
+  else if (length(partes) == 2) {
+    # Primero lo más llamativo (un hito antes que la comparación con lo habitual)
+    if (is.null(ha$tipo) && !is.null(hp$tipo)) partes <- rev(partes)
+    une <- if (partes[[1]]$val * partes[[2]]$val < 0) ", pero " else " y "
+    f2 <- partes[[2]]$frase
+    # Sin repetir «registra la mayor … en un noviembre»: «…, pero el paro, la mayor subida desde 2020»
+    if (identical(partes[[1]]$tipo, "variacion") && identical(partes[[2]]$tipo, "variacion"))
+      f2 <- sub(paste0(" en un ", meses_largo[as.integer(format(m, "%m"))]), "", sub(" registra la ", ", la ", f2))
+    txt <- paste0(partes[[1]]$frase, une, f2)
+  } else txt <- partes[[1]]$frase
+  usados <- vapply(partes, function(x) x$frase, "")
+  list(titular = paste0(toupper(substr(txt, 1, 1)), substr(txt, 2, nchar(txt))), usados = usados)
+}
+
 lectura_mes <- function(t, m) {
   a <- dato(t, "afiliacion", m); pa <- dato(t, "paro", m)
   if (is.null(a) || is.null(pa) || is.na(a$var_m_abs) || is.na(pa$var_m_abs))
@@ -521,7 +640,10 @@ lectura_mes <- function(t, m) {
       "Es el patrón típico de la destrucción de empleo: quienes pierden el trabajo se inscriben en el paro."
       else "Es el patrón típico de la creación de empleo: parte de los nuevos empleos los ocupan personas que estaban inscritas.")
   }
-  list(titulo = titulo, bloques = unname(bloques))
+  hs <- hitos_mes(t, m); tt <- titular_mes(t, m, hs)
+  hs <- Filter(function(h) !(h$frase %in% tt$usados), hs)
+  hs <- hs[order(vapply(hs, `[[`, 0, "prio"))][seq_len(min(4, length(hs)))]
+  list(titulo = tt$titular %||% titulo, hitos = hs, bloques = unname(bloques))
 }
 
 # ══════════════════════════════════════════════════════════════════════
@@ -757,6 +879,11 @@ ui <- dashboardPage(
       .lectura p    { font-size: 15.5px; line-height: 1.6; margin-bottom: 10px; }
       .lectura p.lectura-tit { font-weight: 700; font-size: 16.5px; margin-bottom: 6px; }
       .lectura .lectura-bloque { margin-bottom: 10px; }
+      .hitos { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+      .hito { font-size: 12.5px; line-height: 1.3; padding: 4px 10px; border-radius: 999px; border: 1px solid; }
+      .hito-bien { background: #EAF6EF; border-color: #BFE3CC; color: #1E6B3F; }
+      .hito-mal { background: #FCEDEE; border-color: #F2C6CA; color: #9B1C2B; }
+      .hito-neutro { background: #F1F3F5; border-color: #DDE2E6; color: #4B5863; }
       .lectura p.lectura-et { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: #5D6973; margin: 10px 0 2px; }
       .nota         { color:#666; font-size:12.5px; }
       /* Estilo sobrio: el rojo queda para la cabecera, el logo y los datos que lo significan */
@@ -1181,6 +1308,8 @@ server <- function(input, output, session) {
     version_datos()
     l <- lectura_mes(terr(), per())
     tagList(if (!is.null(l$titulo)) tags$p(class = "lectura-tit", l$titulo),
+            if (length(l$hitos)) tags$div(class = "hitos", lapply(l$hitos, function(h)
+              tags$span(class = paste("hito", c("hito-mal", "hito-neutro", "hito-bien")[sign(h$val) + 2]), h$chip))),
             lapply(l$bloques, function(b) tags$div(class = "lectura-bloque",
               if (!is.null(b$et)) tags$p(class = "lectura-et", b$et), lapply(b$txt, tags$p))))
   })
