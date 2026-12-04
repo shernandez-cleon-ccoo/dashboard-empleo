@@ -128,6 +128,7 @@ sin_zoom <- function(p) {
   }
   hay_area <- length(areas) > 0
   if (hay_area) p <- htmlwidgets::onRender(p, js_degradado)
+  avisar_hecho()
   p
 }
 js_degradado <- "
@@ -157,6 +158,21 @@ function(el) {
   };
   pinta(); el.on('plotly_afterplot', pinta);
 }"
+# Avisa al navegador de que un elemento ya está calculado, para que la barra de carga avance de
+# verdad mientras el servidor prepara el resto (los valores llegan todos juntos al final)
+avisar_hecho <- function() {
+  dom <- shiny::getDefaultReactiveDomain()
+  if (!is.null(dom)) try(dom$sendCustomMessage("grafico_hecho", list()), silent = TRUE)
+  invisible(NULL)
+}
+renderUI <- function(expr, env = parent.frame(), quoted = FALSE, ...) {
+  if (!quoted) expr <- substitute(expr)
+  shiny::renderUI(bquote({ .r <- .(expr); avisar_hecho(); .r }), env = env, quoted = TRUE, ...)
+}
+renderValueBox <- function(expr, env = parent.frame(), quoted = FALSE) {
+  if (!quoted) expr <- substitute(expr)
+  shinydashboard::renderValueBox(bquote({ .r <- .(expr); avisar_hecho(); .r }), env = env, quoted = TRUE)
+}
 renderPlotly <- function(expr, env = parent.frame(), quoted = FALSE) {
   if (!quoted) expr <- substitute(expr)
   plotly::renderPlotly(bquote(sin_zoom(.(expr))), env = env, quoted = TRUE)
@@ -814,15 +830,18 @@ ui <- page_navbar(
   header = tagList(
     tags$head(tags$link(rel = "stylesheet", href = "carga.css"), tags$script(src = "carga.js")),
     script_locale_plotly(),
-    # Avisa al servidor de si la pantalla es de móvil (solo cuando cambia), para adaptar los gráficos
+    # ¿Pantalla de móvil? Va como entrada desde el primer momento (casilla oculta que Shiny lee al
+    # conectar), para que los gráficos no se dibujen dos veces: primero sin saberlo y luego sabiéndolo
+    tags$input(id = "movil", type = "checkbox", style = "display:none", `aria-hidden` = "true", tabindex = "-1"),
+    tags$script(HTML("document.getElementById('movil').checked = window.innerWidth < 768;")),
+    # Y si cambia el tamaño de la ventana, se vuelve a avisar
     tags$script(HTML("
       (function() {
-        var ultimo = null;
+        var ultimo = window.innerWidth < 768;
         function avisar() {
           var m = window.innerWidth < 768;
           if (m !== ultimo && window.Shiny && Shiny.setInputValue) { ultimo = m; Shiny.setInputValue('movil', m); }
         }
-        $(document).on('shiny:connected', avisar);
         var t; window.addEventListener('resize', function() { clearTimeout(t); t = setTimeout(avisar, 300); });
       })();")),
     # Latido cada 25 s: evita que los proxies corten la conexión por inactividad
