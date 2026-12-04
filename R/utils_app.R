@@ -314,8 +314,19 @@ mapa_territorios <- function(geo, nivel, valores, sentido = 1, divergente = TRUE
   anot <- list()
   if (!is.null(valor_es) && !is.na(valor_es)) {
     # Junto al mapa, en el Mediterráneo (al sur de Baleares), en coordenadas del propio mapa
-    anot <- list(c(if (is.null(solo)) list(x = 2.6, y = 37.6, xref = "x", yref = "y", xanchor = "center", yanchor = "middle")
-                   else list(x = 0.99, y = 0.99, xref = "paper", yref = "paper", xanchor = "right", yanchor = "top"),
+    # Pegada al mapa: en la esquina de su contorno más vacía (sin contar Canarias, que va en recuadro)
+    pg <- g$poligonos[!is.na(g$poligonos$x), ]
+    base <- pg[!pg$id %in% c("CA05", "PR35", "PR38"), ]
+    bx <- range(base$x); by <- range(base$y); ax <- diff(bx) * 0.22; ay <- diff(by) * 0.22
+    esquinas <- list(c(2, 2, 1, 1), c(1, 2, 0, 1), c(2, 1, 1, 0), c(1, 1, 0, 0))  # (x, y, xanchor dcha, yanchor arriba)
+    ocup <- vapply(esquinas, function(e) {
+      cx <- bx[e[1]]; cy <- by[e[2]]
+      px <- c(pg$x, if (is.null(solo)) geo$caja_canarias$x); py <- c(pg$y, if (is.null(solo)) geo$caja_canarias$y)
+      sum(abs(px - cx) < ax & abs(py - cy) < ay, na.rm = TRUE)
+    }, numeric(1))
+    e <- esquinas[[which.min(ocup)]]
+    anot <- list(c(list(x = bx[e[1]], y = by[e[2]], xref = "x", yref = "y",
+                        xanchor = if (e[3] == 1) "right" else "left", yanchor = if (e[4] == 1) "top" else "bottom"),
                    list(showarrow = FALSE,
                       text = paste0("<b>España</b><br>", if (divergente) fmt_signo(valor_es, dec) else fmt_num(valor_es, dec), sufijo),
                       bgcolor = "rgba(255,255,255,0.9)", bordercolor = "#424242", borderwidth = 1,
