@@ -122,7 +122,8 @@ eje_meses <- function(fechas, max_marcas = 7) {
   sel <- f[seq(length(f), 1, by = -paso)]
   # Marcas «ene-26» con tickformat (no ticktext: con ticktext, la etiqueta emergente de los
   # meses que caen en una marca salía como «ene-26» y la del resto como «enero 2026»)
-  list(title = "", tickvals = sel, tickformat = "%b-%y", hoverformat = "%B %Y",   # «mayo 2026» (locale es-cyl)
+  # Marcas automáticas (nticks como máximo): plotly elige cuántas caben según el ancho del gráfico
+  list(title = "", tickmode = "auto", nticks = max_marcas, tickformat = "%b-%y", hoverformat = "%B %Y",   # «mayo 2026»
        tickangle = 0, tickfont = list(size = if (es_movil()) 10 else 11.5))
 }
 
@@ -196,7 +197,7 @@ paneles <- function(series, colores = paleta, ncol = 2, dec = 0, sufijo = "", fo
       ex <- eje_meses(fechas, max_marcas = if (es_movil()) 2 else if (ncol >= 2) 4 else 7)
       ex$tickangle <- 0
       for (i in seq_along(graficos)) {
-        p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickvals", "tickformat", "tickangle", "hoverformat", "tickfont")] <- ex[c("tickvals", "tickformat", "tickangle", "hoverformat", "tickfont")]
+        p$x$layout[[if (i == 1) "xaxis" else paste0("xaxis", i)]][c("tickmode", "nticks", "tickformat", "tickangle", "hoverformat", "tickfont")] <- ex[c("tickmode", "nticks", "tickformat", "tickangle", "hoverformat", "tickfont")]
         if (es_movil()) p$x$layout[[if (i == 1) "yaxis" else paste0("yaxis", i)]]$tickfont <- list(size = 9.5)
       }
       p
