@@ -1,0 +1,25 @@
+/* Pantalla de carga: avance real según los gráficos que faltan por llegar */
+#carga { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+         background: rgba(245,246,248,.92); backdrop-filter: blur(3px); transition: opacity .35s ease; }
+#carga.fuera { opacity: 0; pointer-events: none; }
+#carga .tarjeta { background: #fff; border: 1px solid #E3E7EB; border-radius: 16px; padding: 26px 30px 22px;
+                  width: min(380px, 86vw); box-shadow: 0 10px 30px rgba(20,26,31,.08); text-align: left;
+                  font-family: Inter, 'Source Sans Pro', system-ui, -apple-system, Segoe UI, Arial, sans-serif; color: #141A1F; }
+#carga .marca { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+#carga .marca img { height: 34px; width: auto; }
+#carga .marca b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+#carga .fila { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+#carga .paso { font-size: 13.5px; color: #4B5863; }
+#carga .pct  { font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#carga .pista, #carga-top .pista { height: 6px; border-radius: 99px; background: #EEF1F4; overflow: hidden; }
+#carga .barra { height: 100%; width: 0; border-radius: 99px; background: #C8102E; transition: width .3s ease; }
+#carga .nota { margin-top: 12px; font-size: 12px; color: #6B7780; }
+/* Barra fina arriba para los cambios posteriores (territorio, mes…) */
+#carga-top { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 99998; opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+#carga-top.activo { opacity: 1; }
+#carga-top .barra { height: 3px; width: 0; background: #C8102E; transition: width .3s ease; }
+#carga-chip { position: fixed; bottom: 16px; right: 16px; z-index: 99998; background: #141A1F; color: #fff; font-size: 12px;
+              padding: 4px 10px; border-radius: 99px; opacity: 0; transition: opacity .25s ease; pointer-events: none;
+              font-family: Inter, 'Source Sans Pro', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#carga-chip.activo { opacity: .88; }
+@media (max-width: 767px) { #carga-chip { right: 50%; transform: translateX(50%); } }
