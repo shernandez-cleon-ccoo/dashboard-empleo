@@ -89,16 +89,13 @@ sin_zoom <- function(p) {
   # En ordenador: rueda del ratón para ampliar y arrastrar para moverse; en el móvil,
   # recuadro con el dedo (la rueda no existe y el gesto de pellizcar no lo admite el gráfico)
   movil <- isTRUE(shiny::getDefaultReactiveDomain()$input$movil)
-  # Ordenador: rueda para ampliar y arrastrar para moverse. Móvil: botones + / − para ampliar
-  # (alrededor del centro) y arrastrar con el dedo para moverse
+  # Ordenador: rueda para ampliar y arrastrar para moverse. Móvil: pellizcar con dos dedos
+  # para ampliar (como una foto), arrastrar con uno para moverse y doble toque para volver
   p$x$layout$dragmode <- if (zoom) "pan" else FALSE
   p$x$config$scrollZoom <- zoom && !movil
   p$x$config$doubleClick <- if (zoom) "reset" else FALSE
-  p$x$config$displayModeBar <- zoom && movil
-  if (zoom && movil) {
-    p$x$config$modeBarButtons <- list(list("zoomIn2d", "zoomOut2d", "resetScale2d"))
-    p$x$config$displaylogo <- FALSE
-  }
+  p$x$config$displayModeBar <- FALSE
+  if (zoom && movil) p <- htmlwidgets::onRender(p, js_pellizco)
   # Áreas bajo las líneas en degradado (de color arriba a transparente abajo). La versión
   # de plotly.js de R no tiene relleno degradado: se marca la traza y se pinta en el navegador
   # El área va en una traza aparte (sin línea ni etiqueta). Se pasa el relleno a la línea con
@@ -128,9 +125,43 @@ sin_zoom <- function(p) {
   }
   hay_area <- length(areas) > 0
   if (hay_area) p <- htmlwidgets::onRender(p, js_degradado)
+  # Anotaciones: con una sola, plotly a veces envuelve cada campo en una lista sin nombre
+  # (x = list(0)), y htmlwidgets da error al publicarlo. Se deja cada campo como valor simple.
+  if (length(p$x$layout$annotations))
+    p$x$layout$annotations <- lapply(p$x$layout$annotations, function(a) lapply(a, function(v)
+      if (is.list(v) && length(v) == 1 && is.null(names(v)) || is.list(v) && length(v) == 1 && identical(names(v), "")) v[[1]] else v))
   avisar_hecho()
   p
 }
+# Zoom con dos dedos en el móvil (plotly.js no lo trae): amplía alrededor del punto medio
+# entre los dedos, igual que en una foto
+js_pellizco <- "
+function(el) {
+  el.style.touchAction = 'none';
+  var ini = null, pendiente = null;
+  function datos(e) {
+    var a = e.touches[0], b = e.touches[1], caja = el.querySelector('.nsewdrag').getBoundingClientRect();
+    return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+             fx: ((a.clientX + b.clientX) / 2 - caja.left) / caja.width,
+             fy: 1 - ((a.clientY + b.clientY) / 2 - caja.top) / caja.height };
+  }
+  el.addEventListener('touchstart', function(e) {
+    if (e.touches.length !== 2) return;
+    e.preventDefault(); e.stopPropagation();
+    var f = datos(e), L = el._fullLayout;
+    ini = { d: f.d, fx: f.fx, fy: f.fy, xr: L.xaxis.range.slice(), yr: L.yaxis.range.slice() };
+  }, { capture: true, passive: false });
+  el.addEventListener('touchmove', function(e) {
+    if (!ini || e.touches.length !== 2) return;
+    e.preventDefault(); e.stopPropagation();
+    var f = datos(e), k = ini.d / Math.max(f.d, 1);
+    function nuevo(r, frac) { var c = r[0] + frac * (r[1] - r[0]), w = (r[1] - r[0]) * k; return [c - frac * w, c + (1 - frac) * w]; }
+    var upd = { 'xaxis.range': nuevo(ini.xr, ini.fx), 'yaxis.range': nuevo(ini.yr, ini.fy) };
+    if (!pendiente) requestAnimationFrame(function() { Plotly.relayout(el, pendiente); pendiente = null; });
+    pendiente = upd;
+  }, { capture: true, passive: false });
+  el.addEventListener('touchend', function(e) { if (e.touches.length < 2) ini = null; }, { capture: true });
+}"
 js_degradado <- "
 function(el) {
   var pinta = function() {
@@ -929,6 +960,7 @@ ui <- page_navbar(
       .fila-kpi { display: grid; grid-auto-rows: 1fr; gap: 12px; margin: 0 0 8px; }
       .kpi-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .kpi-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .kpi-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .kpi-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
       @media (max-width: 1250px) { .kpi-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
       @media (max-width: 1100px) { .kpi-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -968,6 +1000,7 @@ ui <- page_navbar(
         .cabecera-pagina { padding: 12px 12px 0; }
         .bslib-page-navbar .tab-content, .main .tab-content { padding: 0 0 16px; }
         .fila-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+        .kpi-6 { grid-auto-flow: column; grid-template-rows: repeat(3, auto); }
         .kpi { padding: 10px 10px 9px; } .kpi-spark { display: none; }
         .kpi-valor { font-size: 21px; } .kpi-p { font-size: 12.5px; } .kpi-a { font-size: 11px; }
         .kpi-lab { font-size: 12px; } .kpi-chip { padding: 4px 5px; } .kpi-vars { gap: 4px; }
@@ -990,15 +1023,21 @@ ui <- page_navbar(
         # ── RESUMEN ──────────────────────────────────────────────────
         nav_panel("Resumen", value = "resumen", icon = icon("gauge"),
           uiOutput("aviso_resumen"),
-          div(class = "fila-kpi kpi-4", valueBoxOutput("kpi_afil", 3), valueBoxOutput("kpi_afil_muj", 3),
-                   valueBoxOutput("kpi_afil_ext", 3), valueBoxOutput("kpi_contratos", 3),
-                   valueBoxOutput("kpi_paro", 3), valueBoxOutput("kpi_paro_muj", 3),
-                   valueBoxOutput("kpi_paro_ext", 3), valueBoxOutput("kpi_prest", 3)),
+          # Afiliación en la primera fila y paro en la segunda; en el móvil, afiliación a la
+          # izquierda y paro a la derecha (la rejilla se rellena por columnas)
+          div(class = "fila-kpi kpi-6", valueBoxOutput("kpi_afil", 4), valueBoxOutput("kpi_afil_muj", 4),
+                   valueBoxOutput("kpi_afil_ext", 4),
+                   valueBoxOutput("kpi_paro", 4), valueBoxOutput("kpi_paro_muj", 4), valueBoxOutput("kpi_paro_ext", 4)),
           fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
           seccion("Afiliación a la Seguridad Social"),
           trio("g_res_afil", "g_res_vm_afil", "g_res_va_afil"),
           seccion("Paro registrado"),
           trio("g_res_paro", "g_res_vm_paro", "g_res_va_paro"),
+          seccion("Afiliación y paro por sector"),
+          par_var("g_res_sec_m", "g_res_sec_a", "430px"),
+          par_var("g_res_psec_m", "g_res_psec_a", "300px"),
+          nota("Variación en personas. Afiliación: todos los regímenes, por sección de actividad. Paro: por el sector de la última actividad. ",
+               "En 2026 la interanual se mide desde enero, primer mes con la CNAE-2025, para no comparar con la CNAE-2009."),
           seccion("Afiliación y paro por territorio"),
           par_var("g_res_disp_m", "g_res_disp_a", "440px"),
           nota("Barras: territorio elegido. Línea de puntos: territorio de comparación (solo en %). ",
@@ -1417,7 +1456,9 @@ server <- function(input, output, session) {
   # pidió el mismo territorio, mes y opciones, se sirve sin volver a calcular
   clave_resumen <- reactive(list(terr(), comp(), as.character(per()), input$ventana, isTRUE(input$mismo_mes),
                                  input$desglose, es_movil(), format(datos$actualizado)))
-  cachea <- function(r) bindCache(r, clave_resumen())
+  # (con «...» se añade lo que distingue a gráficos con el mismo código, p. ej. mensual/interanual:
+  # si no, compartirían la misma entrada de la caché)
+  cachea <- function(r, ...) bindCache(r, clave_resumen(), ...)
 
   # ── Lectura del mes: por qué se mueven afiliación y paro ─────────
   output$lectura <- cachea(renderUI({
@@ -1442,9 +1483,74 @@ server <- function(input, output, session) {
   sel_var <- function(id) list(per = input[[paste0(id, "_per")]] %||% "a", uni = "pct")
   for (tp in c("m", "a")) local({
     tp <- tp
-    output[[paste0("g_res_v", tp, "_afil")]] <- cachea(renderPlotly(barras_var("afiliacion", tp, paste("Afiliación ·", txt_var(tp)))))
-    output[[paste0("g_res_v", tp, "_paro")]] <- cachea(renderPlotly(barras_var("paro", tp, paste("Paro registrado ·", txt_var(tp)))))
-    output[[paste0("g_res_disp_", tp)]] <- cachea(renderPlotly(dispersion_af_paro(tp)))
+    output[[paste0("g_res_v", tp, "_afil")]] <- cachea(renderPlotly(barras_var("afiliacion", tp, paste("Afiliación ·", txt_var(tp)))), tp)
+    output[[paste0("g_res_v", tp, "_paro")]] <- cachea(renderPlotly(barras_var("paro", tp, paste("Paro registrado ·", txt_var(tp)))), tp)
+    output[[paste0("g_res_disp_", tp)]] <- cachea(renderPlotly(dispersion_af_paro(tp)), tp)
+  })
+
+  # ── Resumen por sectores: variación en personas ─────────────────
+  # Mes de comparación sin mezclar CNAE: la mensual de enero de 2026 no existe y la interanual
+  # de 2026 se calcula desde enero (primer mes con la CNAE-2025)
+  base_cnae <- function(tp) {
+    base <- if (tp == "m") per() %m-% months(1) else per() %m-% months(12)
+    if (cnae_de(base) != cnae_de(per())) base <- if (tp == "m") per() else max(base, cambio_cnae)
+    base
+  }
+  titulo_base <- function(tp, base, que) {
+    if (base == per() %m-% months(if (tp == "m") 1 else 12)) paste0(que, " · ", txt_var(tp, "abs"), " · ", etiqueta_mes(per()))
+    else paste0(que, " · desde ", mes_largo(base), " (personas) · ", etiqueta_mes(per()))
+  }
+  # Barras horizontales ordenadas; verde lo que es buena noticia y rojo lo que no
+  barras_rank <- function(nombres, v, titulo, sube_bien) {
+    o <- order(v); nombres <- nombres[o]; v <- v[o]
+    bueno <- if (sube_bien) v >= 0 else v <= 0
+    movil <- es_movil()
+    etq <- if (movil) vapply(nombres, function(x) paste(strwrap(x, 22), collapse = "<br>"), "") else nombres
+    plot_ly(y = factor(etq, levels = etq), x = v, type = "bar", orientation = "h",
+            marker = list(color = ifelse(bueno, col_bueno, col_malo)),
+            text = ifelse(v >= 0, fmt_signo(v), ""), textposition = "outside", cliponaxis = FALSE, textfont = list(size = 11),
+            customdata = paste0(nombres, ": ", fmt_signo(v), " personas"), hovertemplate = "%{customdata}<extra></extra>") |>
+      # Cifras de los negativos a la derecha del cero, para que no pisen el nombre
+      add_trace(x = rep(0, sum(v < 0)), y = factor(etq[v < 0], levels = etq), type = "scatter", mode = "text",
+                text = paste0("  ", fmt_signo(v[v < 0])), textposition = "middle right",
+                textfont = list(size = 11, color = "#444"), hoverinfo = "skip", showlegend = FALSE, inherit = FALSE) |>
+      maquetar(titulo) |>
+      layout(yaxis = list(title = "", tickfont = list(size = if (movil) 10 else 11.5)),
+             xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE",
+                          range = range(c(0, v)) + c(-0.05, 0.22) * diff(range(c(0, v))) +
+                                  c(0, if (max(v) <= 0) 0.2 * diff(range(c(0, v))) else 0)),
+             hovermode = "closest", showlegend = FALSE, margin = list(l = if (movil) 120 else 230, r = 30))
+  }
+  # Afiliación: las secciones que más suben y las que más bajan (todos los regímenes)
+  rank_secciones <- function(tp, n = 5) {
+    base <- base_cnae(tp)
+    if (base == per()) return(grafico_vacio(paste0("Sin variación por sección en ", mes_largo(per()),
+                                                   ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
+    x <- sx(terr()); ag <- function(p) tapply(x$total[x$periodo == p], x$seccion[x$periodo == p], sum, na.rm = TRUE)
+    a <- ag(per()); b <- ag(base)
+    if (!length(a) || !length(b)) return(grafico_vacio("Sin datos por sección para este mes"))
+    com <- intersect(names(a), names(b)); d <- a[com] - b[com]
+    d <- d[is.finite(d)]
+    sube <- head(sort(d[d > 0], decreasing = TRUE), n); baja <- head(sort(d[d < 0]), n)
+    sel <- c(sube, baja); if (!length(sel)) return(grafico_vacio())
+    et <- etiquetas_secciones[etiquetas_secciones$cnae == cnae_de(per()), ]
+    barras_rank(et$etiqueta_seccion[match(names(sel), et$seccion)], unname(sel),
+                titulo_base(tp, base, "Afiliación por sección (las que más suben y bajan)"), TRUE)
+  }
+  # Paro: todos los sectores (por la actividad del último empleo) y quienes no tenían empleo anterior
+  rank_sectores_paro <- function(tp) {
+    base <- base_cnae(tp)
+    if (base == per()) return(grafico_vacio(paste0("Sin variación por sector en ", mes_largo(per()),
+                                                   ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
+    pt <- px(terr(), sectores$paro); a <- pt$valor[pt$periodo == per()][match(sectores$paro, pt$indicador[pt$periodo == per()])]
+    b <- pt$valor[pt$periodo == base][match(sectores$paro, pt$indicador[pt$periodo == base])]
+    v <- a - b; if (all(is.na(v))) return(grafico_vacio())
+    barras_rank(sectores$sector[!is.na(v)], v[!is.na(v)], titulo_base(tp, base, "Paro por sector"), FALSE)
+  }
+  for (tp in c("m", "a")) local({
+    tp <- tp
+    output[[paste0("g_res_sec_", tp)]] <- cachea(renderPlotly(rank_secciones(tp)), tp)
+    output[[paste0("g_res_psec_", tp)]] <- cachea(renderPlotly(rank_sectores_paro(tp)), tp)
   })
 
   # Dispersión: variación de la afiliación (eje x) frente a la del paro (eje y) de cada
@@ -1506,7 +1612,7 @@ server <- function(input, output, session) {
                                 nota_esq(0, 1, "left", "top", "Menos empleo, más paro"),
                                 list(x = 1, y = 1.02, xref = "paper", yref = "paper", xanchor = "right", yanchor = "bottom",
                                      showarrow = FALSE, font = list(size = 11, color = "#8A949C"),
-                                     text = if (movil) "Botones + y − para ampliar · arrastra para moverte"
+                                     text = if (movil) "Pellizca para ampliar · doble toque para volver"
                                             else "Rueda del ratón para ampliar · arrastra para moverte · doble clic para volver")),
              hovermode = "closest", margin = list(l = 60, r = 20, b = 55)) |>
       (\(q) { q$x$permitir_zoom <- TRUE; q })()
@@ -1569,11 +1675,13 @@ server <- function(input, output, session) {
               hovertemplate = paste0("%{y}: %{x:,.1f}", m$sufijo, "<extra></extra>")) |>
         maquetar(paste0(if (ambito == "ES") "Ranking" else paste("Ranking ·", nombre_terr(ambito)),
                         if (!is.null(puesto)) paste0("<br><span style='font-size:12px;color:#666'>", puesto, "</span>"))) |>
+        # Cifras de los negativos: a la derecha del cero, como texto (no como anotaciones, que
+        # plotly empaqueta mal cuando hay datos asociados al gráfico y el ranking daba error)
+        add_trace(data = d[d$v < 0, ], x = 0, y = ~factor(nombre, levels = d$nombre), type = "scatter", mode = "text",
+                  text = ~paste0("  ", fmt_signo(v, 1), m$sufijo), textposition = "middle right",
+                  textfont = list(size = if (peq) 9 else 11, color = "#444"), hoverinfo = "skip", showlegend = FALSE,
+                  inherit = FALSE) |>
         layout(yaxis = list(title = "", tickfont = list(size = if (peq) 9 else 11)),
-               annotations = lapply(which(d$v < 0), function(k) list(
-                 x = 0, y = d$nombre[k], xref = "x", yref = "y", xanchor = "left", xshift = 4, showarrow = FALSE,
-                 text = paste0(fmt_signo(d$v[k], 1), m$sufijo),
-                 font = list(size = if (peq) 9 else 11, color = "#444"))),
                xaxis = list(title = "", tickformat = ",.1f", range = range(c(0, d$v)) + c(-0.05, if (es_movil()) 0.45 else 0.3) * diff(range(c(0, d$v))) +
                               c(0, if (max(d$v) <= 0) 0.25 * diff(range(c(0, d$v))) else 0),
                             nticks = if (es_movil()) 3 else NULL, tickangle = 0),
@@ -1666,14 +1774,16 @@ server <- function(input, output, session) {
             customdata = paste0(fmt_signo(d$pct, 1, " %"), " · ", fmt_signo(d$dif, 0), " personas<br>",
                                 fmt_num(d$total), " personas afiliadas"),
             hovertemplate = "%{y}: %{customdata}<extra></extra>") |>
+      add_trace(data = d[d$y < 0, ], x = 0, y = ~factor(etq, levels = d$etq), type = "scatter", mode = "text",
+                text = ~paste0("  ", fmt_signo(y, if (v$uni == "abs") 0 else 1), suf), textposition = "middle right",
+                textfont = list(size = if (movil) 9.5 else 11, color = "#444"), hoverinfo = "skip", showlegend = FALSE,
+                inherit = FALSE) |>
       maquetar(paste0("Afiliación por sección · ", desde, " · ", nombre_terr(terr()), " · ", etiqueta_mes(per()))) |>
       layout(yaxis = list(title = "", tickfont = list(size = if (movil) 9 else 11)),
              xaxis = list(title = "", tickformat = if (v$uni == "abs") ",.0f" else ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E",
                           range = range(c(0, d$y)) + c(-0.05, 0.3) * diff(range(c(0, d$y))) + c(0, if (max(d$y) <= 0) 0.25 * diff(range(c(0, d$y))) else 0),
                           nticks = if (movil) 4 else NULL),
-             annotations = lapply(which(d$y < 0), function(k) list(
-               x = 0, y = d$etq[k], xref = "x", yref = "y", xanchor = "left", xshift = 4, showarrow = FALSE,
-               text = paste0(fmt_signo(d$y[k], if (v$uni == "abs") 0 else 1), suf), font = list(size = if (movil) 9.5 else 11, color = "#444"))),
+
              hovermode = "closest", margin = if (movil) list(l = 120, r = 45, b = 30) else list(l = 290, r = 70, b = 40))
   })
 
