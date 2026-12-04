@@ -1034,11 +1034,9 @@ ui <- page_navbar(
           seccion("Paro registrado"),
           trio("g_res_paro", "g_res_vm_paro", "g_res_va_paro"),
           seccion("Afiliación y paro por sector"),
-          par_var("g_res_sec_m", "g_res_sec_a", "430px"),
-          par_var("g_res_psec_m", "g_res_psec_a", "300px"),
-          nota("Variación en personas. Afiliación: las 5 secciones de actividad que más suben y las 5 que más bajan (todos los regímenes). ",
-               "Paro: por el sector de la última actividad. ",
-               "En 2026 la interanual se mide desde enero, primer mes con la CNAE-2025, para no comparar con la CNAE-2009."),
+          par_var("g_res_sec_m", "g_res_psec_m", "360px"),
+          nota("Variación mensual en personas. Afiliación: si sube en el total, las 5 secciones de actividad que más suben; ",
+               "si baja, las 5 que más bajan (todos los regímenes). Paro: por el sector de la última actividad."),
           seccion("Afiliación y paro por territorio"),
           par_var("g_res_disp_m", "g_res_disp_a", "440px"),
           nota("Barras: territorio elegido. Línea de puntos: territorio de comparación (solo en %). ",
@@ -1502,8 +1500,9 @@ server <- function(input, output, session) {
     else paste0(que, " · desde ", mes_largo(base), " (personas) · ", etiqueta_mes(per()))
   }
   # Barras horizontales ordenadas; verde lo que es buena noticia y rojo lo que no
+  # nombres y v en el orden en que se leen, de arriba abajo
   barras_rank <- function(nombres, v, titulo, sube_bien) {
-    o <- order(v); nombres <- nombres[o]; v <- v[o]
+    nombres <- rev(nombres); v <- rev(v)   # plotly dibuja el primer nivel abajo
     bueno <- if (sube_bien) v >= 0 else v <= 0
     movil <- es_movil()
     etq <- if (movil) vapply(nombres, function(x) paste(strwrap(x, 22), collapse = "<br>"), "") else nombres
@@ -1532,11 +1531,14 @@ server <- function(input, output, session) {
     if (!length(a) || !length(b)) return(grafico_vacio("Sin datos por sección para este mes"))
     com <- intersect(names(a), names(b)); d <- a[com] - b[com]
     d <- d[is.finite(d)]
-    sube <- head(sort(d[d > 0], decreasing = TRUE), n); baja <- head(sort(d[d < 0]), n)
-    sel <- c(sube, baja); if (!length(sel)) return(grafico_vacio())
+    # Según el sentido del total: si sube, las n que más suben; si baja, las n que más bajan.
+    # Siempre de mayor a menor variación
+    tot <- dato(terr(), "afiliacion", per()); sube_tot <- is.null(tot) || is.na(tot$var_m_abs) || tot$var_m_abs >= 0
+    sel <- if (sube_tot) head(sort(d[d > 0], decreasing = TRUE), n) else head(sort(d[d < 0]), n)
+    if (!length(sel)) return(grafico_vacio())
     et <- etiquetas_secciones[etiquetas_secciones$cnae == cnae_de(per()), ]
     barras_rank(et$etiqueta_seccion[match(names(sel), et$seccion)], unname(sel),
-                titulo_base(tp, base, "Afiliación por sección"), TRUE)
+                titulo_base(tp, base, paste0("Afiliación: las ", n, " secciones que más ", if (sube_tot) "suben" else "bajan")), TRUE)
   }
   # Paro: todos los sectores (por la actividad del último empleo) y quienes no tenían empleo anterior
   rank_sectores_paro <- function(tp) {
@@ -1545,14 +1547,15 @@ server <- function(input, output, session) {
                                                    ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
     pt <- px(terr(), sectores$paro); a <- pt$valor[pt$periodo == per()][match(sectores$paro, pt$indicador[pt$periodo == per()])]
     b <- pt$valor[pt$periodo == base][match(sectores$paro, pt$indicador[pt$periodo == base])]
-    v <- a - b; if (all(is.na(v))) return(grafico_vacio())
-    barras_rank(sectores$sector[!is.na(v)], v[!is.na(v)], titulo_base(tp, base, "Paro por sector"), FALSE)
+    v <- a - b; ok <- !is.na(v); if (!any(ok)) return(grafico_vacio())
+    nom <- sectores$sector[ok]; v <- v[ok]
+    # Si el paro total sube, de lo que más a lo que menos sube; si baja, de lo que más a lo que menos baja
+    tot <- dato(terr(), "paro", per()); sube_tot <- is.null(tot) || is.na(tot$var_m_abs) || tot$var_m_abs >= 0
+    o <- order(v, decreasing = sube_tot)
+    barras_rank(nom[o], v[o], titulo_base(tp, base, "Paro por sector"), FALSE)
   }
-  for (tp in c("m", "a")) local({
-    tp <- tp
-    output[[paste0("g_res_sec_", tp)]] <- cachea(renderPlotly(rank_secciones(tp)), tp)
-    output[[paste0("g_res_psec_", tp)]] <- cachea(renderPlotly(rank_sectores_paro(tp)), tp)
-  })
+  output$g_res_sec_m <- cachea(renderPlotly(rank_secciones("m")), "m")
+  output$g_res_psec_m <- cachea(renderPlotly(rank_sectores_paro("m")), "m")
 
   # Dispersión: variación de la afiliación (eje x) frente a la del paro (eje y) de cada
   # comunidad (o provincia, en el análisis provincial). Abajo a la derecha, más empleo y
