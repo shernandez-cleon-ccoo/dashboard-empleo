@@ -18,6 +18,8 @@ urls_ss_pxweb <- list(
   ext_sec09 = "https://w6.seg-social.es/PXWeb/sq/616a5487-f3c2-4f9e-9814-f5009d0a4330",  # extranjeros por sección CNAE-2009
   ext_sec25 = "https://w6.seg-social.es/PXWeb/sq/362ed329-6e07-4782-b53e-a54fa14eb94e"   # extranjeros por sección CNAE-2025
 )
+# Afiliación media por país de nacionalidad, sexo y edad (solo total de España)
+url_ss_pxweb_paises <- "https://w6.seg-social.es/PXWeb/sq/3ca8e0cd-0e6e-496a-a435-3e8817d301f2"
 
 # ── Seguridad Social: respaldo con los Excel mensuales ───────────────
 # Solo se usan si PXWeb todavía no tiene el último mes. El enlace del Excel
