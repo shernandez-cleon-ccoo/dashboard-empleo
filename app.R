@@ -1194,9 +1194,11 @@ ui <- page_navbar(
                                                "Variación interanual (%)", "Variación interanual (personas)", "Reparto entre secciones (%)")))
           ),
           fluidRow(caja(plotlyOutput("g_ext_secciones", height = "600px"))),
-          nota("Secciones: desde 2022. El Régimen General incluye los sistemas especiales agrario (en Agricultura) ",
-               "y de hogar (en Hogares). Hasta 2025 las secciones son las de la CNAE-2009 y desde 2026 las de la CNAE-2025; ",
-               "nunca se comparan entre sí.")
+          nota("Datos desde 2012. «Régimen General» incluye a las personas del Sistema Especial Agrario, que aparecen ",
+               "en Agricultura, y a las del Sistema Especial de Hogar, que aparecen en Actividades de los hogares. ",
+               "En 2026 la clasificación de actividades cambió (de la CNAE-2009 a la CNAE-2025) y las secciones ",
+               "ya no son las mismas, así que no se comparan meses de antes y de después del cambio: durante 2026 ",
+               "las variaciones se calculan frente a enero de 2026, no frente al mismo mes del año anterior.")
         ),
 
         # ── PERFIL DEL PARO ──────────────────────────────────────────
@@ -1928,7 +1930,7 @@ server <- function(input, output, session) {
     agrega <- function(p) sx(terr()) |> filter(periodo == p, regimen %in% regs) |>
       group_by(seccion) |> summarise(total = sum(total, na.rm = TRUE), .groups = "drop")
     d <- agrega(per())
-    if (!nrow(d)) return(grafico_vacio("Sin datos por sección para este mes (desde 2022)"))
+    if (!nrow(d)) return(grafico_vacio("Sin datos por sección para este mes (desde 2012)"))
     base <- if (v$per == "m") per() %m-% months(1) else per() %m-% months(12)
     if (cnae_de(base) != cnae_de(per())) base <- if (v$per == "m") per() else max(base, cambio_cnae)
     if (base == per()) return(grafico_vacio(paste0("Sin variación por sección en ", mes_largo(per()),
@@ -2080,7 +2082,7 @@ server <- function(input, output, session) {
     agrega <- function(p) sx(terr()) |> filter(periodo == p, regimen %in% regs) |>
       group_by(seccion) |> summarise(extranjera = sum(extranjera, na.rm = TRUE), total = sum(total, na.rm = TRUE), .groups = "drop")
     d <- agrega(per_ext())
-    if (!nrow(d) || all(d$extranjera == 0)) return(grafico_vacio("Sin datos por sección para este mes (desde 2022)"))
+    if (!nrow(d) || all(d$extranjera == 0)) return(grafico_vacio("Sin datos por sección para este mes (desde 2012)"))
     # Base de la variación: hace un año si la CNAE es la misma; si no, el primer
     # mes de la CNAE vigente (enero de 2026). Nunca se mezclan clasificaciones.
     base <- per_ext() %m-% months(12)
