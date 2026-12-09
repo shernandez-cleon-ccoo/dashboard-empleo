@@ -255,6 +255,7 @@ cargar_datos <- function() {
   datos <<- readRDS(ruta_panel)
   panel <<- completar_panel(datos$panel)
   secciones <<- datos$secciones
+  paises    <<- datos$paises
   # Índices para no recorrer el panel entero (casi un millón de filas) en cada consulta
   indice    <<- split(seq_len(nrow(panel)), paste(panel$id, panel$indicador, sep = "|"))
   indice_id <<- split(seq_len(nrow(panel)), panel$id)
@@ -1172,8 +1173,25 @@ ui <- page_navbar(
                    caja(ancho = 6, plotlyOutput("g_ext_va", height = "320px"))),
           fluidRow(caja(ancho = 6, plotlyOutput("g_ext_peso", height = "320px")),
                    caja(ancho = 6, plotlyOutput("g_ext_peso_mujeres", height = "320px"))),
-          seccion("Por origen"),
+          seccion("Por origen y sexo"),
           fluidRow(caja(plotlyOutput("g_ext_origen", height = "300px"))),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_ext_ue_sexo", height = "300px")),
+                   caja(ancho = 6, plotlyOutput("g_ext_no_ue_sexo", height = "300px"))),
+          fluidRow(caja(plotlyOutput("g_ext_peso_mujeres_origen", height = "300px"))),
+          seccion("Autónomos y autónomas"),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_ext_autonomos", height = "300px")),
+                   caja(ancho = 6, plotlyOutput("g_ext_peso_autonomos", height = "300px"))),
+          nota("Autónomos/as: Régimen Especial de Trabajadores Autónomos, incluido el Sistema Especial ",
+               "de Trabajadores Agrarios por cuenta propia (SETA). El peso se calcula sobre el total de ",
+               "personas afiliadas a ese régimen en el mismo territorio."),
+          seccion("Por nacionalidad y edad · España"),
+          fluidRow(caja(ancho = 6, plotlyOutput("g_ext_paises", height = "380px")),
+                   caja(ancho = 6, plotlyOutput("g_ext_paises_serie", height = "380px"))),
+          par_var("g_ext_paises_m", "g_ext_paises_a", "380px"),
+          fluidRow(caja(plotlyOutput("g_ext_edad", height = "260px"))),
+          nota("La Seguridad Social solo publica el país de nacionalidad y la edad de la afiliación extranjera ",
+               "para el total de España, no por comunidad ni provincia: estos gráficos son siempre de España, ",
+               "sea cual sea el territorio elegido. Personas extranjeras: total de la afiliación menos la de nacionalidad española."),
           seccion("Por territorio"),
           ui_mapa("map_ext"),
           seccion("Por sección de actividad"),
@@ -2040,6 +2058,97 @@ server <- function(input, output, session) {
   output$g_ext_origen <- renderPlotly(paneles_ind(c("afil_ext_ue", "afil_ext_no_ue"), c("Unión Europea", "Fuera de la UE"),
                                                   "#16A085", titulo = "Afiliación extranjera por origen") |> marca_pendiente())
 
+
+  # Origen por sexo
+  output$g_ext_ue_sexo <- renderPlotly({
+    dm <- s1(terr(), "afil_ext_ue_mujeres"); dh <- s1(terr(), "afil_ext_ue_hombres")
+    if (!nrow(dm)) return(grafico_vacio())
+    por_sexo(dm, dh, "Unión Europea por sexo") |> marca_pendiente()
+  })
+  output$g_ext_no_ue_sexo <- renderPlotly({
+    dm <- s1(terr(), "afil_ext_no_ue_mujeres"); dh <- s1(terr(), "afil_ext_no_ue_hombres")
+    if (!nrow(dm)) return(grafico_vacio())
+    por_sexo(dm, dh, "Fuera de la UE por sexo") |> marca_pendiente()
+  })
+  output$g_ext_peso_mujeres_origen <- renderPlotly({
+    du <- s1(terr(), "peso_mujeres_ext_ue"); dn <- s1(terr(), "peso_mujeres_ext_no_ue")
+    if (!nrow(du)) return(grafico_vacio())
+    plot_ly() |> linea(du, "Unión Europea", "#1F5A96", dec = 1, sufijo = " %") |>
+      linea(dn, "Fuera de la UE", "#16A085", dec = 1, sufijo = " %") |>
+      maquetar(paste("Peso de las mujeres según origen (%) ·", nombre_terr(terr())), fechas = du$periodo, formato_y = ",.1f") |>
+      marca_pendiente()
+  })
+  # Autónomos/as
+  output$g_ext_autonomos <- renderPlotly(nivel_tc("afil_ext_autonomos", "Autónomos/as extranjeros/as", "#16A085") |> marca_pendiente())
+  output$g_ext_peso_autonomos <- renderPlotly(lineas_tc("peso_ext_autonomos", "Peso de las personas extranjeras entre autónomos/as (%)") |> marca_pendiente())
+
+  # Nacionalidad y edad (solo hay dato para el total de España)
+  hay_paises <- function() !is.null(paises) && nrow(paises) > 0
+  per_paises <- reactive({
+    req(hay_paises()); p <- paises$periodo[paises$periodo <= per()]
+    if (length(p)) max(p) else min(paises$periodo)
+  })
+  no_paises <- c("Total personas extranjeras", "España", "No consta", "Apátrida")
+  top_paises <- function(n = 10) {
+    paises |> filter(periodo == per_paises(), !pais %in% no_paises) |> arrange(desc(total)) |> head(n)
+  }
+  tit_paises <- function(txt) paste0(txt, " · España · ", etiqueta_mes(per_paises()))
+  output$g_ext_paises <- renderPlotly({
+    if (!hay_paises()) return(grafico_vacio("Sin datos por nacionalidad"))
+    t <- top_paises(10)
+    tot <- paises$total[paises$periodo == per_paises() & paises$pais == "Total personas extranjeras"][1]
+    nm <- rev(t$pais); v <- rev(t$total)
+    plot_ly(y = factor(nm, levels = nm), x = v, type = "bar", orientation = "h", marker = list(color = "#16A085"),
+            text = fmt_num(v), textposition = "outside", cliponaxis = FALSE, textfont = list(size = 11),
+            customdata = paste0(nm, ": ", fmt_num(v), " personas · ", fmt_num(100 * v / tot, 1), " % de la afiliación extranjera · ",
+                                fmt_num(100 * rev(t$mujeres) / v, 1), " % mujeres"),
+            hovertemplate = "%{customdata}<extra></extra>") |>
+      maquetar(tit_paises("Principales nacionalidades")) |>
+      layout(yaxis = list(title = ""), xaxis = list(title = "", tickformat = ",.0f", range = c(0, max(v) * 1.22)),
+             hovermode = "closest", showlegend = FALSE, margin = list(l = if (es_movil()) 90 else 130, r = 20))
+  })
+  output$g_ext_paises_serie <- renderPlotly({
+    if (!hay_paises()) return(grafico_vacio("Sin datos por nacionalidad"))
+    top <- top_paises(6)$pais
+    p <- plot_ly()
+    for (k in seq_along(top)) {
+      d <- paises |> filter(pais == top[k], periodo <= per_paises(), periodo >= desde()) |> arrange(periodo) |>
+        transmute(periodo, y = total) |> filtro_mes()
+      p <- p |> linea(d, top[k], paleta[k])
+    }
+    maquetar(p, tit_paises("Evolución de las seis principales"), fechas = d$periodo)
+  })
+  var_paises <- function(meses) {
+    if (!hay_paises()) return(grafico_vacio("Sin datos por nacionalidad"))
+    t <- top_paises(10); b <- per_paises() %m-% months(meses)
+    ant <- paises |> filter(periodo == b)
+    v <- t$total - ant$total[match(t$pais, ant$pais)]
+    if (all(is.na(v))) return(grafico_vacio("Sin datos del periodo anterior"))
+    barras_rank(t$pais, v, tit_paises(paste0("Principales nacionalidades · variación ",
+                                             if (meses == 1) "mensual" else "interanual", " (personas)")), sube_bien = TRUE)
+  }
+  output$g_ext_paises_m <- renderPlotly(var_paises(1))
+  output$g_ext_paises_a <- renderPlotly(var_paises(12))
+  output$g_ext_edad <- renderPlotly({
+    if (!hay_paises()) return(grafico_vacio("Sin datos por edad"))
+    d <- paises |> filter(periodo == per_paises(), pais %in% c("Total personas extranjeras", "España"))
+    tramos <- c(menos35 = "Menos de 35 años", de35a54 = "De 35 a 54 años", mas54 = "Más de 54 años")
+    grupos <- c("Total personas extranjeras" = "Personas extranjeras", "España" = "Personas españolas")
+    p <- plot_ly()
+    for (g in names(grupos)) {
+      x <- d[d$pais == g, ]; pct <- 100 * unlist(x[names(tramos)]) / x$total
+      for (k in seq_along(tramos)) p <- p |> add_trace(y = grupos[[g]], x = pct[k], type = "bar", orientation = "h",
+        name = tramos[[k]], legendgroup = tramos[[k]], showlegend = g == names(grupos)[1],
+        marker = list(color = c("#7FB3D5", "#1F5A96", "#0B2E4F")[k]),
+        text = paste0(fmt_num(pct[k], 1), " %"), textposition = "inside", insidetextanchor = "middle",
+        textfont = list(color = "white", size = 12),
+        hovertemplate = paste0(grupos[[g]], " · ", tramos[[k]], ": ", fmt_num(pct[k], 1), " %<extra></extra>"))
+    }
+    maquetar(p, tit_paises("Reparto por edad (%)")) |>
+      layout(barmode = "stack", hovermode = "closest", xaxis = list(title = "", range = c(0, 100), ticksuffix = " %"),
+             yaxis = list(title = "", categoryorder = "array", categoryarray = rev(unname(grupos))),
+             legend = list(orientation = "h", x = 0, y = -0.25), margin = list(l = if (es_movil()) 100 else 150))
+  })
 
   # Secciones de actividad
   output$g_ext_secciones <- renderPlotly({
