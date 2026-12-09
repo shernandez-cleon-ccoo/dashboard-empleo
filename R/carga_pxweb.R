@@ -149,42 +149,6 @@ procesar_pxweb_ext_seccion <- function(path) {
   filas_secciones_pxweb(d, "sec_ext", filtro_col = "TOTAL UE Y NO UE$")
 }
 
-#' Afiliación media por país de nacionalidad, sexo y edad (solo para el total de España:
-#' la Seguridad Social no publica el país por comunidad ni por provincia).
-#' Salida: periodo | pais | total | mujeres | hombres | menos35 | de35a54 | mas54
-#' «Total personas extranjeras» = TOTAL − España (incluye «No consta», como hace la TGSS).
-procesar_pxweb_paises <- function(path) {
-  txt <- iconv(readLines(path, encoding = "latin1", warn = FALSE), from = "latin1", to = "UTF-8")
-  cab <- grep('^"Per[ií]odo";', txt)[1]
-  if (is.na(cab)) stop("no encuentro la cabecera «Periodo»")
-  d <- utils::read.table(text = txt[cab:length(txt)], sep = ";", dec = ".", header = TRUE, quote = "\"",
-                         check.names = FALSE, colClasses = "character", na.strings = c("", "..", "-"), fill = TRUE)
-  num <- function(p) { x <- suppressWarnings(as.numeric(d[[grep(p, names(d))[1]]])); x[is.na(x)] <- 0; x }
-  out <- tibble::tibble(
-    periodo = as.Date(paste0(substr(d[[1]], 1, 4), "-", substr(d[[1]], 5, 6), "-01")),
-    pais    = trimws(sub("^\\d+\\.\\s*", "", d[[2]])),
-    total   = num("^TOTAL SEXO TOTAL EDAD$"), mujeres = num("^Mujer TOTAL EDAD$"), hombres = num("^Var.n TOTAL EDAD$"),
-    menos35 = num("^TOTAL SEXO Menos de 35"), de35a54 = num("^TOTAL SEXO Entre 35 y 54"), mas54 = num("^TOTAL SEXO M.s de 54"))
-  out <- out[!is.na(out$periodo), ]
-  tot <- out[toupper(out$pais) == "TOTAL", ]; esp <- out[out$pais == "España", ]
-  if (!nrow(tot) || !nrow(esp)) stop("faltan las filas TOTAL o España")
-  esp <- esp[match(tot$periodo, esp$periodo), ]
-  ext <- tot; ext$pais <- "Total personas extranjeras"
-  for (c in c("total", "mujeres", "hombres", "menos35", "de35a54", "mas54")) ext[[c]] <- tot[[c]] - esp[[c]]
-  out$pais[out$pais == "NO CONSTA"] <- "No consta"
-  dplyr::bind_rows(ext, out[toupper(out$pais) != "TOTAL", ])
-}
-cargar_ext_paises <- function(forzar = TRUE) {
-  dir <- file.path("data_raw", "pxweb"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
-  message("· Seguridad Social (PXWeb): extranjeros por país")
-  x <- con_cache(url_ss_pxweb_paises, dir, "pxweb_ext_paises", ".csv", forzar = forzar, procesar = procesar_pxweb_paises)
-  if (is.null(x)) {
-    aviso <- "No se ha podido leer la tabla de afiliación extranjera por país (PXWeb)"
-    message("⚠ ", aviso); if (nzchar(Sys.getenv("GITHUB_ACTIONS"))) cat("::warning::", aviso, "\n", sep = "")
-  }
-  x
-}
-
 #' Descarga las tablas (siempre: cada consulta trae la serie entera) y las
 #' procesa. Si una descarga falla, se usa la última versión guardada en caché.
 cargar_ss_pxweb <- function(forzar = TRUE) {

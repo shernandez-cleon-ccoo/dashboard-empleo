@@ -74,7 +74,6 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   sepe  <- cargar_sepe()
 
   resultado <- construir_panel(list(ss_px, ss_xl, sepe))
-  resultado$paises <- tryCatch(cargar_ext_paises(), error = function(e) { message("✖ Extranjeros por país: ", conditionMessage(e)); NULL })
   tmp <- paste0(ruta_panel, ".tmp")
   saveRDS(c(resultado, list(actualizado = Sys.time(), version_cache = version_cache)), tmp)
   file.rename(tmp, ruta_panel)   # la app nunca lee un fichero a medio escribir
