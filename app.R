@@ -1087,8 +1087,6 @@ ui <- page_navbar(
                    valueBoxOutput("kpi_afil_ext", 4),
                    valueBoxOutput("kpi_paro", 4), valueBoxOutput("kpi_paro_muj", 4), valueBoxOutput("kpi_paro_ext", 4)),
           fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
-          nota("Variación mensual del mismo mes en cada año. En color, el año actual: verde si va mejor que lo habitual y rojo si va peor. ",
-               "Línea discontinua: lo habitual (mediana de los años anteriores, sin 2020)."),
           seccion("Afiliación a la Seguridad Social"),
           trio("g_res_afil", "g_res_vm_afil", "g_res_va_afil"),
           seccion("Paro registrado"),
@@ -1097,12 +1095,18 @@ ui <- page_navbar(
           par_var("g_res_sec_m", "g_res_psec_m", "360px"),
           nota("Variación mensual en personas. Afiliación: si sube en el total, las 5 secciones de actividad que más suben; ",
                "si baja, las 5 que más bajan (todos los regímenes). Paro: por el sector de la última actividad."),
-          seccion("Afiliación y paro por colectivo"),
-          par_var("g_res_col_afil", "g_res_col_paro", "330px"),
-          nota("Variación mensual de cada grupo, en personas. Entre paréntesis, lo que pesa el grupo en el total: si su parte de la variación ",
-               "es mucho mayor que su peso, es ese grupo el que explica el movimiento."),
+          seccion("Afiliación y paro por sexo"),
+          par_var("g_res_sexo_afil", "g_res_sexo_paro", "260px"),
+          seccion("Afiliación y paro por edad"),
+          par_var("g_res_edad_afil", "g_res_edad_paro", "260px"),
+          seccion("Afiliación y paro por nacionalidad"),
+          par_var("g_res_nac_afil", "g_res_nac_paro", "260px"),
           seccion("Afiliación por régimen y tipo de contrato"),
-          fluidRow(caja(uiOutput("t_res_regimen"))),
+          par_var("g_res_reg", "g_res_ctr", "290px"),
+          nota("Rosco: peso de cada grupo en el total del mes. Barras: variación mensual en personas. ",
+               "Si un grupo explica mucha más variación de lo que pesa, es ese grupo el que mueve el total. ",
+               "Afiliación de personas españolas: total menos extranjeras. Régimen General: incluye los sistemas especiales ",
+               "agrario y de hogar. Tipo de contrato: Régimen General sin sistemas especiales."),
           seccion("Afiliación y paro por territorio"),
           par_var("g_res_disp_m", "g_res_disp_a", "440px"),
           nota("Barras: territorio elegido. Línea de puntos: territorio de comparación (solo en %). ",
@@ -1567,36 +1571,91 @@ server <- function(input, output, session) {
   })
 
 
-  # ── ¿Quién explica la variación? Variación de cada grupo y su peso en el total ─
-  colectivos_mes <- function(grupos, total_ind, nombre, sube_bien) {
-    m <- per(); tot <- dato(terr(), total_ind, m)
-    filas <- lapply(names(grupos), function(i) { r <- dato(terr(), i, m)
-      if (is.null(r) || is.na(r$var_m_abs)) NULL else data.frame(nom = grupos[[i]], v = r$var_m_abs, peso = 100 * r$valor / tot$valor) })
-    d <- do.call(rbind, Filter(Negate(is.null), filas))
-    if (is.null(d) || !nrow(d) || is.null(tot)) return(grafico_vacio())
-    bueno <- if (sube_bien) d$v >= 0 else d$v <= 0
-    # El peso de cada grupo en el total va en la etiqueta: así se ve si la variación le corresponde
-    etq <- rev(paste0(d$nom, " <span style='color:#8A949C'>(", fmt_num(d$peso, 0), " %)</span>")); nomb <- rev(d$nom)
-    v <- rev(d$v); peso <- rev(d$peso); bueno <- rev(bueno)
-    plot_ly(y = factor(etq, levels = etq), x = v, type = "bar", orientation = "h", marker = list(color = ifelse(bueno, col_bueno, col_malo)),
-            text = ifelse(v >= 0, fmt_signo(v), ""), textposition = "outside", cliponaxis = FALSE, textfont = list(size = 11),
-            customdata = paste0(nomb, ": ", fmt_signo(v), " personas · son el ", fmt_num(peso, 1), " % del total"),
-            hovertemplate = "%{customdata}<extra></extra>", showlegend = FALSE) |>
-      add_trace(x = rep(0, sum(v < 0)), y = factor(etq[v < 0], levels = etq), type = "scatter", mode = "text",
-                text = paste0("  ", fmt_signo(v[v < 0])), textposition = "middle right",
-                textfont = list(size = 11, color = "#444"), hoverinfo = "skip", showlegend = FALSE, inherit = FALSE) |>
-      maquetar(paste0(nombre, " por colectivo (personas) · ", etiqueta_mes(m))) |>
-      layout(yaxis = list(title = "", ticksuffix = "  "), hovermode = "closest", margin = list(l = 10),
-             xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE",
-                          range = range(c(0, v)) + c(-0.05, 0.22) * diff(range(c(0, v))) +
-                                  c(0, if (max(v) <= 0) 0.2 * diff(range(c(0, v))) else 0)))
+  # ── Colectivos, régimen y contrato: rosco con el peso y barras con la variación mensual ─
+  # grupos: indicador = c(etiqueta, color). «afil_espanola» = afiliación − afiliación extranjera.
+  dato_grupo <- function(i, m) {
+    if (i != "afil_espanola") return(dato(terr(), i, m))
+    a <- dato(terr(), "afiliacion", m); e <- dato(terr(), "afil_extranjera", m)
+    if (is.null(a) || is.null(e)) return(NULL)
+    v <- a$valor - e$valor; va <- a$var_m_abs - e$var_m_abs
+    list(valor = v, var_m_abs = va, var_m_pct = 100 * va / (v - va))
   }
-  output$g_res_col_afil <- cachea(renderPlotly(colectivos_mes(
-    c(afil_mujeres = "Mujeres", afil_hombres = "Hombres", afil_menores25 = "Menores de 25 años", afil_25ymas = "25 años y más",
-      afil_extranjera = "Extranjeros/as"), "afiliacion", "Afiliación", TRUE)), "a")
-  output$g_res_col_paro <- cachea(renderPlotly(colectivos_mes(
-    c(paro_mujeres = "Mujeres", paro_hombres = "Hombres", paro_menores25 = "Menores de 25 años", paro_25ymas = "25 años y más",
-      paro_espanoles = "Españoles/as", paro_extranjeros = "Extranjeros/as"), "paro", "Paro", FALSE)), "p")
+  rosco_var <- function(grupos, titulo, sube_bien, mes_ext = FALSE) {
+    m <- per()
+    # Si el dato de extranjeros/as aún no está, el rosco usa su último mes y la variación queda pendiente
+    pend <- mes_ext && is.null(dato(terr(), "afil_extranjera", m))
+    mp <- if (pend) per_ext() else m
+    d <- do.call(rbind, lapply(names(grupos), function(i) {
+      r <- dato_grupo(i, mp); r2 <- if (pend) NULL else r
+      data.frame(nom = grupos[[i]][1], col = grupos[[i]][2], corto = grupos[[i]][if (length(grupos[[i]]) > 2) 3 else 1], valor = if (is.null(r)) NA else r$valor,
+                 v = if (is.null(r2)) NA else r2$var_m_abs, vp = if (is.null(r2)) NA else r2$var_m_pct)
+    }))
+    if (all(is.na(d$valor))) return(grafico_vacio())
+    d$peso <- 100 * d$valor / sum(d$valor, na.rm = TRUE)
+    yy <- factor(d$nom, levels = rev(d$nom))
+    mov <- isTRUE(es_movil()); fs <- if (mov) 10 else 11
+    tit <- if (pend) paste0(titulo, " (peso de ", etiqueta_mes(mp), ")") else titulo
+    # Tres zonas: rosco | nombres de los grupos | barras de variación
+    p <- plot_ly() |>
+      add_pie(labels = d$nom, values = d$valor, hole = 0.55, sort = FALSE, direction = "clockwise",
+              marker = list(colors = d$col, line = list(color = "white", width = 2)),
+              text = ifelse(d$peso >= 5, paste0(fmt_num(d$peso, 1), " %"), ""),
+              textinfo = "text", textposition = "inside", insidetextorientation = "horizontal",
+              textfont = list(size = fs, color = "white"),
+              customdata = paste0(d$nom, ": ", fmt_num(d$valor), " personas · ", fmt_num(d$peso, 1), " % del total"),
+              hovertemplate = "%{customdata}<extra></extra>", domain = list(x = c(0, if (mov) 0.27 else 0.3), y = c(0.02, 0.98)), showlegend = FALSE) |>
+      add_trace(x = rep(1, nrow(d)), y = yy, xaxis = "x2", type = "scatter", mode = "text",
+                text = paste0(if (mov) d$corto else d$nom, " <span style='color:", d$col, "'>\u25A0</span>  "),
+                textposition = "middle left", textfont = list(size = if (mov) fs else fs + 1, color = "#3A4550"),
+                customdata = paste0(d$nom, ": ", fmt_num(d$peso, 1), " % del total"),
+                hovertemplate = "%{customdata}<extra></extra>", showlegend = FALSE)
+    if (pend) {
+      p <- p |> add_trace(x = rep(0, nrow(d)), y = yy, type = "scatter", mode = "text", text = "Pendiente de publicar",
+                          textposition = "middle right", textfont = list(size = fs, color = "#B7791F"),
+                          hoverinfo = "skip", showlegend = FALSE)
+      rx <- c(0, 4)
+    } else {
+      v <- d$v; bueno <- if (sube_bien) v >= 0 else v <= 0
+      p <- p |> add_trace(y = yy, x = v, type = "bar", orientation = "h",
+                          marker = list(color = ifelse(bueno, col_bueno, col_malo)),
+                          text = ifelse(v >= 0, fmt_signo(v), ""), textposition = "outside", cliponaxis = FALSE,
+                          textfont = list(size = fs),
+                          customdata = paste0(d$nom, ": ", fmt_signo(v), " personas en el mes (", fmt_signo(d$vp, 1), " %)"),
+                          hovertemplate = "%{customdata}<extra></extra>", showlegend = FALSE) |>
+        add_trace(x = rep(0, sum(v < 0, na.rm = TRUE)), y = yy[which(v < 0)], type = "scatter", mode = "text",
+                  text = paste0("  ", fmt_signo(v[which(v < 0)])), textposition = "middle right",
+                  textfont = list(size = fs, color = "#444"), hoverinfo = "skip", showlegend = FALSE)
+      r <- range(c(0, v), na.rm = TRUE); w <- diff(r); if (w == 0) w <- 1
+      rx <- r + c(-0.05, 0.3) * w + c(0, if (r[2] <= 0) 0.4 * w else 0)
+    }
+    p |> maquetar(paste0(tit, " · ", nombre_terr(terr()), " · ", etiqueta_mes(m))) |>
+      layout(hovermode = "closest", margin = list(l = 4, r = 22),
+             xaxis2 = list(domain = c(if (mov) 0.28 else 0.31, if (mov) 0.63 else 0.6), range = c(0, 1), visible = FALSE, fixedrange = TRUE),
+             xaxis = list(domain = c(if (mov) 0.65 else 0.62, 1), title = "", tickformat = ",.0f", range = rx, zeroline = TRUE,
+                          zerolinecolor = "#9AA5AE", showticklabels = !pend, showgrid = !pend, nticks = 4, tickangle = 0,
+                          tickfont = list(size = fs - 1)),
+             yaxis = list(title = "", showticklabels = FALSE, anchor = "x"))
+  }
+  g_sexo <- function(pre) setNames(list(c("Mujeres", "#8E44AD"), c("Hombres", "#16A085")), paste0(pre, c("_mujeres", "_hombres")))
+  g_edad <- function(pre) setNames(list(c("Menores de 25", "#7FB3D5"), c("25 y más", "#1F5A96")),
+                                   paste0(pre, c("_menores25", "_25ymas")))
+  output$g_res_sexo_afil <- cachea(renderPlotly(rosco_var(g_sexo("afil"), "Afiliación por sexo", TRUE)), "sa")
+  output$g_res_sexo_paro <- cachea(renderPlotly(rosco_var(g_sexo("paro"), "Paro por sexo", FALSE)), "sp")
+  output$g_res_edad_afil <- cachea(renderPlotly(rosco_var(g_edad("afil"), "Afiliación por edad", TRUE)), "ea")
+  output$g_res_edad_paro <- cachea(renderPlotly(rosco_var(g_edad("paro"), "Paro por edad", FALSE)), "ep")
+  output$g_res_nac_afil <- cachea(renderPlotly(rosco_var(
+    list(afil_espanola = c("Españoles/as", "#1F5A96"), afil_extranjera = c("Extranjeros/as", "#F39C12")),
+    "Afiliación por nacionalidad", TRUE, mes_ext = TRUE)), "na")
+  output$g_res_nac_paro <- cachea(renderPlotly(rosco_var(
+    list(paro_espanoles = c("Españoles/as", "#1F5A96"), paro_extranjeros = c("Extranjeros/as", "#F39C12")),
+    "Paro por nacionalidad", FALSE)), "np")
+  output$g_res_reg <- cachea(renderPlotly(rosco_var(
+    list(afil_general = c("R. General", "#1F5A96"), afil_autonomos = c("Autónomos/as", "#F39C12"),
+         afil_mar_carbon = c("Mar y carbón", "#90C057")), "Afiliación por régimen", TRUE)), "rg")
+  output$g_res_ctr <- cachea(renderPlotly(rosco_var(
+    list(afil_ctr_indef_perm = c("Indef. permanentes", "#1F5A96", "Indef. perm."), afil_ctr_fijo_disc = c("Fijos discontinuos", "#6BAED6", "Fijos disc."),
+         afil_ctr_temporal = c("Temporales", "#F39C12"), afil_ctr_otros = c("Otros", "#B0B8BF")),
+    "Afiliación por tipo de contrato", TRUE)), "ct")
 
   # ── Resumen por sectores: variación en personas ─────────────────
   # Mes de comparación sin mezclar CNAE: la mensual de enero de 2026 no existe y la interanual
@@ -1844,7 +1903,6 @@ server <- function(input, output, session) {
         tags$tbody(cuerpo))))
   }
   output$t_afil_regimen <- renderUI(tabla_regimen())
-  output$t_res_regimen <- cachea(renderUI(tabla_regimen()))
 
   # Edad
   output$g_afil_edad <- renderPlotly(paneles_ind(c("afil_menores25", "afil_25_54", "afil_55ymas"),
