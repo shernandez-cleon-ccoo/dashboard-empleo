@@ -1,9 +1,14 @@
 import requests
 H={"User-Agent":"Mozilla/5.0"}
-for k,u in [("ext","77a80e0a-606a-41c1-90a8-8a1c2bbf44d6"),("pais_edad","d805b989-6e56-4cd5-84d0-551678988762")]:
+for k,u in [("pais_edad_media","3ca8e0cd-0e6e-496a-a435-3e8817d301f2"),("pais_reg_media","af1913af-e475-4307-84c4-fbd228d2fc07")]:
     txt=requests.get("https://w6.seg-social.es/PXWeb/sq/"+u,headers=H,timeout=180).content.decode("latin-1").splitlines()
-    print("=====",k); print("\n".join(txt[:2]))
+    print("=====",k, len(txt)); print("\n".join(txt[:2]))
     for i,c in enumerate(txt[2].split(";")): print(i,c)
-    last=[l for l in txt[3:] if l.startswith('"')][-1].split(";")[0]
-    for l in txt[3:]:
-        if l.startswith(last) and (k=="ext" and ('"47.' in l or '"28.' in l) or k!="ext" and any(s in l for s in ['"TOTAL"','724.','642.','504.','170.','"953'])): print(l[:400])
+    rows=[l for l in txt[3:] if l.startswith('"')]
+    print("primero", rows[0][:120]); last=rows[-1].split(";")[0]
+    tot=0; n=0
+    for l in rows:
+        if not l.startswith(last): continue
+        p=l.split(";"); n+=1
+        if any(s in p[1] for s in ['"TOTAL"','724.','642.','504.','170.','953','EXTRANJ']): print(l[:300])
+    print("paises en último periodo", n)
