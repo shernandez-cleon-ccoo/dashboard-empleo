@@ -815,7 +815,7 @@ movimientos_mes <- function(t, m) {
     dif <- fi$valor - me$valor
     txt <- paste0(txt, " El último día ", if (ma == m) "del mes" else "de ese mes", " había ", fmt_num(fi$valor),
                   " personas afiliadas, ", fmt_num(abs(dif)), if (dif >= 0) " más" else " menos",
-                  " que la media del mes: ", if (dif >= 0) "terminó por encima de como lo llevaba." else "terminó por debajo de como lo llevaba.")
+                  " que la media de ", meses_largo[as.integer(format(ma, "%m"))], ": el mes cerró ", if (dif >= 0) "por encima" else "por debajo", " de su nivel medio.")
   }
   txt
 }
@@ -1694,8 +1694,8 @@ server <- function(input, output, session) {
   tit_ab <- function(titulo, que, ma) {
     mov <- isTRUE(es_movil())
     gris <- function(t) paste0("<span style='font-size:", if (mov) 11.5 else 12.5, "px;color:#6B7780'>", t, "</span>")
-    extra <- if (ma < per()) paste0(" · último mes publicado") else ""
-    list(text = paste0("<b>", titulo, "</b><br>", gris(paste0(que, extra)), "<br>", gris(paste0(nombre_terr(terr()), " · ", etiqueta_mes(ma)))),
+    extra <- if (ma < per()) " · último mes publicado" else ""
+    list(text = paste0("<b>", titulo, "</b><br>", gris(que), "<br>", gris(paste0(nombre_terr(terr()), " · ", etiqueta_mes(ma), extra))),
          x = 0.01, xanchor = "left", font = list(size = if (mov) 13.5 else 15, color = "#1C2B33"))
   }
   output$g_res_altas <- cachea(renderPlotly({
@@ -1703,19 +1703,20 @@ server <- function(input, output, session) {
     v <- function(t) vapply(names(regs_ab), function(r) { x <- dato(terr(), paste0(t, "_", r), ma); if (is.null(x)) NA_real_ else x$valor }, numeric(1))
     al <- v("altas"); ba <- v("bajas"); nm <- factor(regs_ab, levels = rev(regs_ab))
     mov <- isTRUE(es_movil())
+    # En barras horizontales agrupadas la primera serie queda abajo: bajas primero para que las altas vayan encima
     plot_ly() |>
-      add_trace(y = nm, x = al, type = "bar", orientation = "h", name = "Altas", marker = list(color = "#33404C"),
-                text = fmt_num(al), textposition = "outside", cliponaxis = FALSE, textfont = list(size = if (mov) 10 else 11),
-                customdata = paste0(regs_ab, ": ", fmt_num(al), " altas"), hovertemplate = "%{customdata}<extra></extra>") |>
       add_trace(y = nm, x = ba, type = "bar", orientation = "h", name = "Bajas", marker = list(color = "#C8102E"),
                 text = fmt_num(ba), textposition = "outside", cliponaxis = FALSE, textfont = list(size = if (mov) 10 else 11),
                 customdata = paste0(regs_ab, ": ", fmt_num(ba), " bajas"), hovertemplate = "%{customdata}<extra></extra>") |>
+      add_trace(y = nm, x = al, type = "bar", orientation = "h", name = "Altas", marker = list(color = "#33404C"),
+                text = fmt_num(al), textposition = "outside", cliponaxis = FALSE, textfont = list(size = if (mov) 10 else 11),
+                customdata = paste0(regs_ab, ": ", fmt_num(al), " altas"), hovertemplate = "%{customdata}<extra></extra>") |>
       maquetar(NULL) |>
-      layout(title = tit_ab("Altas y bajas por régimen", "Movimientos en el mes (personas) · R. General sin S.E.", ma),
+      layout(title = tit_ab("Altas y bajas por régimen", if (mov) "Personas · R. General sin S.E." else "Movimientos en el mes (personas) · R. General sin S.E.", ma),
              barmode = "group", bargap = 0.25, hovermode = "closest", margin = list(t = 90, l = 10, r = 30, b = 30),
              xaxis = list(title = "", tickformat = ",.0f", range = c(0, max(c(al, ba), na.rm = TRUE) * 1.25), nticks = 4),
              yaxis = list(title = "", ticksuffix = "  ", automargin = TRUE),
-             legend = list(orientation = "h", x = 0, y = -0.12, traceorder = "normal"))
+             legend = list(orientation = "h", x = 0, y = -0.12, traceorder = "reversed"))
   }), "ab")
   output$g_res_saldo <- cachea(renderPlotly({
     ma <- mes_altas(terr(), per()); if (is.null(ma)) return(grafico_vacio("Sin datos de altas y bajas"))
@@ -1735,7 +1736,7 @@ server <- function(input, output, session) {
                 customdata = paste0(regs_ab, " · ", etiqueta_mes(ma), ": ", fmt_signo(s1), " (altas menos bajas)"),
                 hovertemplate = "%{customdata}<extra></extra>")
     p |> maquetar(NULL) |>
-      layout(title = tit_ab("Saldo de altas y bajas por régimen", paste0("Altas menos bajas · frente a ", etiqueta_mes(ma0)), ma),
+      layout(title = tit_ab("Saldo de altas y bajas por régimen", paste0("Altas menos bajas · en gris, ", etiqueta_mes(ma0)), ma), showlegend = FALSE,
              barmode = "group", bargap = 0.25, hovermode = "closest", margin = list(t = 90, l = 10, r = 30, b = 30),
              xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE", nticks = 4,
                           range = r + c(-0.12, 0.25) * w),
