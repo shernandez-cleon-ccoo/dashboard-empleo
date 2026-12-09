@@ -1087,8 +1087,6 @@ ui <- page_navbar(
                    valueBoxOutput("kpi_afil_ext", 4),
                    valueBoxOutput("kpi_paro", 4), valueBoxOutput("kpi_paro_muj", 4), valueBoxOutput("kpi_paro_ext", 4)),
           fluidRow(caja(titulo = "Lectura del mes", div(class = "lectura", uiOutput("lectura")))),
-          seccion("¿Es lo normal en este mes?"),
-          par_var("g_res_hab_afil", "g_res_hab_paro", "300px"),
           nota("Variación mensual del mismo mes en cada año. En color, el año actual: verde si va mejor que lo habitual y rojo si va peor. ",
                "Línea discontinua: lo habitual (mediana de los años anteriores, sin 2020)."),
           seccion("Afiliación a la Seguridad Social"),
@@ -1249,8 +1247,6 @@ ui <- page_navbar(
 
         # ── PRESTACIONES ─────────────────────────────────────────────
         nav_panel("Prestaciones", value = "prestaciones", icon = icon("hand-holding-heart"),
-          fluidRow(column(4, radioButtons("prest_modo", "Mostrar las cifras como:", inline = FALSE,
-                                          choices = c("Personas beneficiarias", "% sobre el total de prestaciones")))),
           div(class = "fila-kpi kpi-5", valueBoxOutput("kpi_prest_total", 4), valueBoxOutput("kpi_prest_contr", 2),
                    valueBoxOutput("kpi_prest_subs", 2), valueBoxOutput("kpi_prest_rai", 2),
                    valueBoxOutput("kpi_prest_agr", 2)),
@@ -1570,29 +1566,6 @@ server <- function(input, output, session) {
     output[[paste0("g_res_disp_", tp)]] <- cachea(renderPlotly(dispersion_af_paro(tp)), tp)
   })
 
-  # ── ¿Es lo normal en este mes? Variación del mismo mes en cada año ─
-  habitual_mes <- function(ind, nombre, sube_bien) {
-    m <- per(); mes_i <- as.integer(format(m, "%m"))
-    d <- px(terr(), ind); d <- d[as.integer(format(d$periodo, "%m")) == mes_i & d$periodo <= m & !is.na(d$var_m_pct), ]
-    if (nrow(d) < 3) return(grafico_vacio())
-    d <- d[order(d$periodo), ]; anio <- format(d$periodo, "%Y"); act <- d$periodo == m
-    med <- stats::median(d$var_m_pct[!act & anio != "2020"])
-    bueno <- if (sube_bien) d$var_m_pct >= med else d$var_m_pct <= med
-    col <- ifelse(act, ifelse(bueno, col_bueno, col_malo), "#C9D0D6")
-    plot_ly(x = anio, y = d$var_m_pct, type = "bar", marker = list(color = col),
-            text = ifelse(act, paste0(fmt_signo(d$var_m_pct, 1), " %"), ""), textposition = "outside", cliponaxis = FALSE,
-            textfont = list(size = 12, color = "#141A1F"),
-            customdata = paste0(meses_largo[mes_i], " de ", anio, ": ", fmt_signo(d$var_m_pct, 1), " % (", fmt_signo(d$var_m_abs), " personas)"),
-            hovertemplate = "%{customdata}<extra></extra>", showlegend = FALSE) |>
-      maquetar(paste0(nombre, " en ", meses_largo[mes_i], " de cada año (%) · ", nombre_terr(terr()))) |>
-      layout(xaxis = list(title = "", type = "category", tickangle = 0, nticks = 8),
-             yaxis = list(title = "", ticksuffix = " %", zeroline = TRUE, zerolinecolor = "#9AA5AE"),
-             shapes = list(list(type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = med, y1 = med,
-                                line = list(color = "#5D6973", width = 1.2, dash = "dash"))),
-             hovermode = "closest")
-  }
-  output$g_res_hab_afil <- cachea(renderPlotly(habitual_mes("afiliacion", "Afiliación", TRUE)), "a")
-  output$g_res_hab_paro <- cachea(renderPlotly(habitual_mes("paro", "Paro", FALSE)), "p")
 
   # ── ¿Quién explica la variación? Variación de cada grupo y su peso en el total ─
   colectivos_mes <- function(grupos, total_ind, nombre, sube_bien) {
@@ -2240,14 +2213,7 @@ server <- function(input, output, session) {
   tipos_prest <- c(prest_contributiva = "Contributiva", prest_subsidio = "Subsidio",
                    prest_rai = "RAI", prest_agraria = "Subsidio agrario")
   col_prest <- c("#1F5A96", "#6BAED6", "#F39C12", "#90C057")
-  kpi_prest <- function(ind, etiqueta, icono) {
-    modo <- input$prest_modo
-    if (modo == "Personas beneficiarias") return(kpi(ind, icono, etiqueta))
-    r <- dato(terr(), ind, per())
-    den <- dato(terr(), "prestaciones", per())
-    if (is.null(r) || is.null(den)) return(caja_kpi("s/d", etiqueta))
-    caja_kpi(paste0(fmt_num(100 * r$valor / den$valor, 1), " %"), etiqueta, paste0("<div class='kpi-extra'>", modo, "</div>"))
-  }
+  kpi_prest <- function(ind, etiqueta, icono) kpi(ind, icono, etiqueta)
   output$kpi_prest_total <- renderUI(kpi_prest("prestaciones", "Total personas beneficiarias", "hand-holding-heart"))
   output$kpi_prest_contr <- renderUI(kpi_prest("prest_contributiva", "Contributiva", "coins"))
   output$kpi_prest_subs  <- renderUI(kpi_prest("prest_subsidio", "Subsidio", "hand-holding-dollar"))
