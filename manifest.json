@@ -2958,7 +2958,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "2beb05a95ef10daa452e4da42cdbeae4"
+      "checksum": "2eb56b4d8c0b88bf4b25e773b7ca657e"
     },
     "config_fuentes.R": {
       "checksum": "7bd6fe4f5eefbaad7da2ca8c5fdccf0d"
@@ -3534,7 +3534,7 @@
       "checksum": "aea7b4e2ef9665917d848e5114f8c5f9"
     },
     "data/panel.rds": {
-      "checksum": "c9e949ba78a4e2f59450e305d1dec6d5"
+      "checksum": "077d2b1746045499c0533b7c60390852"
     },
     "data/ultimos_meses.txt": {
       "checksum": "8ca0ce8b88367fb30cf547eff6064cb7"
@@ -3543,7 +3543,7 @@
       "checksum": "800302176b66637e734bd5f12af579c3"
     },
     "R/carga_altas_bajas.R": {
-      "checksum": "35ac44b731d3eee03ff1f220785d5d40"
+      "checksum": "e4035f0e3d2417f16583f841c4278ef6"
     },
     "R/carga_pxweb.R": {
       "checksum": "8e3725868df30fb934084713bd16f0b5"
