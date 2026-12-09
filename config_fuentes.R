@@ -26,6 +26,8 @@ paginas_ss_excel <- list(
   afiliacion  = "https://www.seg-social.es/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10/EST290/EST291",
   extranjeros = "https://www.seg-social.es/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10/EST290/EST292"
 )
+# Altas y bajas por regímenes, CC.AA. y provincias (un Excel por año; los enlaces se leen de esta página)
+pagina_ss_altas_bajas <- "https://www.seg-social.es/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST11/2851"
 # Pestañas de los Excel (las mismas desde 2025)
 hojas_ss_excel <- list(regimen = "Tabla_3_6", actividad = "Tabla_4_ABC", contrato = "Tabla_9",
                        ext_sexo = "Tabla 1", ext_act = "Tabla 2")
@@ -59,4 +61,4 @@ hojas_sepe <- list(
 
 # Si cambia lo que se extrae de cada fichero, sube la versión: obliga a
 # reprocesar toda la caché de data_raw/ en la siguiente actualización.
-version_cache <- "v6"
+version_cache <- "v7"

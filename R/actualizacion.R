@@ -54,7 +54,7 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   on.exit(writeLines(format(Sys.time()), file.path(dirname(ruta_panel), "ultimo_intento.txt")), add = TRUE)
 
   source("config_fuentes.R", encoding = "UTF-8")
-  for (f in c("R/territorios.R", "R/secciones.R", "R/carga_ss.R", "R/carga_pxweb.R", "R/carga_ss_excel.R", "R/carga_sepe.R", "R/panel.R")) {
+  for (f in c("R/territorios.R", "R/secciones.R", "R/carga_ss.R", "R/carga_pxweb.R", "R/carga_ss_excel.R", "R/carga_altas_bajas.R", "R/carga_sepe.R", "R/panel.R")) {
     source(f, encoding = "UTF-8")
   }
 
@@ -71,9 +71,10 @@ actualizar_panel <- function(ruta_panel = "data/panel.rds", forzar = FALSE) {
   ss_px <- cargar_ss_pxweb()
   # Respaldo: si PXWeb aún no tiene el último mes, ese mes sale del Excel de la Seguridad Social
   ss_xl <- tryCatch(respaldo_excel_ss(ss_px, mes_esperado()), error = function(e) { message("✖ Respaldo Excel: ", conditionMessage(e)); NULL })
+  ss_ab <- tryCatch(cargar_altas_bajas(), error = function(e) { message("✖ Altas y bajas: ", conditionMessage(e)); NULL })
   sepe  <- cargar_sepe()
 
-  resultado <- construir_panel(list(ss_px, ss_xl, sepe))
+  resultado <- construir_panel(list(ss_px, ss_xl, ss_ab, sepe))
   tmp <- paste0(ruta_panel, ".tmp")
   saveRDS(c(resultado, list(actualizado = Sys.time(), version_cache = version_cache)), tmp)
   file.rename(tmp, ruta_panel)   # la app nunca lee un fichero a medio escribir
