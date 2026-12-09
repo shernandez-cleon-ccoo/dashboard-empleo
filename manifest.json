@@ -2958,10 +2958,10 @@
   },
   "files": {
     "app.R": {
-      "checksum": "22d93fbd8f6f5d17e9a67b8945e641db"
+      "checksum": "f2ea20f65390ec0440f84897c2823039"
     },
     "config_fuentes.R": {
-      "checksum": "4ec7830e3cb98cb6b608eb68f39c7950"
+      "checksum": "5ec34fea484e7e5ee9712648ad4c9353"
     },
     "data_raw/pxweb/pxweb_edad_v6.rds": {
       "checksum": "5489d97312c257d3b5914728714bc398"
@@ -3543,10 +3543,10 @@
       "checksum": "8ca0ce8b88367fb30cf547eff6064cb7"
     },
     "R/actualizacion.R": {
-      "checksum": "77a2eb98806a2798b5bd1ff68c8a8db8"
+      "checksum": "1bdf994c75014d53adb79cd107cb0927"
     },
     "R/carga_pxweb.R": {
-      "checksum": "92306f230b01c9abeb9a4125ead5ed84"
+      "checksum": "8e3725868df30fb934084713bd16f0b5"
     },
     "R/carga_sepe.R": {
       "checksum": "76dfad7a4541dfe9a365719a6f7d1483"
