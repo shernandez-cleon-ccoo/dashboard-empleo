@@ -1,64 +1,31 @@
-===== pais_edad_media 44859
-"Afiliados medios por Período, País, Sexo y Edad"
-
-0 "Período"
-1 "País"
-2 "TOTAL SEXO TOTAL EDAD"
-3 "TOTAL SEXO Menos de 35 años"
-4 "TOTAL SEXO Entre 35 y 54 años"
-5 "TOTAL SEXO Más de 54 años"
-6 "TOTAL SEXO No consta"
-7 "Mujer TOTAL EDAD"
-8 "Mujer Menos de 35 años"
-9 "Mujer Entre 35 y 54 años"
-10 "Mujer Más de 54 años"
-11 "Mujer No consta"
-12 "Varón TOTAL EDAD"
-13 "Varón Menos de 35 años"
-14 "Varón Entre 35 y 54 años"
-15 "Varón Más de 54 años"
-16 "Varón No consta"
-17 "No consta TOTAL EDAD"
-18 "No consta Menos de 35 años"
-19 "No consta Entre 35 y 54 años"
-20 "No consta Más de 54 años"
-21 "No consta No consta"
-primero "201201";"TOTAL";16958267.14;5086738.19;9421826.00;2449469.48;233.48;7767134.33;2457407.86;4253854.05;1055759.10;113.33;
-"202610";"TOTAL";22624164.76;6021163.19;11551543.29;5051345.90;112.38;10712118.76;2769062.33;5540097.57;2402900.76;58.10;11912012.76;3252081.67;6011432.71;2648444.14;54.24;33.24;19.19;13.00;1.00;0.05
-"202610";"724. España";18924286.67;4652997.57;9657300.57;4613904.43;84.10;9137271.48;2211832.05;4714660.38;2210736.86;42.19;9787000.24;2441156.57;4942634.19;2403167.57;41.90;14.95;8.95;6.00;0.00;0.00
-"202610";"170. Colombia";399293.62;180113.24;186250.48;32929.90;0.00;197300.81;84511.19;93858.81;18930.81;0.00;201991.81;95602.05;92390.67;13999.10;0.00;1.00;0.00;1.00;0.00;0.00
-"202610";"504. Marruecos";446584.24;160664.29;241698.05;44221.90;0.00;111137.19;33294.00;66902.10;10941.10;0.00;335446.05;127369.29;174795.95;33280.81;0.00;1.00;1.00;0.00;0.00;0.00
-"202610";"642. Rumania";339925.29;72222.62;214025.52;53676.00;1.14;165000.38;31888.33;106376.62;26734.43;1.00;174924.90;40334.29;107648.90;26941.57;0.14;0.00;0.00;0.00;0.00;0.00
-"202610";"953. NO CONSTA";3308.33;1474.71;1120.90;712.67;0.05;1690.95;634.62;698.86;357.48;0.00;1617.33;840.10;422.05;355.19;0.00;0.05;0.00;0.00;0.00;0.05
-paises en último periodo 252
-===== pais_reg_media 45393
-"Afiliados medios por Período, País, Régimen y Sexo"
-
-0 "Período"
-1 "País"
-2 "TOTAL REGIMEN TOTAL SEXO"
-3 "TOTAL REGIMEN No consta"
-4 "RÉGIMEN GENERAL TOTAL SEXO"
-5 "RÉGIMEN GENERAL No consta"
-6 "SISTEMA ESPECIAL AGRARIO TOTAL SEXO"
-7 "SISTEMA ESPECIAL AGRARIO No consta"
-8 "SISTEMA ESPECIAL EMPLEADOS HOGAR TOTAL SEXO"
-9 "SISTEMA ESPECIAL EMPLEADOS HOGAR No consta"
-10 "RÉGIMEN ESPECIAL TRABAJADORES AUTÓNOMOS(NO SETA) TOTAL SEXO"
-11 "RÉGIMEN ESPECIAL TRABAJADORES AUTÓNOMOS(NO SETA) No consta"
-12 "RÉGIMEN ESPECIAL TRABAJADORES AUTÓNOMOS(SETA) TOTAL SEXO"
-13 "RÉGIMEN ESPECIAL TRABAJADORES AUTÓNOMOS(SETA) No consta"
-14 "RÉGIMEN ESPECIAL DEL MAR(CUENTA AJENA) TOTAL SEXO"
-15 "RÉGIMEN ESPECIAL DEL MAR(CUENTA AJENA) No consta"
-16 "RÉGIMEN ESPECIAL DEL MAR(CUENTA PROPIA) TOTAL SEXO"
-17 "RÉGIMEN ESPECIAL DEL MAR(CUENTA PROPIA) No consta"
-18 "RÉGIMEN ESPECIAL MINERÍA CARBÓN TOTAL SEXO"
-19 "RÉGIMEN ESPECIAL MINERÍA CARBÓN No consta"
-primero "201201";"TOTAL";16958267.14;82.10;12695563.00;48.90;857542.52;4.00;296564.24;15.19;2842114.67;11.00;201835.43;2.00;4532
-"202610";"TOTAL";22624164.76;33.24;18010201.29;10.95;656836.57;0.00;392294.57;21.24;3344364.95;1.05;157232.57;0.00;50909.67;0.00;11569.95;0.00;755.19;0.00
-"202610";"724. España";18924286.67;14.95;15351940.71;10.95;376183.86;0.00;195034.71;3.00;2790462.57;1.00;153889.38;0.00;44712.48;0.00;11319.76;0.00;743.19;0.00
-"202610";"170. Colombia";399293.62;1.00;330662.81;0.00;8068.95;0.00;31722.14;1.00;28674.38;0.00;44.90;0.00;118.43;0.00;1.00;0.00;1.00;0.00
-"202610";"504. Marruecos";446584.24;1.00;280105.71;0.00;117799.57;0.00;9636.19;1.00;36785.33;0.00;1400.24;0.00;846.19;0.00;10.00;0.00;1.00;0.00
-"202610";"642. Rumania";339925.29;0.00;228420.29;0.00;36623.29;0.00;19058.67;0.00;54952.19;0.00;724.19;0.00;133.00;0.00;13.67;0.00;0.00;0.00
-"202610";"953. NO CONSTA";3308.33;0.05;2485.33;0.00;205.67;0.00;100.14;0.00;505.62;0.05;7.00;0.00;4.57;0.00;0.00;0.00;0.00;0.00
-paises en último periodo 255
+==  200 ['Seguridad Social: Estadísticas'] 64176
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST291 200 ['Seguridad Social: Estadísticas'] 72893
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST292 200 ['Seguridad Social: Estadísticas'] 72076
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+    https://w6.seg-social.es/PXWeb/pxweb/es/Afiliados%20en%20alta%20laboral/
+== EST293 200 ['Seguridad Social: Estadísticas'] 64115
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST294 200 ['Seguridad Social: Estadísticas'] 64115
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST295 200 ['Seguridad Social: Estadísticas'] 64115
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST296 200 ['Seguridad Social: Estadísticas'] 64115
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST297 200 ['Seguridad Social: Estadísticas'] 64115
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST298 200 ['Seguridad Social: Estadísticas'] 64115
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
+== EST299 200 ['Seguridad Social: Estadísticas'] 64115
+    /wps/portal/wss/internet/Trabajadores
+    /wps/portal/wss/internet/Trabajadores
