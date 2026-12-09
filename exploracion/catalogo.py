@@ -1,14 +1,11 @@
-import requests
+import requests, re, io
 H={"User-Agent":"Mozilla/5.0"}
-for k,u in [("pais_edad_media","3ca8e0cd-0e6e-496a-a435-3e8817d301f2"),("pais_reg_media","af1913af-e475-4307-84c4-fbd228d2fc07")]:
-    txt=requests.get("https://w6.seg-social.es/PXWeb/sq/"+u,headers=H,timeout=180).content.decode("latin-1").splitlines()
-    print("=====",k, len(txt)); print("\n".join(txt[:2]))
-    for i,c in enumerate(txt[2].split(";")): print(i,c)
-    rows=[l for l in txt[3:] if l.startswith('"')]
-    print("primero", rows[0][:120]); last=rows[-1].split(";")[0]
-    tot=0; n=0
-    for l in rows:
-        if not l.startswith(last): continue
-        p=l.split(";"); n+=1
-        if any(s in p[1] for s in ['"TOTAL"','724.','642.','504.','170.','953','EXTRANJ']): print(l[:300])
-    print("paises en último periodo", n)
+base="https://www.seg-social.es"
+raiz=base+"/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10/EST290/"
+for k in ["","EST291","EST292","EST293","EST294","EST295","EST296","EST297","EST298","EST299"]:
+    try:
+        r=requests.get(raiz+k,headers=H,timeout=60); t=r.text
+        tit=re.findall(r"<title>(.*?)</title>",t,re.S)
+        xl=[l for l in re.findall(r'href="([^"]+)"',t) if re.search(r"(?i)alta|baja",l)]
+        print("==",k,r.status_code,tit[:1],len(t)); [print("   ",l[:220]) for l in xl[:12]]
+    except Exception as e: print("ERR",k,e)
