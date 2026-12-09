@@ -937,6 +937,22 @@ ui <- page_navbar(
       h4.seccion { margin: 18px 4px 10px; font-weight: 700; font-size: 18px; color: #141A1F; letter-spacing: -.01em; }
       .nota { color: #5D6973; font-size: 12.5px; padding: 0 4px; }
       .lectura p { font-size: 15px; line-height: 1.6; margin-bottom: 8px; color: #2B3640; }
+      .t-tit { font-weight: 600; font-size: 15px; margin: 2px 0 8px; color: #141A1F; }
+      .t-tit .t-sub { display: block; font-weight: 400; font-size: 12.5px; color: #6B7780; }
+      .tabla-reg-wrap { overflow-x: auto; }
+      .tabla-reg { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+      .tabla-reg th { font-size: 12px; font-weight: 600; color: #5D6973; padding: 6px 10px; border-bottom: 1px solid #E3E7EB; white-space: nowrap; }
+      .tabla-reg th.grupo { text-align: center; border-bottom: 1px solid #E3E7EB; }
+      .tabla-reg td { padding: 8px 10px; border-bottom: 1px solid #F0F2F4; }
+      .tabla-reg .num { text-align: right; white-space: nowrap; }
+      .tabla-reg td.nom { font-weight: 600; color: #141A1F; }
+      .tabla-reg tr.sub td.nom { font-weight: 400; padding-left: 28px; color: #2B3640; }
+      .tabla-reg tr.sub td.nom::before { content: '—'; color: #A3ADB5; margin-right: 6px; }
+      .tabla-reg td.sube { color: #1E6B3F; } .tabla-reg td.baja { color: #9B1C2B; }
+      .tabla-reg .corto { display: none; }
+      @media (max-width: 767px) { .tabla-reg { font-size: 12.5px; } .tabla-reg td, .tabla-reg th { padding: 6px 5px; }
+                                  .tabla-reg .largo { display: none; } .tabla-reg .corto { display: inline; }
+                                  .tabla-reg td.nom { white-space: nowrap; } .tabla-reg tr.sub td.nom { padding-left: 8px; } }
       .lectura p:last-child { margin-bottom: 0; }
       .lectura p.lectura-tit { font-weight: 700; font-size: 16px; color: #141A1F; margin-bottom: 4px; }
       .lectura .lectura-bloque { margin-bottom: 8px; }
@@ -1045,6 +1061,10 @@ ui <- page_navbar(
 
         # ── AFILIACIÓN ───────────────────────────────────────────────
         nav_panel("Afiliación total", value = "afiliacion", icon = icon("id-card"),
+          seccion("Por régimen y tipo de contrato"),
+          fluidRow(caja(uiOutput("t_afil_regimen"))),
+          nota("Tipo de contrato: Régimen General sin los sistemas especiales agrario y de hogar. Indefinidos permanentes = indefinidos a tiempo ",
+               "completo y parcial; temporales incluye formación y prácticas. No se muestran «otros contratos», por eso los tres no suman exactamente el total."),
           seccion("Por sexo"),
           fluidRow(caja(ancho = 6, plotlyOutput("g_afil_sexo", height = "300px")),
                    caja(ancho = 6, plotlyOutput("g_afil_peso_mujeres", height = "300px"))),
@@ -1700,6 +1720,39 @@ server <- function(input, output, session) {
     por_sexo(dm, dh, "Afiliación por sexo")
   })
   output$g_afil_peso_mujeres <- renderPlotly(lineas_tc("peso_mujeres_afil", "Peso de las mujeres en la afiliación (%)"))
+  # Tabla por régimen y tipo de contrato (como en el informe de coyuntura)
+  output$t_afil_regimen <- renderUI({
+    filas <- list(
+      # indicador, nombre, nombre corto (móvil), ¿subapartado?
+      list("afil_general",        "Régimen General (incl. S.E. Agrario y Hogar)", "R. General (con S.E.)", FALSE),
+      list("afil_autonomos",      "Régimen Autónomos", "R. Autónomos", FALSE),
+      list("afil_rg_sin_se",      "Régimen General (sin S.E. Agrario y Hogar)", "R. General (sin S.E.)", FALSE),
+      list("afil_ctr_indef_perm", "Indefinidos permanentes", "Indef. permanentes", TRUE),
+      list("afil_ctr_fijo_disc",  "Indefinidos fijos discontinuos", "Fijos discontinuos", TRUE),
+      list("afil_ctr_temporal",   "Temporales", "Temporales", TRUE))
+    celda_var <- function(abs, pct) {
+      if (is.null(abs) || is.na(abs)) return(list(tags$td(class = "num", "–"), tags$td(class = "num", "–")))
+      cls <- if (abs > 0) "num sube" else if (abs < 0) "num baja" else "num"
+      list(tags$td(class = cls, fmt_signo(abs)), tags$td(class = cls, paste0(fmt_signo(pct, 1), "\u00a0%")))
+    }
+    cuerpo <- lapply(filas, function(f) {
+      r <- dato(terr(), f[[1]], per())
+      tags$tr(class = if (f[[4]]) "sub" else NULL,
+              tags$td(class = "nom", tags$span(class = "largo", f[[2]]), tags$span(class = "corto", f[[3]])),
+              tags$td(class = "num", if (is.null(r)) "–" else fmt_num(r$valor)),
+              celda_var(r$var_m_abs, r$var_m_pct), celda_var(r$var_a_abs, r$var_a_pct))
+    })
+    tagList(
+      tags$p(class = "t-tit", paste0("Afiliación media por régimen y tipo de contrato · ", nombre_terr(terr())),
+             tags$span(class = "t-sub", etiqueta_mes(per()))),
+      div(class = "tabla-reg-wrap", tags$table(class = "tabla-reg",
+        tags$thead(
+          tags$tr(tags$th(rowspan = 2, ""), tags$th(rowspan = 2, class = "num", "Afiliación media"),
+                  tags$th(colspan = 2, class = "grupo", "Variación mensual"), tags$th(colspan = 2, class = "grupo", "Variación interanual")),
+          tags$tr(tags$th(class = "num", "Personas"), tags$th(class = "num", "%"), tags$th(class = "num", "Personas"), tags$th(class = "num", "%"))),
+        tags$tbody(cuerpo))))
+  })
+
   # Edad
   output$g_afil_edad <- renderPlotly(paneles_ind(c("afil_menores25", "afil_25_54", "afil_55ymas"),
                                                  c("Menores de 25 años", "De 25 a 54 años", "55 años y más"),
