@@ -2963,6 +2963,21 @@
     "config_fuentes.R": {
       "checksum": "7bd6fe4f5eefbaad7da2ca8c5fdccf0d"
     },
+    "data_raw/altas_bajas/altas_bajas_2022_v7.rds": {
+      "checksum": "6450339809936db0d32e6e5101ae53a0"
+    },
+    "data_raw/altas_bajas/altas_bajas_2023_v7.rds": {
+      "checksum": "cb60786fbda03cf8df10cfb2dc4c0031"
+    },
+    "data_raw/altas_bajas/altas_bajas_2024_v7.rds": {
+      "checksum": "a7ab436b6c9c611f13d63077999a172e"
+    },
+    "data_raw/altas_bajas/altas_bajas_2025_v7.rds": {
+      "checksum": "7fe03a0769b35720f94fd8fa381f25ac"
+    },
+    "data_raw/altas_bajas/altas_bajas_2026_v7.rds": {
+      "checksum": "6ff944153dd489fa2835c1a85a0ce3cb"
+    },
     "data_raw/pxweb/pxweb_edad_v7.rds": {
       "checksum": "5489d97312c257d3b5914728714bc398"
     },
@@ -3534,7 +3549,7 @@
       "checksum": "aea7b4e2ef9665917d848e5114f8c5f9"
     },
     "data/panel.rds": {
-      "checksum": "077d2b1746045499c0533b7c60390852"
+      "checksum": "6b9d12c442904f4be6ca40f792f97e53"
     },
     "data/ultimos_meses.txt": {
       "checksum": "8ca0ce8b88367fb30cf547eff6064cb7"
@@ -3543,7 +3558,7 @@
       "checksum": "800302176b66637e734bd5f12af579c3"
     },
     "R/carga_altas_bajas.R": {
-      "checksum": "e4035f0e3d2417f16583f841c4278ef6"
+      "checksum": "e352c1355ed32d411dc2d131e15518be"
     },
     "R/carga_pxweb.R": {
       "checksum": "8e3725868df30fb934084713bd16f0b5"
