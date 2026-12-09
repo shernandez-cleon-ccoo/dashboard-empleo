@@ -1,11 +1,21 @@
-import requests, re, io
+import requests, re, html
 H={"User-Agent":"Mozilla/5.0"}
 base="https://www.seg-social.es"
-raiz=base+"/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10/EST290/"
-for k in ["","EST291","EST292","EST293","EST294","EST295","EST296","EST297","EST298","EST299"]:
-    try:
-        r=requests.get(raiz+k,headers=H,timeout=60); t=r.text
-        tit=re.findall(r"<title>(.*?)</title>",t,re.S)
-        xl=[l for l in re.findall(r'href="([^"]+)"',t) if re.search(r"(?i)alta|baja",l)]
-        print("==",k,r.status_code,tit[:1],len(t)); [print("   ",l[:220]) for l in xl[:12]]
-    except Exception as e: print("ERR",k,e)
+vistos=set(); cola=[base+"/wps/portal/wss/internet/EstadisticasPresupuestosEstudios/Estadisticas/EST8/EST10"]
+hallado=[]
+while cola and len(vistos)<60:
+    u=cola.pop(0)
+    if u in vistos: continue
+    vistos.add(u)
+    try: t=requests.get(u,headers=H,timeout=60).text
+    except Exception as e: print("ERR",u,e); continue
+    tit=re.findall(r"<title>(.*?)</title>",t,re.S)
+    for l in re.findall(r'href="([^"]+)"',t):
+        l=html.unescape(l)
+        if re.search(r"(?i)altas\+y\+bajas|altas%20y%20bajas|altas-y-bajas|altas_y_bajas|Afiliados-altas",l): hallado.append((u,l))
+        if "/EST8/EST10/" in l and "#" not in l:
+            ll=l if l.startswith("http") else base+l
+            ll=ll.split("?")[0]
+            if ll not in vistos: cola.append(ll)
+print("visitadas",len(vistos))
+for u,l in hallado: print("PAGINA",u,"\n   ",l[:250])
