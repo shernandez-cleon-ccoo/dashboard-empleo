@@ -1601,7 +1601,7 @@ server <- function(input, output, session) {
               marker = list(colors = d$col, line = list(color = "white", width = 2)),
               text = ifelse(d$peso >= 5, paste0(fmt_num(d$peso, 1), " %"), ""),
               textinfo = "text", textposition = "inside", insidetextorientation = "horizontal",
-              textfont = list(size = fs, color = "white"),
+              textfont = list(size = fs, color = ifelse(d$col %in% c("#D3D9DE", "#8E99A3"), "#141A1F", "white")),
               customdata = paste0(d$nom, ": ", fmt_num(d$valor), " personas · ", fmt_num(d$peso, 1), " % del total"),
               hovertemplate = "%{customdata}<extra></extra>", domain = list(x = c(0, if (mov) 0.27 else 0.3), y = c(0.02, 0.98)), showlegend = FALSE) |>
       add_trace(x = rep(1, nrow(d)), y = yy, xaxis = "x2", type = "scatter", mode = "text",
@@ -1634,27 +1634,29 @@ server <- function(input, output, session) {
              xaxis = list(domain = c(if (mov) 0.65 else 0.62, 1), title = "", tickformat = ",.0f", range = rx, zeroline = TRUE,
                           zerolinecolor = "#9AA5AE", showticklabels = !pend, showgrid = !pend, nticks = 4, tickangle = 0,
                           tickfont = list(size = fs - 1)),
-             yaxis = list(title = "", showticklabels = FALSE, anchor = "x"))
+             yaxis = list(title = "", showticklabels = FALSE, anchor = "x", categoryorder = "array", categoryarray = rev(d$nom)))
   }
-  g_sexo <- function(pre) setNames(list(c("Mujeres", "#8E44AD"), c("Hombres", "#16A085")), paste0(pre, c("_mujeres", "_hombres")))
-  g_edad <- function(pre) setNames(list(c("Menores de 25", "#7FB3D5"), c("25 y más", "#1F5A96")),
+  # Colores de los roscos: grafito para el grupo de referencia, rojo CCOO para el colectivo en foco, grises para el resto
+  c_graf <- "#33404C"; c_rojo <- "#C8102E"; c_gris <- "#8E99A3"; c_claro <- "#D3D9DE"
+  g_sexo <- function(pre) setNames(list(c("Mujeres", c_rojo), c("Hombres", c_graf)), paste0(pre, c("_mujeres", "_hombres")))
+  g_edad <- function(pre) setNames(list(c("Menores de 25", c_rojo), c("25 y más", c_graf)),
                                    paste0(pre, c("_menores25", "_25ymas")))
   output$g_res_sexo_afil <- cachea(renderPlotly(rosco_var(g_sexo("afil"), "Afiliación por sexo", TRUE)), "sa")
   output$g_res_sexo_paro <- cachea(renderPlotly(rosco_var(g_sexo("paro"), "Paro por sexo", FALSE)), "sp")
   output$g_res_edad_afil <- cachea(renderPlotly(rosco_var(g_edad("afil"), "Afiliación por edad", TRUE)), "ea")
   output$g_res_edad_paro <- cachea(renderPlotly(rosco_var(g_edad("paro"), "Paro por edad", FALSE)), "ep")
   output$g_res_nac_afil <- cachea(renderPlotly(rosco_var(
-    list(afil_espanola = c("Españoles/as", "#1F5A96"), afil_extranjera = c("Extranjeros/as", "#F39C12")),
+    list(afil_espanola = c("Españoles/as", c_graf), afil_extranjera = c("Extranjeros/as", c_rojo)),
     "Afiliación por nacionalidad", TRUE, mes_ext = TRUE)), "na")
   output$g_res_nac_paro <- cachea(renderPlotly(rosco_var(
-    list(paro_espanoles = c("Españoles/as", "#1F5A96"), paro_extranjeros = c("Extranjeros/as", "#F39C12")),
+    list(paro_espanoles = c("Españoles/as", c_graf), paro_extranjeros = c("Extranjeros/as", c_rojo)),
     "Paro por nacionalidad", FALSE)), "np")
   output$g_res_reg <- cachea(renderPlotly(rosco_var(
-    list(afil_general = c("R. General", "#1F5A96"), afil_autonomos = c("Autónomos/as", "#F39C12"),
-         afil_mar_carbon = c("Mar y carbón", "#90C057")), "Afiliación por régimen", TRUE)), "rg")
+    list(afil_general = c("R. General", c_graf), afil_autonomos = c("Autónomos/as", c_rojo),
+         afil_mar_carbon = c("Mar y carbón", c_gris)), "Afiliación por régimen", TRUE)), "rg")
   output$g_res_ctr <- cachea(renderPlotly(rosco_var(
-    list(afil_ctr_indef_perm = c("Indef. permanentes", "#1F5A96", "Indef. perm."), afil_ctr_fijo_disc = c("Fijos discontinuos", "#6BAED6", "Fijos disc."),
-         afil_ctr_temporal = c("Temporales", "#F39C12"), afil_ctr_otros = c("Otros", "#B0B8BF")),
+    list(afil_ctr_indef_perm = c("Indef. permanentes", c_graf, "Indef. perm."), afil_ctr_fijo_disc = c("Fijos discontinuos", c_gris, "Fijos disc."),
+         afil_ctr_temporal = c("Temporales", c_rojo), afil_ctr_otros = c("Otros", c_claro)),
     "Afiliación por tipo de contrato", TRUE)), "ct")
 
   # ── Resumen por sectores: variación en personas ─────────────────
