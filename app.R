@@ -1601,7 +1601,7 @@ server <- function(input, output, session) {
               marker = list(colors = d$col, line = list(color = "white", width = 2)),
               text = ifelse(d$peso >= 5, paste0(fmt_num(d$peso, 1), " %"), ""),
               textinfo = "text", textposition = "inside", insidetextorientation = "horizontal",
-              textfont = list(size = fs, color = ifelse(d$col %in% c("#D3D9DE", "#8E99A3"), "#141A1F", "white")),
+              textfont = list(size = fs, color = ifelse(d$col %in% c("#D3D9DE", "#8E99A3", "#EE9AA6"), "#141A1F", "white")),
               customdata = paste0(d$nom, ": ", fmt_num(d$valor), " personas · ", fmt_num(d$peso, 1), " % del total"),
               hovertemplate = "%{customdata}<extra></extra>", domain = list(x = c(0, if (mov) 0.27 else 0.3), y = c(0.02, 0.98)), showlegend = FALSE) |>
       add_trace(x = rep(1, nrow(d)), y = yy, xaxis = "x2", type = "scatter", mode = "text",
@@ -1637,7 +1637,7 @@ server <- function(input, output, session) {
              yaxis = list(title = "", showticklabels = FALSE, anchor = "x", categoryorder = "array", categoryarray = rev(d$nom)))
   }
   # Colores de los roscos: grafito para el grupo de referencia, rojo CCOO para el colectivo en foco, grises para el resto
-  c_graf <- "#33404C"; c_rojo <- "#C8102E"; c_gris <- "#8E99A3"; c_claro <- "#D3D9DE"
+  c_graf <- "#33404C"; c_rojo <- "#C8102E"; c_gris <- "#8E99A3"; c_claro <- "#D3D9DE"; c_rosa <- "#EE9AA6"
   g_sexo <- function(pre) setNames(list(c("Mujeres", c_rojo), c("Hombres", c_graf)), paste0(pre, c("_mujeres", "_hombres")))
   g_edad <- function(pre) setNames(list(c("Menores de 25", c_rojo), c("25 y más", c_graf)),
                                    paste0(pre, c("_menores25", "_25ymas")))
@@ -1655,7 +1655,7 @@ server <- function(input, output, session) {
     list(afil_general = c("R. General", c_graf), afil_autonomos = c("Autónomos/as", c_rojo),
          afil_mar_carbon = c("Mar y carbón", c_gris)), "Afiliación por régimen", TRUE)), "rg")
   output$g_res_ctr <- cachea(renderPlotly(rosco_var(
-    list(afil_ctr_indef_perm = c("Indef. permanentes", c_graf, "Indef. perm."), afil_ctr_fijo_disc = c("Fijos discontinuos", c_gris, "Fijos disc."),
+    list(afil_ctr_indef_perm = c("Indef. permanentes", c_graf, "Indef. perm."), afil_ctr_fijo_disc = c("Fijos discontinuos", c_rosa, "Fijos disc."),
          afil_ctr_temporal = c("Temporales", c_rojo), afil_ctr_otros = c("Otros", c_claro)),
     "Afiliación por tipo de contrato", TRUE)), "ct")
 
