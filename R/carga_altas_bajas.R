@@ -64,7 +64,7 @@ parsear_altas_bajas <- function(path, anio = NULL) {
       cod <- cod_prov_desde(f[[1]])
       purrr::imap_dfr(regs, function(reg, k) {
         c0 <- 2 + 4 * (k - 1)
-        tibble::tibble(cod_prov = cod,
+        tibble::tibble(cod_prov = rep(cod, 3),
                        indicador = rep(paste0(c("altas_", "bajas_", "fin_"), reg), each = length(cod)),
                        valor = c(parse_num(f[[c0 + 1]]), parse_num(f[[c0 + 2]]), parse_num(f[[c0 + 3]])))
       })
