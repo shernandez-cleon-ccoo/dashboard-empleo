@@ -29,7 +29,7 @@ enlaces_altas_bajas <- function() {
   u <- sub("&CONVERT_TO.*$", "", ifelse(startsWith(hrefs, "/"), paste0("https://www.seg-social.es", hrefs), hrefs))
   # Año del fichero: el último número de 4 cifras del nombre (…Año+2022, …Gen-2024, …Gen-10-2026)
   anio <- vapply(utils::URLdecode(u), function(x) {
-    n <- regmatches(x, gregexpr("20\\d{2}", basename(sub("\\?.*$", "", x))))[[1]]
+    b <- basename(sub("\\?.*$", "", x)); n <- regmatches(b, gregexpr("20\\d{2}", b))[[1]]
     if (length(n)) tail(n, 1) else NA_character_
   }, character(1))
   ok <- !is.na(anio)
