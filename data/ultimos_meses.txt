@@ -1,3 +1,5 @@
 afiliacion=2026-11
 paro=2026-11
 afil_extranjera=2026-10
+pxweb_afiliacion=2026-11
+pxweb_extranjera=2026-10

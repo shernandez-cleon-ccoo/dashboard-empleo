@@ -2966,6 +2966,9 @@
     "data_raw/pxweb/pxweb_edad_v6.rds": {
       "checksum": "5489d97312c257d3b5914728714bc398"
     },
+    "data_raw/pxweb/pxweb_ext_paises_v6.rds": {
+      "checksum": "15b82efc2f6031369d900a51290058e3"
+    },
     "data_raw/pxweb/pxweb_ext_sec09_v6.rds": {
       "checksum": "51ebe06e178c384095fd5a057ef6b9fc"
     },
@@ -2973,7 +2976,7 @@
       "checksum": "5ea9478c2a9afab557f60b1177c330ee"
     },
     "data_raw/pxweb/pxweb_ext_v6.rds": {
-      "checksum": "580e50ef454df87aaa44fb18aed8e04a"
+      "checksum": "be43d231e32a353c1e32e5d4c667ba49"
     },
     "data_raw/pxweb/pxweb_jornada_v6.rds": {
       "checksum": "c099de821e2c970e87337a3f586d58ca"
@@ -3534,10 +3537,10 @@
       "checksum": "aea7b4e2ef9665917d848e5114f8c5f9"
     },
     "data/panel.rds": {
-      "checksum": "0937e884a20763fcc0a653e52151fb21"
+      "checksum": "6ab4fd60657b46a940bb152a67ba5e7c"
     },
     "data/ultimos_meses.txt": {
-      "checksum": "6871202324a17bd56e4feca420fd570f"
+      "checksum": "8ca0ce8b88367fb30cf547eff6064cb7"
     },
     "R/actualizacion.R": {
       "checksum": "77a2eb98806a2798b5bd1ff68c8a8db8"
