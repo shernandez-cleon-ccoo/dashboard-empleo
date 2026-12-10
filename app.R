@@ -1644,7 +1644,7 @@ server <- function(input, output, session) {
              hovermode = "closest", margin = list(l = 4, r = 22, t = 90, b = 30),
              xaxis2 = list(domain = c(if (mov) 0.28 else 0.31, if (mov) 0.63 else 0.6), range = c(0, 1), visible = FALSE, fixedrange = TRUE),
              xaxis = list(domain = c(if (mov) 0.65 else 0.62, 1), title = "", tickformat = ",.0f", range = rx, zeroline = TRUE,
-                          zerolinecolor = "#9AA5AE", showticklabels = !pend, showgrid = !pend, nticks = 4, tickangle = 0, automargin = FALSE,
+                          zerolinecolor = "#9AA5AE", showticklabels = !pend, showgrid = !pend, nticks = if (mov) 3 else 4, tickangle = 0, automargin = FALSE,
                           tickfont = list(size = fs - 1)),
              xaxis3 = list(domain = c(if (mov) 0.65 else 0.62, 1), range = c(0, 1), visible = FALSE, fixedrange = TRUE),
              yaxis2 = list(domain = c(0, 1), range = c(0, 1), visible = FALSE, anchor = "x3", fixedrange = TRUE),
@@ -1659,7 +1659,10 @@ server <- function(input, output, session) {
                                    paste0(pre, c("_menores25", "_25ymas")))
   output$g_res_sexo_afil <- cachea(renderPlotly(rosco_var(g_sexo("afil"), "Afiliación por sexo", TRUE)), "sa")
   output$g_res_sexo_paro <- cachea(renderPlotly(rosco_var(g_sexo("paro"), "Paro por sexo", FALSE)), "sp")
-  output$g_res_edad_afil <- cachea(renderPlotly(rosco_var(g_edad("afil"), "Afiliación por edad", TRUE)), "ea")
+  # Afiliación: tres tramos (PXWeb); paro: dos (el avance del SEPE solo separa menores de 25 y resto)
+  output$g_res_edad_afil <- cachea(renderPlotly(rosco_var(
+    list(afil_menores25 = c("Menores de 25", c_rojo), afil_25_54 = c("De 25 a 54", c_graf), afil_55ymas = c("55 y más", c_gris)),
+    "Afiliación por edad", TRUE)), "ea")
   output$g_res_edad_paro <- cachea(renderPlotly(rosco_var(g_edad("paro"), "Paro por edad", FALSE)), "ep")
   output$g_res_nac_afil <- cachea(renderPlotly(rosco_var(
     list(afil_espanola = c("Españoles/as", c_graf), afil_extranjera = c("Extranjeros/as", c_rojo)),
