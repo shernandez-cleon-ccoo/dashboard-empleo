@@ -2958,25 +2958,10 @@
   },
   "files": {
     "app.R": {
-      "checksum": "5a85fb8dbe00e13230406982588527ff"
+      "checksum": "a83c1abc51506894c1a0880840e48f49"
     },
     "config_fuentes.R": {
-      "checksum": "7bd6fe4f5eefbaad7da2ca8c5fdccf0d"
-    },
-    "data_raw/altas_bajas/altas_bajas_2022_v7.rds": {
-      "checksum": "6450339809936db0d32e6e5101ae53a0"
-    },
-    "data_raw/altas_bajas/altas_bajas_2023_v7.rds": {
-      "checksum": "cb60786fbda03cf8df10cfb2dc4c0031"
-    },
-    "data_raw/altas_bajas/altas_bajas_2024_v7.rds": {
-      "checksum": "a7ab436b6c9c611f13d63077999a172e"
-    },
-    "data_raw/altas_bajas/altas_bajas_2025_v7.rds": {
-      "checksum": "7fe03a0769b35720f94fd8fa381f25ac"
-    },
-    "data_raw/altas_bajas/altas_bajas_2026_v7.rds": {
-      "checksum": "6ff944153dd489fa2835c1a85a0ce3cb"
+      "checksum": "41f53a1129a662b0f7f9aac60c8f0822"
     },
     "data_raw/pxweb/pxweb_edad_v7.rds": {
       "checksum": "5489d97312c257d3b5914728714bc398"
@@ -3555,10 +3540,7 @@
       "checksum": "8ca0ce8b88367fb30cf547eff6064cb7"
     },
     "R/actualizacion.R": {
-      "checksum": "800302176b66637e734bd5f12af579c3"
-    },
-    "R/carga_altas_bajas.R": {
-      "checksum": "e352c1355ed32d411dc2d131e15518be"
+      "checksum": "1bdf994c75014d53adb79cd107cb0927"
     },
     "R/carga_pxweb.R": {
       "checksum": "8e3725868df30fb934084713bd16f0b5"
@@ -3576,7 +3558,7 @@
       "checksum": "30679239fff88e327081d166758f4e73"
     },
     "R/panel.R": {
-      "checksum": "6b561697fb272cd85b8d67c555042651"
+      "checksum": "4bbbe4d84afa43018c542e1e29c89860"
     },
     "R/secciones.R": {
       "checksum": "c3287df9306f9eff46a479542bf52809"
