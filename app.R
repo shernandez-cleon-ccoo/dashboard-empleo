@@ -1705,10 +1705,10 @@ server <- function(input, output, session) {
     mov <- isTRUE(es_movil())
     # En barras horizontales agrupadas la primera serie queda abajo: bajas primero para que las altas vayan encima
     plot_ly() |>
-      add_trace(y = nm, x = ba, type = "bar", orientation = "h", name = "Bajas", marker = list(color = "#C8102E"),
+      add_trace(y = nm, x = ba, type = "bar", orientation = "h", name = "Bajas", marker = list(color = col_malo),
                 text = fmt_num(ba), textposition = "outside", cliponaxis = FALSE, textfont = list(size = if (mov) 10 else 11),
                 customdata = paste0(regs_ab, ": ", fmt_num(ba), " bajas"), hovertemplate = "%{customdata}<extra></extra>") |>
-      add_trace(y = nm, x = al, type = "bar", orientation = "h", name = "Altas", marker = list(color = "#33404C"),
+      add_trace(y = nm, x = al, type = "bar", orientation = "h", name = "Altas", marker = list(color = col_bueno),
                 text = fmt_num(al), textposition = "outside", cliponaxis = FALSE, textfont = list(size = if (mov) 10 else 11),
                 customdata = paste0(regs_ab, ": ", fmt_num(al), " altas"), hovertemplate = "%{customdata}<extra></extra>") |>
       maquetar(NULL) |>
