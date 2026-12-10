@@ -638,9 +638,16 @@ lectura_mes <- function(t, m) {
             "servicios" = vm("paro_servicios"), "sin empleo anterior" = vm("paro_sin_empleo"))
     ps <- ps[!is.na(ps)]
     if (length(ps)) {
-      o <- ps[order(-abs(ps))]
-      txt_sec <- c(txt_sec, paste0("En el paro, por sector de la última actividad: ",
-                                   paste(paste0(names(o), " ", fmt_signo(o)), collapse = ", "), "."))
+      # Lo que más pesa en el sentido del total y, si es relevante, lo que va al revés
+      tp_ <- sum(ps); sube_p <- tp_ >= 0
+      p_mis <- ps[if (sube_p) ps > 0 else ps < 0]; p_mis <- p_mis[order(-abs(p_mis))][seq_len(min(2, length(p_mis)))]
+      p_con <- ps[if (sube_p) ps < 0 else ps > 0]; p_con <- p_con[abs(p_con) >= max(30, 0.15 * abs(tp_))]
+      nomp <- function(k) ifelse(k == "sin empleo anterior", "entre quienes no tenían empleo anterior", paste0("en ", k))
+      lst <- function(v) paste(paste0(nomp(names(v)), " (", fmt_signo(v), ")"), collapse = " y ")
+      if (length(p_mis))
+        txt_sec <- c(txt_sec, paste0("En el paro, por sector de la última actividad, ", if (sube_p) "sube" else "baja",
+                                     " sobre todo ", lst(p_mis),
+                                     if (length(p_con)) paste0("; en cambio, ", if (sube_p) "baja" else "sube", " ", lst(p_con)), "."))
     }
   } else {
     txt_sec <- "Es el primer mes con la CNAE-2025: no se compara por sectores con el mes anterior, que usa la CNAE-2009."
@@ -701,9 +708,9 @@ lectura_mes <- function(t, m) {
     # Si la primera frase ya trae su propio contexto («en el Régimen General, …»), no se antepone el nombre
     primera <- if (length(tx) && grepl("^en el ", tx[1])) may(tx[1]) else if (length(tx)) paste0(may(nombre), ", ", tx[1])
     out <- if (length(tx)) paste0(primera, ".", if (length(tx) > 1) paste0(" ", may(tx[-1]), ".", collapse = ""))
-    if (length(props)) out <- paste0(out, if (length(out)) " ", "Por ", paste(props, collapse = " y por "), ", ",
-                                     if (length(out)) "la variación se reparte" else paste(nombre, "la variación se reparte"),
-                                     " en proporción al peso de cada grupo.")
+    # Siempre se dice de qué se habla («En el paro, por edad, …»), para que no se confunda con la frase anterior
+    if (length(props)) out <- paste0(out, if (length(out)) " ", may(nombre), ", por ", paste(props, collapse = " y por "),
+                                     ", la variación se reparte en proporción al peso de cada grupo.")
     out
   }
   fp <- frases_col("en el paro", "el paro", list(
@@ -733,7 +740,7 @@ lectura_mes <- function(t, m) {
     col_ext,
     colectivo("afil_rg_parcial", "la jornada parcial", FALSE, "afil_rg_completa", "la completa", FALSE,
               "crece", "cae", "jornada", "del empleo con jornada", prep = "", pref = "en el Régimen General, ")))
-  if (length(c(fp, fa))) bloques$col <- list(et = "Por colectivos", txt = c(fp, fa))
+  if (length(c(fp, fa))) bloques$col <- list(et = "Por colectivos", txt = c(fa, fp))
 
   # ── Por qué pueden ir en el mismo sentido (indicios en los datos)
   if (mismo) {
@@ -837,7 +844,10 @@ lectura_breve <- function(t, m) {
     paste(c(if (length(ind) > 2) ind[1], "Afiliación y paro no miden lo mismo: empleos (media del mes, por centro de trabajo) frente a personas inscritas el último día (por residencia)."), collapse = " ")
   } else if (!is.null(l$b$porque)) l$b$porque$txt[1]
   f4 <- tryCatch(movimientos_mes(t, m), error = function(e) NULL)
-  list(titulo = l$titulo, hitos = l$hitos, bloques = list(list(et = NULL, txt = c(f1, f2, f3, f4))))
+  # Quién explica el mes: sectores (afiliación y paro) y colectivos
+  fs <- if (!is.null(l$b$sect)) paste(head(l$b$sect$txt, 2), collapse = " ")
+  fc <- if (!is.null(l$b$col)) paste(l$b$col$txt, collapse = " ")
+  list(titulo = l$titulo, hitos = l$hitos, bloques = list(list(et = NULL, txt = c(f1, f2, fs, fc, f3, f4))))
 }
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1034,6 +1044,9 @@ ui <- page_navbar(
       .alert-warning { background: #FFF7EA; color: #5A4210; border: 1px solid #F6E2BD; border-left: 4px solid #F0A020;
                        border-radius: 10px; font-size: 14px; }
       .alert-warning b { color: #3F2E08; }
+      .aviso-linea { display: inline-block; margin: 0 0 10px; padding: 4px 12px; font-size: 13px; color: #5A4210;
+                     background: #FFF7EA; border: 1px solid #F6E2BD; border-radius: 999px; }
+      .aviso-linea b { color: #3F2E08; font-weight: 600; }
       .alert-info { background: #EEF5FB; color: #1F4766; border: 1px solid #D5E6F4; border-left: 4px solid #3C8DBC;
                     border-radius: 10px; }
       /* Cajas de datos: rejilla con todas del mismo ancho y alto */
@@ -1114,7 +1127,7 @@ ui <- page_navbar(
           seccion("Paro registrado"),
           trio("g_res_paro", "g_res_vm_paro", "g_res_va_paro"),
           seccion("Afiliación y paro por sector"),
-          par_var("g_res_sec_m", "g_res_psec_m", "360px"),
+          par_var("g_res_sec_m", "g_res_psec_m", "400px"),
           seccion("Afiliación y paro por sexo"),
           par_var("g_res_sexo_afil", "g_res_sexo_paro", "290px"),
           seccion("Afiliación y paro por edad"),
@@ -1691,6 +1704,13 @@ server <- function(input, output, session) {
 
   # ── Altas y bajas por régimen (último mes publicado; va un mes por detrás) ─
   regs_ab <- c(general = "R. General", agrario = "S.E. Agrario", hogar = "S.E. Hogar", autonomos = "Autónomos/as")
+  # Título en dos niveles: lo que se mide (negrita); debajo, en gris, qué se muestra y el territorio y el mes
+  tit2 <- function(titulo, que, pie) {
+    mov <- isTRUE(es_movil())
+    gris <- function(t) paste0("<span style='font-size:", if (mov) 11.5 else 12.5, "px;color:#6B7780'>", t, "</span>")
+    list(text = paste0("<b>", titulo, "</b><br>", gris(que), "<br>", gris(pie)),
+         x = 0.01, xanchor = "left", font = list(size = if (mov) 13.5 else 15, color = "#1C2B33"))
+  }
   tit_ab <- function(titulo, que, ma) {
     mov <- isTRUE(es_movil())
     gris <- function(t) paste0("<span style='font-size:", if (mov) 11.5 else 12.5, "px;color:#6B7780'>", t, "</span>")
@@ -1729,6 +1749,7 @@ server <- function(input, output, session) {
     r <- range(c(0, s1, s0), na.rm = TRUE); w <- diff(r); if (w == 0) w <- 1
     p <- plot_ly() |>
       add_trace(y = nm, x = s0, type = "bar", orientation = "h", name = etiqueta_mes(ma0), marker = list(color = "#C9D0D6"),
+                text = fmt_signo(s0), textposition = "outside", cliponaxis = FALSE, textfont = list(size = fs - 1, color = "#8A949C"),
                 customdata = paste0(regs_ab, " · ", etiqueta_mes(ma0), ": ", fmt_signo(s0)), hovertemplate = "%{customdata}<extra></extra>") |>
       add_trace(y = nm, x = s1, type = "bar", orientation = "h", name = etiqueta_mes(ma),
                 marker = list(color = ifelse(s1 >= 0, col_bueno, col_malo)),
@@ -1739,7 +1760,7 @@ server <- function(input, output, session) {
       layout(title = tit_ab("Saldo de altas y bajas por régimen", paste0("Altas menos bajas · en gris, ", etiqueta_mes(ma0)), ma), showlegend = FALSE,
              barmode = "group", bargap = 0.25, hovermode = "closest", margin = list(t = 90, l = 10, r = 30, b = 30),
              xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE", nticks = 4,
-                          range = r + c(-0.12, 0.25) * w),
+                          range = r + c(-0.22, 0.25) * w),
              yaxis = list(title = "", ticksuffix = "  ", automargin = TRUE),
              legend = list(orientation = "h", x = 0, y = -0.12, traceorder = "reversed"))
   }), "sb")
@@ -1758,7 +1779,7 @@ server <- function(input, output, session) {
   }
   # Barras horizontales ordenadas; verde lo que es buena noticia y rojo lo que no
   # nombres y v en el orden en que se leen, de arriba abajo
-  barras_rank <- function(nombres, v, titulo, sube_bien) {
+  barras_rank <- function(nombres, v, titulo, sube_bien, que = NULL, pie = NULL) {
     nombres <- rev(nombres); v <- rev(v)   # plotly dibuja el primer nivel abajo
     bueno <- if (sube_bien) v >= 0 else v <= 0
     movil <- es_movil()
@@ -1771,15 +1792,16 @@ server <- function(input, output, session) {
       add_trace(x = rep(0, sum(v < 0)), y = factor(etq[v < 0], levels = etq), type = "scatter", mode = "text",
                 text = paste0("  ", fmt_signo(v[v < 0])), textposition = "middle right",
                 textfont = list(size = 11, color = "#444"), hoverinfo = "skip", showlegend = FALSE, inherit = FALSE) |>
-      maquetar(titulo) |>
+      maquetar(if (is.null(que)) titulo else NULL) |>
       layout(yaxis = list(title = "", tickfont = list(size = if (movil) 10 else 11.5)),
-             xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE",
+             xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE", nticks = 4, tickangle = 0,
                           range = range(c(0, v)) + c(-0.05, 0.22) * diff(range(c(0, v))) +
                                   c(0, if (max(v) <= 0) 0.2 * diff(range(c(0, v))) else 0)),
-             hovermode = "closest", showlegend = FALSE, margin = list(l = if (movil) 120 else 230, r = 30))
+             hovermode = "closest", showlegend = FALSE, margin = list(l = if (movil) 120 else 230, r = 30)) |>
+      (\(p) if (is.null(que)) p else layout(p, title = tit2(titulo, que, pie), margin = list(t = 90)))()
   }
   # Afiliación: las secciones que más suben y las que más bajan (todos los regímenes)
-  rank_secciones <- function(tp, n = 5) {
+  rank_secciones <- function(tp, n = 4) {
     base <- base_cnae(tp)
     if (base == per()) return(grafico_vacio(paste0("Sin variación por sección en ", mes_largo(per()),
                                                    ":<br>es el primer mes con la CNAE-2025 y no se compara con la CNAE-2009")))
@@ -1788,14 +1810,18 @@ server <- function(input, output, session) {
     if (!length(a) || !length(b)) return(grafico_vacio("Sin datos por sección para este mes"))
     com <- intersect(names(a), names(b)); d <- a[com] - b[com]
     d <- d[is.finite(d)]
-    # Según el sentido del total: si sube, las n que más suben; si baja, las n que más bajan.
-    # Siempre de mayor a menor variación
-    tot <- dato(terr(), "afiliacion", per()); sube_tot <- is.null(tot) || is.na(tot$var_m_abs) || tot$var_m_abs >= 0
-    sel <- if (sube_tot) head(sort(d[d > 0], decreasing = TRUE), n) else head(sort(d[d < 0]), n)
-    if (!length(sel)) return(grafico_vacio())
+    # Hasta n que más suben y hasta n que más bajan; solo las que de verdad suben o bajan.
+    # De mayor a menor variación (arriba las subidas, abajo las bajadas)
+    su <- head(sort(d[d > 0], decreasing = TRUE), n); ba <- head(sort(d[d < 0]), n)
+    sel <- sort(c(su, ba), decreasing = TRUE)
+    if (!length(sel)) return(grafico_vacio("Ninguna sección varía este mes"))
     et <- etiquetas_secciones[etiquetas_secciones$cnae == cnae_de(per()), ]
-    barras_rank(et$etiqueta_seccion[match(names(sel), et$seccion)], unname(sel),
-                titulo_base(tp, base, paste0("Afiliación: las ", n, " secciones que más ", if (sube_tot) "suben" else "bajan", " (todos los regímenes)")), TRUE)
+    que <- if (!length(ba)) "Ninguna sección pierde afiliación este mes"
+           else if (!length(su)) "Ninguna sección gana afiliación este mes"
+           else if (isTRUE(es_movil())) "Las que más suben y más bajan (personas)"
+           else paste0("Las que más suben y más bajan · ", txt_var(tp, "abs"))
+    barras_rank(et$etiqueta_seccion[match(names(sel), et$seccion)], unname(sel), "Afiliación por sección de actividad", TRUE,
+                que = que, pie = paste0(nombre_terr(terr()), " · ", etiqueta_mes(per()), " · todos los regímenes"))
   }
   # Paro: todos los sectores (por la actividad del último empleo) y quienes no tenían empleo anterior
   rank_sectores_paro <- function(tp) {
@@ -1806,10 +1832,11 @@ server <- function(input, output, session) {
     b <- pt$valor[pt$periodo == base][match(sectores$paro, pt$indicador[pt$periodo == base])]
     v <- a - b; ok <- !is.na(v); if (!any(ok)) return(grafico_vacio())
     nom <- sectores$sector[ok]; v <- v[ok]
-    # Si el paro total sube, de lo que más a lo que menos sube; si baja, de lo que más a lo que menos baja
-    tot <- dato(terr(), "paro", per()); sube_tot <- is.null(tot) || is.na(tot$var_m_abs) || tot$var_m_abs >= 0
-    o <- order(v, decreasing = sube_tot)
-    barras_rank(nom[o], v[o], titulo_base(tp, base, "Paro por sector de la última actividad"), FALSE)
+    # Todos los sectores, de mayor a menor variación (arriba lo que más sube, abajo lo que más baja)
+    o <- order(v, decreasing = TRUE)
+    barras_rank(nom[o], v[o], "Paro por sector", FALSE,
+                que = if (isTRUE(es_movil())) "Última actividad · variación (personas)" else paste0("Sector de la última actividad · ", txt_var(tp, "abs")),
+                pie = paste0(nombre_terr(terr()), " · ", etiqueta_mes(per())))
   }
   output$g_res_sec_m <- cachea(renderPlotly(rank_secciones("m")), "m")
   output$g_res_psec_m <- cachea(renderPlotly(rank_sectores_paro("m")), "m")
@@ -1848,12 +1875,38 @@ server <- function(input, output, session) {
     px <- diff(rx) * 0.12 + 0.05; py <- diff(ry) * 0.12 + 0.05
     rx <- rx + c(-px, px); ry <- ry + c(-py, py)
     movil <- es_movil()
+    # Colocación de etiquetas sin solaparse: para cada punto (primero los destacados) se prueba
+    # arriba, abajo, derecha e izquierda y se usa la primera posición libre (en coordenadas relativas)
+    d$pos <- "top center"
+    if (nrow(d)) {
+      ux <- function(x) (x - rx[1]) / diff(rx); uy <- function(y) (y - ry[1]) / diff(ry)
+      cw <- if (movil) 0.024 else 0.0165; h <- if (movil) 0.05 else 0.045; g0 <- 0.014
+      caja <- function(x, y, w, pos) switch(pos,
+        "top center"    = c(x - w / 2, x + w / 2, y + g0, y + g0 + h),
+        "bottom center" = c(x - w / 2, x + w / 2, y - g0 - h, y - g0),
+        "middle right"  = c(x + g0, x + g0 + w, y - h / 2, y + h / 2),
+        "middle left"   = c(x - g0 - w, x - g0, y - h / 2, y + h / 2))
+      choca <- function(a, b) a[1] < b[2] && b[1] < a[2] && a[3] < b[4] && b[3] < a[4]
+      # Los puntos también son obstáculos
+      puestas <- lapply(seq_len(nrow(d)), function(k) { x <- ux(d$x[k]); y <- uy(d$y[k]); c(x - 0.008, x + 0.008, y - 0.012, y + 0.012) })
+      orden <- order(match(d$grupo, c("sel", "es", "suya", "resto")), -abs(d$y))
+      for (k in orden) {
+        x <- ux(d$x[k]); y <- uy(d$y[k]); w <- nchar(d$etiqueta[k]) * cw
+        for (pos in c("top center", "bottom center", "middle right", "middle left")) {
+          b <- caja(x, y, w, pos)
+          propio <- c(x - 0.008, x + 0.008, y - 0.012, y + 0.012)
+          otros <- Filter(function(q) !identical(q, propio), puestas)
+          if (!any(vapply(otros, choca, logical(1), b = b)) && b[1] >= -0.02 && b[2] <= 1.02) { d$pos[k] <- pos; break }
+        }
+        puestas[[length(puestas) + 1]] <- caja(x, y, w, d$pos[k])
+      }
+    }
     p <- plot_ly()
     for (g in c("resto", "suya", "es", "sel")) {
       dd <- d[d$grupo == g, ]; if (!nrow(dd)) next
       p <- p |> add_trace(data = dd, x = ~x, y = ~y, type = "scatter", mode = "markers+text",
                           marker = list(color = estilo[[g]][[1]], size = estilo[[g]][[2]], line = list(color = "#fff", width = 1)),
-                          text = ~etiqueta, textposition = "top center", cliponaxis = FALSE,
+                          text = ~etiqueta, textposition = dd$pos, cliponaxis = FALSE,
                           # Con las 52 provincias, nombres más pequeños y en gris (se leen mejor ampliando)
                           textfont = list(size = if (prov && g == "resto") (if (movil) 7.5 else 9) else if (movil) 9 else 10.5,
                                           color = if (g == "resto") "#7A858E" else "#141A1F"),
@@ -1863,19 +1916,18 @@ server <- function(input, output, session) {
                                                fillcolor = col, line = list(width = 0), layer = "below")
     nota_esq <- function(x, y, xa, ya, t) list(x = x, y = y, xref = "paper", yref = "paper", xanchor = xa, yanchor = ya,
                                                showarrow = FALSE, text = t, font = list(size = if (movil) 9.5 else 11, color = "#6B7780"))
-    maquetar(p, paste("Afiliación y paro por territorio:", txt_var(tp), "·", etiqueta_mes(per()))) |>
+    ayuda <- if (movil) "Pellizca para ampliar · doble toque para volver" else "Rueda del ratón para ampliar · doble clic para volver"
+    maquetar(p, NULL) |>
       layout(xaxis = list(title = "Afiliación", range = rx, tickformat = ",.1f", zeroline = TRUE,
                           zerolinecolor = "#9E9E9E", type = "linear"),
              yaxis = list(title = "Paro", range = ry, tickformat = ",.1f", zeroline = TRUE, zerolinecolor = "#9E9E9E"),
              # Cuadrantes extendidos más allá de la vista, para que sigan al moverse o ampliar
              shapes = list(zona(0, 1e3, -1e3, 0, "rgba(46,139,87,0.08)"), zona(-1e3, 0, 0, 1e3, "rgba(194,59,44,0.07)")),
              annotations = list(nota_esq(1, 0, "right", "bottom", "Más empleo, menos paro"),
-                                nota_esq(0, 1, "left", "top", "Menos empleo, más paro"),
-                                list(x = 1, y = 1.02, xref = "paper", yref = "paper", xanchor = "right", yanchor = "bottom",
-                                     showarrow = FALSE, font = list(size = 11, color = "#8A949C"),
-                                     text = if (movil) "Pellizca para ampliar · doble toque para volver"
-                                            else "Rueda del ratón para ampliar · arrastra para moverte · doble clic para volver")),
-             hovermode = "closest", margin = list(l = 60, r = 20, b = 55)) |>
+                                nota_esq(0, 1, "left", "top", "Menos empleo, más paro")),
+             title = tit2(paste0(sub("^v", "V", txt_var(tp)), " de afiliación y paro"), ayuda,
+                          paste0(nombre_terr(terr()), " · ", etiqueta_mes(per()))),
+             hovermode = "closest", margin = list(l = 60, r = 20, b = 55, t = 90)) |>
       (\(q) { q$x$permitir_zoom <- TRUE; q })()
   }
 
@@ -2105,11 +2157,9 @@ server <- function(input, output, session) {
                  "la afiliación extranjera" = "Afiliación extranjera", "los contratos" = "Contratos",
                  "las prestaciones" = "Prestaciones")
     series <- unname(nombres[pd$serie]); una <- nrow(pd) == 1
-    tags$div(class = "alert alert-warning", style = "margin-bottom:12px; font-size:15px;", HTML(paste0(
-      "⏳ <b>", paste(series, collapse = ", "), " de ", mes_largo(per()), ": aún sin publicar.</b> ",
-      "En ", if (una) "su tarjeta" else "sus tarjetas", ", en amarillo, se muestra ",
-      paste(unique(vapply(pd$ultimo, mes_largo, "")), collapse = " y "), ".",
-      if (nrow(pd) < 5) paste0(" El resto de datos ya son de ", mes_largo(per()), "."))))
+    tags$div(class = "aviso-linea", HTML(paste0(
+      "⏳ Pendiente de publicar: <b>", tolower(paste(series, collapse = ", ")), "</b> de ", mes_largo(per()),
+      " · se muestra ", paste(unique(vapply(pd$ultimo, mes_largo, "")), collapse = " y "))))
   })
 
   output$aviso_ext <- renderUI({
