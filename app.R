@@ -806,27 +806,6 @@ comparacion_territorial <- function(t, m) {
 }
 
 # Lectura breve: titular, hitos y tres o cuatro frases; los gráficos de debajo dan la evidencia
-# Altas y bajas: van un mes por detrás de la afiliación media. Último mes publicado hasta m
-mes_altas <- function(t, m) {
-  d <- px(t, "altas_total"); d <- d[d$periodo <= m & !is.na(d$valor), ]
-  if (nrow(d)) max(d$periodo) else NULL
-}
-movimientos_mes <- function(t, m) {
-  ma <- mes_altas(t, m); if (is.null(ma)) return(NULL)
-  al <- dato(t, "altas_total", ma); ba <- dato(t, "bajas_total", ma)
-  fi <- dato(t, "fin_total", ma); me <- dato(t, "afiliacion", ma)
-  if (is.null(al) || is.null(ba)) return(NULL)
-  cuando <- if (ma == m) "En el mes" else paste0("En ", mes_largo(ma), ", último mes con altas y bajas publicadas,")
-  txt <- paste0(cuando, " se registraron ", fmt_num(al$valor), " altas y ", fmt_num(ba$valor), " bajas en la Seguridad Social.")
-  if (!is.null(fi) && !is.null(me)) {
-    dif <- fi$valor - me$valor
-    txt <- paste0(txt, " El último día ", if (ma == m) "del mes" else "de ese mes", " había ", fmt_num(fi$valor),
-                  " personas afiliadas, ", fmt_num(abs(dif)), if (dif >= 0) " más" else " menos",
-                  " que la media de ", meses_largo[as.integer(format(ma, "%m"))], ": el mes cerró ", if (dif >= 0) "por encima" else "por debajo", " de su nivel medio.")
-  }
-  txt
-}
-
 lectura_breve <- function(t, m) {
   l <- lectura_mes(t, m)
   if (is.null(l$a)) return(l)
@@ -843,11 +822,10 @@ lectura_breve <- function(t, m) {
     ind <- l$b$porque$txt
     paste(c(if (length(ind) > 2) ind[1], "Afiliación y paro no miden lo mismo: empleos (media del mes, por centro de trabajo) frente a personas inscritas el último día (por residencia)."), collapse = " ")
   } else if (!is.null(l$b$porque)) l$b$porque$txt[1]
-  f4 <- tryCatch(movimientos_mes(t, m), error = function(e) NULL)
   # Quién explica el mes: sectores (afiliación y paro) y colectivos
   fs <- if (!is.null(l$b$sect)) paste(head(l$b$sect$txt, 2), collapse = " ")
   fc <- if (!is.null(l$b$col)) paste(l$b$col$txt, collapse = " ")
-  list(titulo = l$titulo, hitos = l$hitos, bloques = list(list(et = NULL, txt = c(f1, f2, fs, fc, f3, f4))))
+  list(titulo = l$titulo, hitos = l$hitos, bloques = list(list(et = NULL, txt = c(f1, f2, fs, fc, f3))))
 }
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1044,9 +1022,6 @@ ui <- page_navbar(
       .alert-warning { background: #FFF7EA; color: #5A4210; border: 1px solid #F6E2BD; border-left: 4px solid #F0A020;
                        border-radius: 10px; font-size: 14px; }
       .alert-warning b { color: #3F2E08; }
-      .aviso-linea { display: inline-block; margin: 0 0 10px; padding: 4px 12px; font-size: 13px; color: #5A4210;
-                     background: #FFF7EA; border: 1px solid #F6E2BD; border-radius: 999px; }
-      .aviso-linea b { color: #3F2E08; font-weight: 600; }
       .alert-info { background: #EEF5FB; color: #1F4766; border: 1px solid #D5E6F4; border-left: 4px solid #3C8DBC;
                     border-radius: 10px; }
       /* Cajas de datos: rejilla con todas del mismo ancho y alto */
@@ -1136,8 +1111,6 @@ ui <- page_navbar(
           par_var("g_res_nac_afil", "g_res_nac_paro", "290px"),
           seccion("Afiliación por régimen y tipo de contrato"),
           par_var("g_res_reg", "g_res_ctr", "290px"),
-          seccion("Altas y bajas de afiliación"),
-          par_var("g_res_altas", "g_res_saldo", "320px"),
           seccion("Afiliación y paro por territorio"),
           par_var("g_res_disp_m", "g_res_disp_a", "440px")
         ),
@@ -1702,8 +1675,6 @@ server <- function(input, output, session) {
          afil_ctr_temporal = c("Temporales", c_rojo), afil_ctr_otros = c("Otros", c_claro)),
     "Afiliación por tipo de contrato", TRUE, detalle = "R. General sin S.E.")), "ct")
 
-  # ── Altas y bajas por régimen (último mes publicado; va un mes por detrás) ─
-  regs_ab <- c(general = "R. General", agrario = "S.E. Agrario", hogar = "S.E. Hogar", autonomos = "Autónomos/as")
   # Título en dos niveles: lo que se mide (negrita); debajo, en gris, qué se muestra y el territorio y el mes
   tit2 <- function(titulo, que, pie) {
     mov <- isTRUE(es_movil())
@@ -1711,59 +1682,6 @@ server <- function(input, output, session) {
     list(text = paste0("<b>", titulo, "</b><br>", gris(que), "<br>", gris(pie)),
          x = 0.01, xanchor = "left", font = list(size = if (mov) 13.5 else 15, color = "#1C2B33"))
   }
-  tit_ab <- function(titulo, que, ma) {
-    mov <- isTRUE(es_movil())
-    gris <- function(t) paste0("<span style='font-size:", if (mov) 11.5 else 12.5, "px;color:#6B7780'>", t, "</span>")
-    extra <- if (ma < per()) " · último mes publicado" else ""
-    list(text = paste0("<b>", titulo, "</b><br>", gris(que), "<br>", gris(paste0(nombre_terr(terr()), " · ", etiqueta_mes(ma), extra))),
-         x = 0.01, xanchor = "left", font = list(size = if (mov) 13.5 else 15, color = "#1C2B33"))
-  }
-  output$g_res_altas <- cachea(renderPlotly({
-    ma <- mes_altas(terr(), per()); if (is.null(ma)) return(grafico_vacio("Sin datos de altas y bajas"))
-    v <- function(t) vapply(names(regs_ab), function(r) { x <- dato(terr(), paste0(t, "_", r), ma); if (is.null(x)) NA_real_ else x$valor }, numeric(1))
-    al <- v("altas"); ba <- v("bajas"); nm <- factor(regs_ab, levels = rev(regs_ab))
-    mov <- isTRUE(es_movil())
-    # En barras horizontales agrupadas la primera serie queda abajo: bajas primero para que las altas vayan encima
-    plot_ly() |>
-      add_trace(y = nm, x = ba, type = "bar", orientation = "h", name = "Bajas", marker = list(color = col_malo),
-                text = fmt_num(ba), textposition = "outside", cliponaxis = FALSE, textfont = list(size = if (mov) 10 else 11),
-                customdata = paste0(regs_ab, ": ", fmt_num(ba), " bajas"), hovertemplate = "%{customdata}<extra></extra>") |>
-      add_trace(y = nm, x = al, type = "bar", orientation = "h", name = "Altas", marker = list(color = col_bueno),
-                text = fmt_num(al), textposition = "outside", cliponaxis = FALSE, textfont = list(size = if (mov) 10 else 11),
-                customdata = paste0(regs_ab, ": ", fmt_num(al), " altas"), hovertemplate = "%{customdata}<extra></extra>") |>
-      maquetar(NULL) |>
-      layout(title = tit_ab("Altas y bajas por régimen", if (mov) "Personas · R. General sin S.E." else "Movimientos en el mes (personas) · R. General sin S.E.", ma),
-             barmode = "group", bargap = 0.25, hovermode = "closest", margin = list(t = 90, l = 10, r = 30, b = 30),
-             xaxis = list(title = "", tickformat = ",.0f", range = c(0, max(c(al, ba), na.rm = TRUE) * 1.25), nticks = 4),
-             yaxis = list(title = "", ticksuffix = "  ", automargin = TRUE),
-             legend = list(orientation = "h", x = 0, y = -0.12, traceorder = "reversed"))
-  }), "ab")
-  output$g_res_saldo <- cachea(renderPlotly({
-    ma <- mes_altas(terr(), per()); if (is.null(ma)) return(grafico_vacio("Sin datos de altas y bajas"))
-    ma0 <- ma %m-% months(12)
-    sal <- function(m0) vapply(names(regs_ab), function(r) {
-      a <- dato(terr(), paste0("altas_", r), m0); b <- dato(terr(), paste0("bajas_", r), m0)
-      if (is.null(a) || is.null(b)) NA_real_ else a$valor - b$valor }, numeric(1))
-    s1 <- sal(ma); s0 <- sal(ma0); nm <- factor(regs_ab, levels = rev(regs_ab))
-    mov <- isTRUE(es_movil()); fs <- if (mov) 10 else 11
-    r <- range(c(0, s1, s0), na.rm = TRUE); w <- diff(r); if (w == 0) w <- 1
-    p <- plot_ly() |>
-      add_trace(y = nm, x = s0, type = "bar", orientation = "h", name = etiqueta_mes(ma0), marker = list(color = "#C9D0D6"),
-                text = fmt_signo(s0), textposition = "outside", cliponaxis = FALSE, textfont = list(size = fs - 1, color = "#8A949C"),
-                customdata = paste0(regs_ab, " · ", etiqueta_mes(ma0), ": ", fmt_signo(s0)), hovertemplate = "%{customdata}<extra></extra>") |>
-      add_trace(y = nm, x = s1, type = "bar", orientation = "h", name = etiqueta_mes(ma),
-                marker = list(color = ifelse(s1 >= 0, col_bueno, col_malo)),
-                text = fmt_signo(s1), textposition = "outside", cliponaxis = FALSE, textfont = list(size = fs),
-                customdata = paste0(regs_ab, " · ", etiqueta_mes(ma), ": ", fmt_signo(s1), " (altas menos bajas)"),
-                hovertemplate = "%{customdata}<extra></extra>")
-    p |> maquetar(NULL) |>
-      layout(title = tit_ab("Saldo de altas y bajas por régimen", paste0("Altas menos bajas · en gris, ", etiqueta_mes(ma0)), ma), showlegend = FALSE,
-             barmode = "group", bargap = 0.25, hovermode = "closest", margin = list(t = 90, l = 10, r = 30, b = 30),
-             xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE", nticks = 4,
-                          range = r + c(-0.22, 0.25) * w),
-             yaxis = list(title = "", ticksuffix = "  ", automargin = TRUE),
-             legend = list(orientation = "h", x = 0, y = -0.12, traceorder = "reversed"))
-  }), "sb")
 
   # ── Resumen por sectores: variación en personas ─────────────────
   # Mes de comparación sin mezclar CNAE: la mensual de enero de 2026 no existe y la interanual
@@ -2157,9 +2075,11 @@ server <- function(input, output, session) {
                  "la afiliación extranjera" = "Afiliación extranjera", "los contratos" = "Contratos",
                  "las prestaciones" = "Prestaciones")
     series <- unname(nombres[pd$serie]); una <- nrow(pd) == 1
-    tags$div(class = "aviso-linea", HTML(paste0(
-      "⏳ Pendiente de publicar: <b>", tolower(paste(series, collapse = ", ")), "</b> de ", mes_largo(per()),
-      " · se muestra ", paste(unique(vapply(pd$ultimo, mes_largo, "")), collapse = " y "))))
+    tags$div(class = "alert alert-warning", style = "margin-bottom:12px; font-size:15px;", HTML(paste0(
+      "⏳ <b>", paste(series, collapse = ", "), " de ", mes_largo(per()), ": aún sin publicar.</b> ",
+      "En ", if (una) "su tarjeta" else "sus tarjetas", ", en amarillo, se muestra ",
+      paste(unique(vapply(pd$ultimo, mes_largo, "")), collapse = " y "), ".",
+      if (nrow(pd) < 5) paste0(" El resto de datos ya son de ", mes_largo(per()), "."))))
   })
 
   output$aviso_ext <- renderUI({

@@ -38,27 +38,6 @@ catalogo_indicadores <- tibble::tribble(
   "peso_mujeres_ext_no_ue",    "Peso de las mujeres en la afiliación extranjera de fuera de la UE (%)", "Afiliación", "ratio", 0, 1, "prov",
   "afil_ext_autonomos",        "Afiliación extranjera · Autónomos/as",           "Afiliación",   "nivel",  1, 0, "prov",
   "peso_ext_autonomos",        "Peso de las personas extranjeras entre autónomos/as (%)", "Afiliación", "ratio", 0, 1, "prov",
-  "altas_general", "Altas · R. General (sin S.E.)", "Afiliación", "nivel", 1, 0, "prov",
-  "bajas_general", "Bajas · R. General (sin S.E.)", "Afiliación", "nivel", -1, 0, "prov",
-  "fin_general", "Afiliación a último día · R. General (sin S.E.)", "Afiliación", "nivel", 1, 0, "prov",
-  "altas_agrario", "Altas · S.E. Agrario", "Afiliación", "nivel", 1, 0, "prov",
-  "bajas_agrario", "Bajas · S.E. Agrario", "Afiliación", "nivel", -1, 0, "prov",
-  "fin_agrario", "Afiliación a último día · S.E. Agrario", "Afiliación", "nivel", 1, 0, "prov",
-  "altas_hogar", "Altas · S.E. Hogar", "Afiliación", "nivel", 1, 0, "prov",
-  "bajas_hogar", "Bajas · S.E. Hogar", "Afiliación", "nivel", -1, 0, "prov",
-  "fin_hogar", "Afiliación a último día · S.E. Hogar", "Afiliación", "nivel", 1, 0, "prov",
-  "altas_autonomos", "Altas · Autónomos/as", "Afiliación", "nivel", 1, 0, "prov",
-  "bajas_autonomos", "Bajas · Autónomos/as", "Afiliación", "nivel", -1, 0, "prov",
-  "fin_autonomos", "Afiliación a último día · Autónomos/as", "Afiliación", "nivel", 1, 0, "prov",
-  "altas_mar", "Altas · Mar", "Afiliación", "nivel", 1, 0, "prov",
-  "bajas_mar", "Bajas · Mar", "Afiliación", "nivel", -1, 0, "prov",
-  "fin_mar", "Afiliación a último día · Mar", "Afiliación", "nivel", 1, 0, "prov",
-  "altas_carbon", "Altas · Carbón", "Afiliación", "nivel", 1, 0, "prov",
-  "bajas_carbon", "Bajas · Carbón", "Afiliación", "nivel", -1, 0, "prov",
-  "fin_carbon", "Afiliación a último día · Carbón", "Afiliación", "nivel", 1, 0, "prov",
-  "altas_total", "Altas · Total", "Afiliación", "nivel", 1, 0, "prov",
-  "bajas_total", "Bajas · Total", "Afiliación", "nivel", -1, 0, "prov",
-  "fin_total", "Afiliación a último día · Total", "Afiliación", "nivel", 1, 0, "prov",
   "afil_sector_agricultura",   "Afiliación · Agricultura",                       "Afiliación",   "nivel",  1, 0, "prov",
   "afil_sector_industria",     "Afiliación · Industria",                         "Afiliación",   "nivel",  1, 0, "prov",
   "afil_sector_construccion",  "Afiliación · Construcción",                      "Afiliación",   "nivel",  1, 0, "prov",
@@ -85,9 +64,6 @@ catalogo_indicadores <- tibble::tribble(
   "contratos_temporales",      "Contratos temporales",                           "Contratación", "nivel",  0, 0, "prov",
   "peso_indefinidos",          "Contratos indefinidos sobre el total (%)",       "Contratación", "ratio",  1, 1, "prov",
   "temporalidad",              "Temporalidad de la contratación (%)",            "Contratación", "ratio", -1, 1, "prov",
-  "altas",                     "Altas en afiliación",                            "Flujos",       "nivel",  0, 0, "prov",
-  "bajas",                     "Bajas en afiliación",                            "Flujos",       "nivel",  0, 0, "prov",
-  "saldo_altas_bajas",         "Saldo altas − bajas",                            "Flujos",       "saldo",  1, 0, "prov",
   "prestaciones",              "Personas beneficiarias de prestaciones",         "Prestaciones", "nivel",  0, 0, "prov",
   "prest_contributiva",        "Prestación contributiva",                        "Prestaciones", "nivel",  0, 0, "prov",
   "prest_subsidio",            "Subsidio",                                       "Prestaciones", "nivel",  0, 0, "prov",
@@ -116,9 +92,6 @@ catalogo_indicadores <- tibble::tribble(
   "peso_inactivos_sea",        "Inactivos en el S.E. Agrario (%)",               "Afiliación",   "ratio",  0, 1, "prov"
 )
 
-regimenes_flujos <- c(general = "Régimen General", agrario = "S.E. Agrario", hogar = "S.E. Hogar",
-                      autonomos = "Autónomos", mar = "Mar", carbon = "Carbón")
-
 #' Agrega el panel provincial a todos los territorios. Si a un territorio le
 #' falta alguna provincia en un mes/indicador, el agregado queda en NA para
 #' no publicar totales incompletos.
@@ -139,9 +112,6 @@ calcular_derivados <- function(panel_terr) {
   div <- function(a, b) dplyr::if_else(!is.na(b) & b != 0, a / b, NA_real_)
   suma <- function(...) { m <- cbind(...); ifelse(rowSums(is.na(m)) == ncol(m), NA_real_, rowSums(m, na.rm = TRUE)) }
 
-  regs <- names(regimenes_flujos)
-  altas_tot <- do.call(suma, lapply(paste0("altas_", regs), col))
-  bajas_tot <- do.call(suma, lapply(paste0("bajas_", regs), col))
   ancho <- ancho |>
     dplyr::mutate(
       paro           = col("paro_h_menores25") + col("paro_m_menores25") + col("paro_h_25ymas") + col("paro_m_25ymas"),
@@ -160,17 +130,11 @@ calcular_derivados <- function(panel_terr) {
       peso_mujeres_ext_ue    = 100 * div(col("afil_ext_ue_mujeres"), col("afil_ext_ue")),
       peso_mujeres_ext_no_ue = 100 * div(col("afil_ext_no_ue_mujeres"), col("afil_ext_no_ue")),
       peso_ext_autonomos     = 100 * div(col("afil_ext_autonomos"), col("afil_autonomos")),
-      altas_total = col("altas_general") + col("altas_agrario") + col("altas_hogar") + col("altas_autonomos") + col("altas_mar") + col("altas_carbon"),
-      bajas_total = col("bajas_general") + col("bajas_agrario") + col("bajas_hogar") + col("bajas_autonomos") + col("bajas_mar") + col("bajas_carbon"),
-      fin_total   = col("fin_general") + col("fin_agrario") + col("fin_hogar") + col("fin_autonomos") + col("fin_mar") + col("fin_carbon"),
       paro_espanoles        = paro - col("paro_extranjeros"),
       peso_extranjeros_paro = 100 * div(col("paro_extranjeros"), paro),
       peso_indefinidos      = 100 * div(col("contratos_indefinidos"), col("contratos_indefinidos") + col("contratos_temporales")),
       contratos    = col("contratos_indefinidos") + col("contratos_temporales"),
       temporalidad = 100 * div(col("contratos_temporales"), contratos),
-      altas = altas_tot,
-      bajas = bajas_tot,
-      saldo_altas_bajas = altas - bajas,
       prestaciones = suma(col("prest_contributiva"), col("prest_subsidio"), col("prest_rai"), col("prest_agraria")),
       peso_contributiva = 100 * div(col("prest_contributiva"), prestaciones),
       # Edad (todos los regímenes) y jornada (Régimen General, sin fijos discontinuos ni formación)
