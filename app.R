@@ -1104,13 +1104,13 @@ ui <- page_navbar(
           seccion("Afiliación y paro por sector"),
           par_var("g_res_sec_m", "g_res_psec_m", "400px"),
           seccion("Afiliación y paro por sexo"),
-          par_var("g_res_sexo_afil", "g_res_sexo_paro", "290px"),
+          par_var("g_res_sexo_afil", "g_res_sexo_paro", "305px"),
           seccion("Afiliación y paro por edad"),
-          par_var("g_res_edad_afil", "g_res_edad_paro", "290px"),
+          par_var("g_res_edad_afil", "g_res_edad_paro", "305px"),
           seccion("Afiliación y paro por nacionalidad"),
-          par_var("g_res_nac_afil", "g_res_nac_paro", "290px"),
+          par_var("g_res_nac_afil", "g_res_nac_paro", "305px"),
           seccion("Afiliación por régimen y tipo de contrato"),
-          par_var("g_res_reg", "g_res_ctr", "290px"),
+          par_var("g_res_reg", "g_res_ctr", "305px"),
           seccion("Afiliación y paro por territorio"),
           par_var("g_res_disp_m", "g_res_disp_a", "440px")
         ),
@@ -1582,7 +1582,19 @@ server <- function(input, output, session) {
     v <- a$valor - e$valor; va <- a$var_m_abs - e$var_m_abs
     list(valor = v, var_m_abs = va, var_m_pct = 100 * va / (v - va))
   }
-  rosco_var <- function(grupos, titulo, sube_bien, mes_ext = FALSE, detalle = NULL) {
+  # Línea discontinua vertical con la variación total del mes, en un eje superpuesto (0-1 en vertical)
+  # con el mismo rango horizontal que las barras. Su valor se indica en la línea gris del título.
+  linea_total <- function(p, total, rx, dominio = c(0, 1)) {
+    if (is.null(total) || !is.finite(total)) return(p)
+    p |>
+      add_trace(x = c(total, total), y = c(0, 1), xaxis = "x9", yaxis = "y9", type = "scatter", mode = "lines",
+                line = list(color = "#1C2B33", width = 1.3, dash = "dash"), text = paste0("Total del mes: ", fmt_signo(total)),
+                hoverinfo = "text", showlegend = FALSE, inherit = FALSE) |>
+      layout(xaxis9 = list(domain = dominio, range = rx, visible = FALSE, fixedrange = TRUE, anchor = "y9"),
+             yaxis9 = list(domain = c(0, 1), range = c(0, 1), visible = FALSE, fixedrange = TRUE, anchor = "x9"))
+  }
+  txt_total <- function(t) paste0(if (isTRUE(es_movil())) "total (- -) " else "línea discontinua: total ", fmt_signo(t))
+  rosco_var <- function(grupos, titulo, sube_bien, mes_ext = FALSE, detalle = NULL, total_ind = "afiliacion") {
     m <- per()
     # Si el dato de extranjeros/as aún no está, el rosco usa su último mes y la variación queda pendiente
     pend <- mes_ext && is.null(dato(terr(), "afil_extranjera", m))
@@ -1601,7 +1613,7 @@ server <- function(input, output, session) {
            else if (is.null(detalle)) "Peso y variación mensual (personas)"
            else paste0(if (mov) "Peso y var. mensual" else "Peso y variación mensual (personas)", " · ", detalle)
     gris <- function(t) paste0("<span style='font-size:", if (mov) 11.5 else 12.5, "px;color:#6B7780'>", t, "</span>")
-    tit <- paste0("<b>", titulo, "</b><br>", gris(que), "<br>", gris(paste0(nombre_terr(terr()), " · ", etiqueta_mes(m))))
+    pie_t <- paste0(nombre_terr(terr()), " · ", etiqueta_mes(m))
     # Tres zonas: rosco | nombres de los grupos | barras de variación
     p <- plot_ly() |>
       add_pie(labels = d$nom, values = d$valor, hole = 0.55, sort = FALSE, direction = "clockwise",
@@ -1636,9 +1648,14 @@ server <- function(input, output, session) {
         add_trace(x = rep(0, sum(v < 0, na.rm = TRUE)), y = yy[which(v < 0)], type = "scatter", mode = "text",
                   text = paste0("  ", fmt_signo(v[which(v < 0)])), textposition = "middle right",
                   textfont = list(size = fs, color = "#444"), hoverinfo = "skip", showlegend = FALSE)
-      r <- range(c(0, v), na.rm = TRUE); w <- diff(r); if (w == 0) w <- 1
+      # Total oficial (el de las tarjetas), no la suma redondeada de los grupos
+      tt <- dato(terr(), total_ind, m); tot <- if (is.null(tt)) sum(v, na.rm = TRUE) else tt$var_m_abs
+      r <- range(c(0, v, tot), na.rm = TRUE); w <- diff(r); if (w == 0) w <- 1
       rx <- r + c(-0.05, 0.3) * w + c(0, if (r[2] <= 0) 0.4 * w else 0)
+      p <- linea_total(p, tot, rx, c(if (mov) 0.65 else 0.62, 1))
     }
+    if (!pend) pie_t <- paste0(pie_t, " · ", txt_total(tot))
+    tit <- paste0("<b>", titulo, "</b><br>", gris(que), "<br>", gris(pie_t))
     p |> maquetar(NULL) |>
       layout(title = list(text = tit, x = 0.01, xanchor = "left", font = list(size = if (mov) 13.5 else 15, color = "#1C2B33")),
              hovermode = "closest", margin = list(l = 4, r = 22, t = 90, b = 30),
@@ -1658,22 +1675,22 @@ server <- function(input, output, session) {
   g_edad <- function(pre) setNames(list(c("Menores de 25", c_rojo), c("25 y más", c_graf)),
                                    paste0(pre, c("_menores25", "_25ymas")))
   output$g_res_sexo_afil <- cachea(renderPlotly(rosco_var(g_sexo("afil"), "Afiliación por sexo", TRUE)), "sa")
-  output$g_res_sexo_paro <- cachea(renderPlotly(rosco_var(g_sexo("paro"), "Paro por sexo", FALSE)), "sp")
+  output$g_res_sexo_paro <- cachea(renderPlotly(rosco_var(g_sexo("paro"), "Paro por sexo", FALSE, total_ind = "paro")), "sp")
   output$g_res_edad_afil <- cachea(renderPlotly(rosco_var(g_edad("afil"), "Afiliación por edad", TRUE)), "ea")
-  output$g_res_edad_paro <- cachea(renderPlotly(rosco_var(g_edad("paro"), "Paro por edad", FALSE)), "ep")
+  output$g_res_edad_paro <- cachea(renderPlotly(rosco_var(g_edad("paro"), "Paro por edad", FALSE, total_ind = "paro")), "ep")
   output$g_res_nac_afil <- cachea(renderPlotly(rosco_var(
     list(afil_espanola = c("Españoles/as", c_graf), afil_extranjera = c("Extranjeros/as", c_rojo)),
     "Afiliación por nacionalidad", TRUE, mes_ext = TRUE)), "na")
   output$g_res_nac_paro <- cachea(renderPlotly(rosco_var(
     list(paro_espanoles = c("Españoles/as", c_graf), paro_extranjeros = c("Extranjeros/as", c_rojo)),
-    "Paro por nacionalidad", FALSE)), "np")
+    "Paro por nacionalidad", FALSE, total_ind = "paro")), "np")
   output$g_res_reg <- cachea(renderPlotly(rosco_var(
     list(afil_general = c("R. General", c_graf), afil_autonomos = c("Autónomos/as", c_rojo),
          afil_mar_carbon = c("Mar y carbón", c_gris)), "Afiliación por régimen", TRUE, detalle = "R. General incl. S.E.")), "rg")
   output$g_res_ctr <- cachea(renderPlotly(rosco_var(
     list(afil_ctr_indef_perm = c("Indef. permanentes", c_graf, "Indef. perm."), afil_ctr_fijo_disc = c("Fijos discontinuos", c_rosa, "Fijos disc."),
          afil_ctr_temporal = c("Temporales", c_rojo), afil_ctr_otros = c("Otros", c_claro)),
-    "Afiliación por tipo de contrato", TRUE, detalle = "R. General sin S.E.")), "ct")
+    "Afiliación por tipo de contrato", TRUE, detalle = "R. General sin S.E.", total_ind = "afil_ctr_total")), "ct")
 
   # Título en dos niveles: lo que se mide (negrita); debajo, en gris, qué se muestra y el territorio y el mes
   tit2 <- function(titulo, que, pie) {
@@ -1697,8 +1714,9 @@ server <- function(input, output, session) {
   }
   # Barras horizontales ordenadas; verde lo que es buena noticia y rojo lo que no
   # nombres y v en el orden en que se leen, de arriba abajo
-  barras_rank <- function(nombres, v, titulo, sube_bien, que = NULL, pie = NULL) {
+  barras_rank <- function(nombres, v, titulo, sube_bien, que = NULL, pie = NULL, total = NULL) {
     nombres <- rev(nombres); v <- rev(v)   # plotly dibuja el primer nivel abajo
+    rr <- range(c(0, v, total)); rx <- rr + c(-0.05, 0.22) * diff(rr) + c(0, if (max(c(v, total)) <= 0) 0.2 * diff(rr) else 0)
     bueno <- if (sube_bien) v >= 0 else v <= 0
     movil <- es_movil()
     etq <- if (movil) vapply(nombres, function(x) paste(strwrap(x, 22), collapse = "<br>"), "") else nombres
@@ -1713,10 +1731,10 @@ server <- function(input, output, session) {
       maquetar(if (is.null(que)) titulo else NULL) |>
       layout(yaxis = list(title = "", tickfont = list(size = if (movil) 10 else 11.5)),
              xaxis = list(title = "", tickformat = ",.0f", zeroline = TRUE, zerolinecolor = "#9AA5AE", nticks = 4, tickangle = 0,
-                          range = range(c(0, v)) + c(-0.05, 0.22) * diff(range(c(0, v))) +
-                                  c(0, if (max(v) <= 0) 0.2 * diff(range(c(0, v))) else 0)),
+                          range = rx),
              hovermode = "closest", showlegend = FALSE, margin = list(l = if (movil) 120 else 230, r = 30)) |>
-      (\(p) if (is.null(que)) p else layout(p, title = tit2(titulo, que, pie), margin = list(t = 90)))()
+      linea_total(total, rx) |>
+      (\(p) if (is.null(que)) p else layout(p, title = tit2(titulo, que, if (is.null(total)) pie else paste0(pie, " · ", txt_total(total))), margin = list(t = 90)))()
   }
   # Afiliación: las secciones que más suben y las que más bajan (todos los regímenes)
   rank_secciones <- function(tp, n = 4) {
@@ -1739,7 +1757,8 @@ server <- function(input, output, session) {
            else if (isTRUE(es_movil())) "Las que más suben y más bajan (personas)"
            else paste0("Las que más suben y más bajan · ", txt_var(tp, "abs"))
     barras_rank(et$etiqueta_seccion[match(names(sel), et$seccion)], unname(sel), "Afiliación por sección de actividad", TRUE,
-                que = que, pie = paste0(nombre_terr(terr()), " · ", etiqueta_mes(per()), " · todos los regímenes"))
+                que = que, pie = paste0(nombre_terr(terr()), " · ", etiqueta_mes(per())),
+                total = (dato(terr(), "afiliacion", per()) %||% list(var_m_abs = sum(d)))$var_m_abs)
   }
   # Paro: todos los sectores (por la actividad del último empleo) y quienes no tenían empleo anterior
   rank_sectores_paro <- function(tp) {
@@ -1754,7 +1773,8 @@ server <- function(input, output, session) {
     o <- order(v, decreasing = TRUE)
     barras_rank(nom[o], v[o], "Paro por sector", FALSE,
                 que = if (isTRUE(es_movil())) "Última actividad · variación (personas)" else paste0("Sector de la última actividad · ", txt_var(tp, "abs")),
-                pie = paste0(nombre_terr(terr()), " · ", etiqueta_mes(per())))
+                pie = paste0(nombre_terr(terr()), " · ", etiqueta_mes(per())),
+                total = (dato(terr(), "paro", per()) %||% list(var_m_abs = sum(v)))$var_m_abs)
   }
   output$g_res_sec_m <- cachea(renderPlotly(rank_secciones("m")), "m")
   output$g_res_psec_m <- cachea(renderPlotly(rank_sectores_paro("m")), "m")
