@@ -1973,7 +1973,7 @@
       }
     },
     "purrr": {
-      "Source": "RSPM",
+      "Source": "CRAN",
       "Repository": "https://packagemanager.posit.co/cran/latest",
       "description": {
         "Package": "purrr",
@@ -2003,9 +2003,9 @@
         "Repository": "https://packagemanager.posit.co/cran/latest",
         "Date/Publication": "2026-04-10 17:00:09 UTC",
         "Built": "R 4.6.0; x86_64-pc-linux-gnu; 2026-08-12 20:25:58 UTC; unix",
-        "RemoteType": "standard",
-        "RemotePkgRef": "purrr",
-        "RemoteRef": "purrr",
+        "RemoteType": "any",
+        "RemotePkgRef": "any::purrr",
+        "RemoteRef": "any::purrr",
         "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/resolute/latest",
         "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-26.04",
         "RemoteSha": "1.2.2"
@@ -3534,7 +3534,7 @@
       "checksum": "aea7b4e2ef9665917d848e5114f8c5f9"
     },
     "data/panel.rds": {
-      "checksum": "6c9012b5382dd59cc9e8ec6d602bf989"
+      "checksum": "ad0eafdc44ef10733cdb102d81acc9ce"
     },
     "data/ultimos_meses.txt": {
       "checksum": "8ca0ce8b88367fb30cf547eff6064cb7"
